@@ -1,0 +1,37 @@
+/// Public surface of the main-app features (everything that isn't the
+/// launcher). The app assembles these into a navigator via its router.
+library cdot_companion_features;
+
+// Enrollment
+export 'src/enrollment/screens/enroll_method_screen.dart';
+export 'src/enrollment/screens/enroll_progress_screen.dart';
+export 'src/enrollment/screens/enroll_success_screen.dart';
+export 'src/enrollment/screens/welcome_screen.dart';
+export 'src/enrollment/state/enrollment_providers.dart';
+
+// Home
+export 'src/home/screens/home_screen.dart';
+export 'src/home/state/home_providers.dart';
+
+// App catalog
+export 'src/app_catalog/screens/app_catalog_screen.dart';
+export 'src/app_catalog/screens/app_detail_screen.dart';
+export 'src/app_catalog/state/catalog_providers.dart';
+
+// Device
+export 'src/device/screens/compliance_screen.dart';
+export 'src/device/screens/device_info_screen.dart';
+export 'src/device/state/device_providers.dart';
+
+// Messages
+export 'src/messages/screens/message_detail_screen.dart';
+export 'src/messages/screens/messages_list_screen.dart';
+export 'src/messages/state/messages_providers.dart';
+
+// Support
+export 'src/support/screens/support_screen.dart';
+
+// Settings
+export 'src/settings/screens/about_screen.dart';
+export 'src/settings/screens/settings_screen.dart';
+export 'src/settings/state/settings_providers.dart';

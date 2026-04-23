@@ -1,0 +1,73 @@
+name: cdot_mdm
+
+packages:
+  - packages/*
+  - apps/*
+
+command:
+  bootstrap:
+    environment:
+      sdk: ">=3.4.0 <4.0.0"
+      flutter: ">=3.22.0"
+    hooks:
+      post: |
+        echo "Bootstrap complete. Run 'melos run analyze' to validate."
+
+scripts:
+  analyze:
+    description: Analyze every package in the workspace with strict lints.
+    exec: dart analyze --fatal-infos
+    packageFilters:
+      flutter: true
+
+  analyze:dart:
+    description: Analyze pure-Dart packages.
+    exec: dart analyze --fatal-infos
+    packageFilters:
+      flutter: false
+
+  test:
+    description: Run unit + widget tests in every Flutter package.
+    exec: flutter test --reporter expanded
+    packageFilters:
+      flutter: true
+      dirExists: test
+
+  test:dart:
+    description: Run unit tests in pure-Dart packages.
+    exec: dart test
+    packageFilters:
+      flutter: false
+      dirExists: test
+
+  format:
+    description: Format every Dart file in the workspace.
+    run: dart format --set-exit-if-changed .
+
+  format:fix:
+    description: Format every Dart file in place.
+    run: dart format .
+
+  build_runner:
+    description: Run build_runner build across packages that use code generation.
+    exec: dart run build_runner build --delete-conflicting-outputs
+    packageFilters:
+      dependsOn: build_runner
+
+  build_runner:watch:
+    description: Run build_runner in watch mode (single package).
+    exec: dart run build_runner watch --delete-conflicting-outputs
+    packageFilters:
+      dependsOn: build_runner
+
+  clean:
+    description: Delete all build artifacts and Flutter caches.
+    run: |
+      melos exec -- "flutter clean || true"
+      melos clean
+
+  gen_l10n:
+    description: Generate localization delegates for the main app.
+    exec: flutter gen-l10n
+    packageFilters:
+      scope: "cdot_mdm_app"

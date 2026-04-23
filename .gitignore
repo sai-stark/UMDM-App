@@ -1,0 +1,35 @@
+# IDE
+.idea/
+.vscode/
+*.iml
+*.ipr
+*.iws
+
+# OS
+.DS_Store
+
+# Dart / Flutter
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.packages
+.pub-cache/
+.pub/
+build/
+**/build/
+coverage/
+
+# Generated files (checked in only for specific releases)
+**/*.g.dart
+**/*.freezed.dart
+**/l10n/*.g.dart
+
+# Melos
+pubspec_overrides.yaml
+.melos_tool/
+
+# Pub
+**/pubspec.lock
+
+# Misc
+*.log

@@ -1,0 +1,15 @@
+name: cdot_core
+description: Pure Dart domain models, enums, constants, and failure types for CDOT UMDM.
+version: 0.1.0
+publish_to: none
+
+environment:
+  sdk: ">=3.4.0 <4.0.0"
+
+dependencies:
+  collection: ^1.18.0
+  meta: ^1.11.0
+
+dev_dependencies:
+  test: ^1.25.0
+  lints: ^4.0.0

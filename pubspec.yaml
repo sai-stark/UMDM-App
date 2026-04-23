@@ -1,0 +1,9 @@
+name: cdot_mdm_workspace
+description: CDOT UMDM Flutter monorepo — end-user MDM companion app and launcher.
+publish_to: none
+
+environment:
+  sdk: ">=3.4.0 <4.0.0"
+
+dev_dependencies:
+  melos: ^6.2.0

@@ -1,0 +1,87 @@
+import 'package:cdot_core/cdot_core.dart';
+
+/// State for the launcher at any point in time.
+class LauncherState {
+  const LauncherState({
+    required this.mode,
+    required this.apps,
+    required this.kioskConfig,
+    this.organizationName,
+    this.deviceLabel,
+    this.failedPasscodeAttempts = 0,
+    this.lockoutUntil,
+  });
+
+  const LauncherState.initial()
+      : mode = DeviceMode.agent,
+        apps = const [],
+        kioskConfig = null,
+        organizationName = null,
+        deviceLabel = null,
+        failedPasscodeAttempts = 0,
+        lockoutUntil = null;
+
+  final DeviceMode mode;
+  final List<ManagedApp> apps;
+  final KioskConfig? kioskConfig;
+  final String? organizationName;
+  final String? deviceLabel;
+  final int failedPasscodeAttempts;
+  final DateTime? lockoutUntil;
+
+  bool get isLockedOutFromPasscode {
+    final DateTime? until = lockoutUntil;
+    if (until == null) return false;
+    return DateTime.now().isBefore(until);
+  }
+
+  LauncherState copyWith({
+    DeviceMode? mode,
+    List<ManagedApp>? apps,
+    KioskConfig? kioskConfig,
+    String? organizationName,
+    String? deviceLabel,
+    int? failedPasscodeAttempts,
+    DateTime? lockoutUntil,
+  }) {
+    return LauncherState(
+      mode: mode ?? this.mode,
+      apps: apps ?? this.apps,
+      kioskConfig: kioskConfig ?? this.kioskConfig,
+      organizationName: organizationName ?? this.organizationName,
+      deviceLabel: deviceLabel ?? this.deviceLabel,
+      failedPasscodeAttempts:
+          failedPasscodeAttempts ?? this.failedPasscodeAttempts,
+      lockoutUntil: lockoutUntil ?? this.lockoutUntil,
+    );
+  }
+}
+
+/// Abstract interface the launcher UI drives.
+///
+/// The main MDM app will provide a concrete implementation backed by AMAPI
+/// managed configuration. The standalone launcher app and tests use the
+/// in-memory [MockLauncherController].
+abstract class LauncherController {
+  /// Streams the current launcher state to listeners. Emits at least once
+  /// synchronously (or on first await) with the current snapshot.
+  Stream<LauncherState> watch();
+
+  /// Snapshot of the current state for one-shot reads.
+  LauncherState get state;
+
+  /// Launch an app by package name. Implementations should no-op if the
+  /// package isn't in [LauncherState.apps].
+  Future<void> launchApp(String packageName);
+
+  /// Validate an admin exit passcode. Returns `true` if the passcode is
+  /// correct and the caller may exit kiosk mode; returns `false` otherwise
+  /// and increments the failed-attempts counter.
+  Future<bool> submitExitPasscode(String passcode);
+
+  /// Request a reload (e.g. after a policy push). Fire-and-forget.
+  Future<void> refresh();
+
+  /// Dispose of any held resources (timers, platform listeners, etc).
+  Future<void> dispose();
+}
