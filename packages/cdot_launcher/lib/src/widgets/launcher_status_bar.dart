@@ -2,14 +2,18 @@ import 'dart:async';
 
 import 'package:cdot_design_system/cdot_design_system.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+import '../state/launcher_providers.dart';
+
 /// Custom status bar shown at the top of the launcher. Displays the org name,
-/// device label, time, and a placeholder row for wifi/battery indicators.
+/// device label, time, Wi-Fi indicator, and battery level.
 ///
-/// The indicators are static in the UI scaffold phase — they'll be fed by
-/// platform channels in the real launcher.
-class LauncherStatusBar extends StatefulWidget {
+/// Wi-Fi / battery are pulled from [launcherStateProvider]; on platforms
+/// where the controller can't read them (mock, web, desktop) the fields are
+/// null and the icons render in a neutral fallback state.
+class LauncherStatusBar extends ConsumerStatefulWidget {
   const LauncherStatusBar({
     required this.organizationName,
     required this.deviceLabel,
@@ -20,10 +24,10 @@ class LauncherStatusBar extends StatefulWidget {
   final String deviceLabel;
 
   @override
-  State<LauncherStatusBar> createState() => _LauncherStatusBarState();
+  ConsumerState<LauncherStatusBar> createState() => _LauncherStatusBarState();
 }
 
-class _LauncherStatusBarState extends State<LauncherStatusBar> {
+class _LauncherStatusBarState extends ConsumerState<LauncherStatusBar> {
   late Timer _ticker;
   DateTime _now = DateTime.now();
 
@@ -45,6 +49,10 @@ class _LauncherStatusBarState extends State<LauncherStatusBar> {
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
     final String time = DateFormat.Hm().format(_now);
+    final state = ref.watch(launcherStateProvider).valueOrNull;
+    final bool? wifi = state?.wifiConnected;
+    final int? battery = state?.batteryPercent;
+
     return Container(
       padding: const EdgeInsets.symmetric(
         horizontal: AppSpacing.lg,
@@ -95,17 +103,27 @@ class _LauncherStatusBarState extends State<LauncherStatusBar> {
           Row(
             children: [
               Icon(
-                Icons.wifi,
+                _wifiIcon(wifi),
                 size: 18,
                 color: theme.colorScheme.onSurfaceVariant,
-                semanticLabel: 'Wi-Fi connected',
+                semanticLabel: _wifiLabel(wifi),
               ),
               const SizedBox(width: AppSpacing.sm),
+              if (battery != null) ...[
+                Text(
+                  '$battery%',
+                  style: theme.textTheme.labelMedium,
+                  semanticsLabel: 'Battery $battery percent',
+                ),
+                const SizedBox(width: AppSpacing.xxs),
+              ],
               Icon(
-                Icons.battery_5_bar,
+                _batteryIcon(battery),
                 size: 18,
                 color: theme.colorScheme.onSurfaceVariant,
-                semanticLabel: 'Battery',
+                semanticLabel: battery == null
+                    ? 'Battery level unknown'
+                    : 'Battery $battery percent',
               ),
               const SizedBox(width: AppSpacing.sm),
               Text(time, style: theme.textTheme.titleMedium),
@@ -114,5 +132,25 @@ class _LauncherStatusBarState extends State<LauncherStatusBar> {
         ],
       ),
     );
+  }
+
+  IconData _wifiIcon(bool? wifi) {
+    if (wifi == null) return Icons.wifi;
+    return wifi ? Icons.wifi : Icons.wifi_off;
+  }
+
+  String _wifiLabel(bool? wifi) {
+    if (wifi == null) return 'Wi-Fi status unknown';
+    return wifi ? 'Wi-Fi connected' : 'Wi-Fi disconnected';
+  }
+
+  IconData _batteryIcon(int? pct) {
+    if (pct == null) return Icons.battery_unknown;
+    if (pct >= 90) return Icons.battery_full;
+    if (pct >= 70) return Icons.battery_5_bar;
+    if (pct >= 50) return Icons.battery_4_bar;
+    if (pct >= 30) return Icons.battery_3_bar;
+    if (pct >= 15) return Icons.battery_2_bar;
+    return Icons.battery_alert;
   }
 }

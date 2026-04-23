@@ -45,10 +45,19 @@ class AppTile extends StatelessWidget {
                         border: Border.all(color: theme.colorScheme.outline),
                       ),
                       alignment: Alignment.center,
-                      child: Text(
-                        app.name.characters.first.toUpperCase(),
-                        style: theme.textTheme.headlineMedium,
-                      ),
+                      clipBehavior: Clip.antiAlias,
+                      child: app.iconBytes != null
+                          ? Image.memory(
+                              app.iconBytes!,
+                              width: 48,
+                              height: 48,
+                              fit: BoxFit.contain,
+                              gaplessPlayback: true,
+                            )
+                          : Text(
+                              app.name.characters.first.toUpperCase(),
+                              style: theme.textTheme.headlineMedium,
+                            ),
                     ),
                     if (notificationCount != null)
                       Positioned(

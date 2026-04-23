@@ -1,0 +1,24 @@
+{
+  "@@locale": "en",
+  "appTitle": "CDOT UMDM",
+  "@appTitle": { "description": "Top-level app title." },
+
+  "tabHome": "Home",
+  "tabApps": "Apps",
+  "tabMessages": "Messages",
+  "tabSupport": "Support",
+  "tabSettings": "Settings",
+
+  "welcomeHeading": "Welcome to CDOT UMDM",
+  "welcomeBody": "Your device's companion for staying connected, compliant, and productive at work.",
+  "welcomeGetStarted": "Get started",
+  "welcomeSignIn": "Already enrolled? Sign in",
+
+  "genericRetry": "Retry",
+  "genericCancel": "Cancel",
+  "genericContinue": "Continue",
+
+  "complianceCompliant": "Compliant",
+  "complianceActionRequired": "Action required",
+  "complianceNotCompliant": "Not compliant"
+}

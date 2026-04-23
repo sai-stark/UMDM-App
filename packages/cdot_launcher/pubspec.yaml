@@ -17,7 +17,7 @@ dependencies:
   cdot_design_system:
     path: ../cdot_design_system
   flutter_riverpod: ^2.5.1
-  intl: ^0.19.0
+  intl: ^0.20.2
 
 dev_dependencies:
   flutter_test:

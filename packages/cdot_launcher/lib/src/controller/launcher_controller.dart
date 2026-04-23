@@ -10,6 +10,8 @@ class LauncherState {
     this.deviceLabel,
     this.failedPasscodeAttempts = 0,
     this.lockoutUntil,
+    this.batteryPercent,
+    this.wifiConnected,
   });
 
   const LauncherState.initial()
@@ -19,7 +21,9 @@ class LauncherState {
         organizationName = null,
         deviceLabel = null,
         failedPasscodeAttempts = 0,
-        lockoutUntil = null;
+        lockoutUntil = null,
+        batteryPercent = null,
+        wifiConnected = null;
 
   final DeviceMode mode;
   final List<ManagedApp> apps;
@@ -28,6 +32,11 @@ class LauncherState {
   final String? deviceLabel;
   final int failedPasscodeAttempts;
   final DateTime? lockoutUntil;
+
+  /// Runtime device state — populated by the Android controller, null in
+  /// the mock and on non-Android platforms.
+  final int? batteryPercent;
+  final bool? wifiConnected;
 
   bool get isLockedOutFromPasscode {
     final DateTime? until = lockoutUntil;
@@ -43,6 +52,8 @@ class LauncherState {
     String? deviceLabel,
     int? failedPasscodeAttempts,
     DateTime? lockoutUntil,
+    int? batteryPercent,
+    bool? wifiConnected,
   }) {
     return LauncherState(
       mode: mode ?? this.mode,
@@ -53,6 +64,8 @@ class LauncherState {
       failedPasscodeAttempts:
           failedPasscodeAttempts ?? this.failedPasscodeAttempts,
       lockoutUntil: lockoutUntil ?? this.lockoutUntil,
+      batteryPercent: batteryPercent ?? this.batteryPercent,
+      wifiConnected: wifiConnected ?? this.wifiConnected,
     );
   }
 }

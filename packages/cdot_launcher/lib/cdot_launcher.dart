@@ -4,6 +4,7 @@
 /// and inject a concrete [LauncherController] via Riverpod override.
 library cdot_launcher;
 
+export 'src/controller/android_launcher_controller.dart';
 export 'src/controller/launcher_controller.dart';
 export 'src/mock/mock_launcher_controller.dart';
 export 'src/screens/exit_passcode_screen.dart';

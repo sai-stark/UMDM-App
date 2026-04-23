@@ -22,7 +22,7 @@ class LauncherHomeScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final AsyncValue<dynamic> state = ref.watch(launcherStateProvider);
+    final state = ref.watch(launcherStateProvider);
     return AppScaffold(
       body: WallpaperBackground(
         child: state.when(

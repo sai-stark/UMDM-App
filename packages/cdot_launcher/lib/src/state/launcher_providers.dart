@@ -1,19 +1,32 @@
+import 'dart:io' show Platform;
+
 import 'package:cdot_core/cdot_core.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../controller/android_launcher_controller.dart';
 import '../controller/launcher_controller.dart';
 import '../mock/mock_launcher_controller.dart';
 
 /// The [LauncherController] in effect for the current runtime.
 ///
-/// The standalone launcher app and previews use the default (mock)
-/// implementation. The main MDM app overrides this with a controller backed
-/// by AMAPI managed configuration at launch time.
+/// On Android, returns an [AndroidLauncherController] that reads installed
+/// apps and device status via platform channel. Everywhere else (web,
+/// desktop, tests) the mock is used.
+///
+/// The main MDM app (or a test) can override this provider with a custom
+/// controller if it needs AMAPI-backed behavior or deterministic mock state.
 final launcherControllerProvider = Provider<LauncherController>((ref) {
-  final LauncherController controller = MockLauncherController();
+  final LauncherController controller = _defaultController();
   ref.onDispose(controller.dispose);
   return controller;
 });
+
+LauncherController _defaultController() {
+  if (kIsWeb) return MockLauncherController();
+  if (Platform.isAndroid) return AndroidLauncherController();
+  return MockLauncherController();
+}
 
 /// Current launcher state stream.
 final launcherStateProvider = StreamProvider<LauncherState>((ref) {

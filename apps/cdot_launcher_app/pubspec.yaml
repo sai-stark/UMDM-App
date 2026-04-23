@@ -1,0 +1,30 @@
+name: cdot_launcher_app
+description: CDOT UMDM — standalone launcher binary. Depends only on the launcher package (no companion features).
+version: 1.0.0+1
+publish_to: none
+
+environment:
+  sdk: ">=3.4.0 <4.0.0"
+  flutter: ">=3.22.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+  cupertino_icons: ^1.0.8
+  cdot_core:
+    path: ../../packages/cdot_core
+  cdot_design_system:
+    path: ../../packages/cdot_design_system
+  cdot_launcher:
+    path: ../../packages/cdot_launcher
+  flutter_riverpod: ^2.5.1
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^4.0.0
+
+flutter:
+  uses-material-design: true

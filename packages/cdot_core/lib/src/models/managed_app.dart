@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:meta/meta.dart';
 
 import '../enums/managed_app_state.dart';
@@ -18,6 +20,7 @@ class ManagedApp {
     this.permissions = const [],
     this.screenshots = const [],
     this.category,
+    this.iconBytes,
   });
 
   final String id;
@@ -34,11 +37,16 @@ class ManagedApp {
   final List<String> screenshots;
   final String? category;
 
+  /// Raw PNG bytes of the icon, populated at runtime when the launcher
+  /// fetches the real package icon from the OS. Remains null for
+  /// catalog/mock entries that only carry an [iconUrl].
+  final Uint8List? iconBytes;
+
   bool get isRequired => state == ManagedAppState.required;
   bool get isInstalled =>
       state == ManagedAppState.installed || state == ManagedAppState.updateAvailable;
 
-  ManagedApp copyWith({ManagedAppState? state}) {
+  ManagedApp copyWith({ManagedAppState? state, Uint8List? iconBytes}) {
     return ManagedApp(
       id: id,
       packageName: packageName,
@@ -53,6 +61,7 @@ class ManagedApp {
       permissions: permissions,
       screenshots: screenshots,
       category: category,
+      iconBytes: iconBytes ?? this.iconBytes,
     );
   }
 

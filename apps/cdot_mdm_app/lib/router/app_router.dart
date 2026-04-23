@@ -1,0 +1,199 @@
+import 'package:cdot_companion_features/cdot_companion_features.dart';
+import 'package:cdot_core/cdot_core.dart';
+import 'package:cdot_launcher/cdot_launcher.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../providers/app_providers.dart';
+import '../shell/main_shell_screen.dart';
+
+/// Provides the singleton [GoRouter] for the app.
+///
+/// The redirect logic sends unenrolled users into `/enroll`, enrolled users
+/// in kiosk mode straight into `/launcher`, and everyone else to `/home`.
+final appRouterProvider = Provider<GoRouter>((ref) {
+  final enrolled = ref.watch(enrollmentCompleteProvider);
+  final kioskMode = ref.watch(kioskModeProvider);
+
+  return GoRouter(
+    initialLocation: RouteNames.splash,
+    debugLogDiagnostics: false,
+    redirect: (context, state) {
+      final String loc = state.matchedLocation;
+      if (loc == RouteNames.splash) {
+        if (!enrolled) return RouteNames.enrollWelcome;
+        if (kioskMode != DeviceMode.agent) return RouteNames.launcher;
+        return RouteNames.home;
+      }
+      return null;
+    },
+    routes: [
+      // Enrollment
+      GoRoute(
+        path: RouteNames.enrollWelcome,
+        builder: (context, _) => WelcomeScreen(
+          onGetStarted: () => context.go(RouteNames.enrollMethod),
+          onSignIn: () => context.go(RouteNames.enrollMethod),
+        ),
+      ),
+      GoRoute(
+        path: RouteNames.enrollMethod,
+        builder: (context, _) => EnrollMethodScreen(
+          onMethodChosen: (_) => context.go(RouteNames.enrollProgress),
+        ),
+      ),
+      GoRoute(
+        path: RouteNames.enrollProgress,
+        builder: (context, _) => EnrollProgressScreen(
+          onCompleted: () => context.go(RouteNames.enrollSuccess),
+        ),
+      ),
+      GoRoute(
+        path: RouteNames.enrollSuccess,
+        builder: (context, _) => EnrollSuccessScreen(
+          onContinue: () {
+            ref.read(enrollmentCompleteProvider.notifier).state = true;
+            context.go(RouteNames.home);
+          },
+        ),
+      ),
+
+      // Main tab shell
+      StatefulShellRoute.indexedStack(
+        builder: (context, state, navigationShell) =>
+            MainShellScreen(navigationShell: navigationShell),
+        branches: [
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: RouteNames.home,
+                builder: (context, _) => HomeScreen(
+                  onSeeAllMessages: () => context.go(RouteNames.messages),
+                  onSeeAllApps: () => context.go(RouteNames.apps),
+                  onComplianceTap: () =>
+                      context.push(RouteNames.deviceCompliance),
+                  onLockDevice: () {},
+                  onSyncNow: () {},
+                  onReportIssue: () => context.go(RouteNames.support),
+                ),
+                routes: [
+                  GoRoute(
+                    path: 'info',
+                    redirect: (_, __) => RouteNames.deviceInfo,
+                  ),
+                ],
+              ),
+              GoRoute(
+                path: RouteNames.deviceInfo,
+                builder: (_, __) => const DeviceInfoScreen(),
+              ),
+              GoRoute(
+                path: RouteNames.deviceCompliance,
+                builder: (context, _) => ComplianceScreen(
+                  onFixTap: (check) {
+                    final route = check.fixActionRoute;
+                    if (route != null) context.push(route);
+                  },
+                ),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: RouteNames.apps,
+                builder: (context, _) => AppCatalogScreen(
+                  onOpenApp: (id) =>
+                      context.push(RouteNames.appDetailFor(id)),
+                ),
+                routes: [
+                  GoRoute(
+                    path: ':id',
+                    builder: (_, state) => AppDetailScreen(
+                      id: state.pathParameters['id']!,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: RouteNames.messages,
+                builder: (context, _) => MessagesListScreen(
+                  onOpen: (id) =>
+                      context.push(RouteNames.messageDetailFor(id)),
+                ),
+                routes: [
+                  GoRoute(
+                    path: ':id',
+                    builder: (_, state) => MessageDetailScreen(
+                      id: state.pathParameters['id']!,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: RouteNames.support,
+                builder: (_, __) => const SupportScreen(),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: RouteNames.settings,
+                builder: (context, _) => SettingsScreen(
+                  onAboutTap: () => context.push(RouteNames.about),
+                  onSignOut: () {
+                    ref.read(enrollmentCompleteProvider.notifier).state =
+                        false;
+                    context.go(RouteNames.enrollWelcome);
+                  },
+                ),
+                routes: [
+                  GoRoute(
+                    path: 'about',
+                    builder: (_, __) => const AboutScreen(),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ],
+      ),
+
+      // Launcher (rooted at a new navigator so the back gesture doesn't
+      // escape the kiosk).
+      GoRoute(
+        path: RouteNames.launcher,
+        parentNavigatorKey: _rootNavigatorKey,
+        builder: (context, _) => LauncherHomeScreen(
+          onSupport: () => context.push(RouteNames.support),
+          onDeviceInfo: () => context.push(RouteNames.deviceInfo),
+          onExit: () => context.push(RouteNames.launcherExit),
+        ),
+      ),
+      GoRoute(
+        path: RouteNames.launcherExit,
+        parentNavigatorKey: _rootNavigatorKey,
+        builder: (context, _) => ExitPasscodeScreen(
+          onSuccess: () {
+            ref.read(kioskModeProvider.notifier).state = DeviceMode.agent;
+            context.go(RouteNames.home);
+          },
+          onCancel: () => context.pop(),
+        ),
+      ),
+    ],
+  );
+});
+
+final GlobalKey<NavigatorState> _rootNavigatorKey =
+    GlobalKey<NavigatorState>();
