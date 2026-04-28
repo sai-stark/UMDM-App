@@ -46,7 +46,7 @@ class AppGrid extends StatelessWidget {
             crossAxisCount: cols,
             mainAxisSpacing: AppSpacing.lg,
             crossAxisSpacing: AppSpacing.md,
-            childAspectRatio: 0.85,
+            mainAxisExtent: 112,
           ),
           itemCount: apps.length,
           itemBuilder: (_, i) {

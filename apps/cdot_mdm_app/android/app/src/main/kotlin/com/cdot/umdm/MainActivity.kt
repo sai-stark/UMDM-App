@@ -1,4 +1,4 @@
-package com.example.main_umdm
+package com.cdot.umdm
 
 import io.flutter.embedding.android.FlutterActivity
 

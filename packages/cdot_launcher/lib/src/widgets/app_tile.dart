@@ -91,7 +91,7 @@ class AppTile extends StatelessWidget {
                 Text(
                   app.name,
                   textAlign: TextAlign.center,
-                  maxLines: 2,
+                  maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.labelLarge,
                 ),

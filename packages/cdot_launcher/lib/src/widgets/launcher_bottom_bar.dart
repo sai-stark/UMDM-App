@@ -6,12 +6,16 @@ class LauncherBottomBar extends StatelessWidget {
     super.key,
     this.onSupport,
     this.onDeviceInfo,
+    this.onEnterKiosk,
     this.onExit,
+    this.isKioskActive = false,
   });
 
   final VoidCallback? onSupport;
   final VoidCallback? onDeviceInfo;
+  final VoidCallback? onEnterKiosk;
   final VoidCallback? onExit;
+  final bool isKioskActive;
 
   @override
   Widget build(BuildContext context) {
@@ -41,6 +45,22 @@ class LauncherBottomBar extends StatelessWidget {
               onTap: onDeviceInfo!,
             ),
           const Spacer(),
+          if (isKioskActive)
+            const Padding(
+              padding: EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+              child: AppStatusChip(
+                label: 'Kiosk on',
+                tone: AppStatusTone.success,
+                icon: Icons.lock,
+              ),
+            )
+          else if (onEnterKiosk != null)
+            _BottomAction(
+              icon: Icons.lock_open_outlined,
+              label: 'Enter kiosk',
+              onTap: onEnterKiosk!,
+            ),
+          const SizedBox(width: AppSpacing.sm),
           if (onExit != null)
             _BottomAction(
               icon: Icons.lock_outline,

@@ -1,0 +1,26 @@
+name: cdot_security
+description: Hardware-backed cryptographic primitives for the CDOT MDM agent — DPoP keys, Play Integrity attestation, KeyedAppStates reporting, encrypted token storage.
+version: 0.1.0
+publish_to: none
+
+environment:
+  sdk: ">=3.4.0 <4.0.0"
+  flutter: ">=3.22.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  crypto: ^3.0.3
+  dio: ^5.7.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^4.0.0
+
+flutter:
+  plugin:
+    platforms:
+      android:
+        package: in.cdot.security
+        pluginClass: CdotSecurityPlugin

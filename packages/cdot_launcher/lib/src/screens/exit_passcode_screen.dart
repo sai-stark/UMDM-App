@@ -49,15 +49,18 @@ class _ExitPasscodeScreenState extends ConsumerState<ExitPasscodeScreen> {
 
   Future<void> _submit() async {
     setState(() => _submitting = true);
-    final ok = await ref
-        .read(launcherControllerProvider)
-        .submitExitPasscode(_entered);
+    final controller = ref.read(launcherControllerProvider);
+    final ok = await controller.submitExitPasscode(_entered);
     if (!mounted) return;
     setState(() {
       _submitting = false;
       _entered = '';
     });
     if (ok) {
+      // Leaving kiosk is the whole point of this screen — drop lock-task
+      // before handing control back to the caller. No-op on the mock.
+      await controller.exitKiosk();
+      if (!mounted) return;
       widget.onSuccess();
     } else {
       setState(() => _errorText = 'Incorrect passcode');

@@ -111,7 +111,7 @@ final catalogControllerProvider =
   (ref) => CatalogController(),
 );
 
-ManagedApp? findAppById(Ref ref, String id) {
+ManagedApp? findAppById(WidgetRef ref, String id) {
   final s = ref.read(catalogControllerProvider).valueOrNull;
   if (s == null) return null;
   for (final a in s.apps) {

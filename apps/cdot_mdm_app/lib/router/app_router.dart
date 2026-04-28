@@ -19,6 +19,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
   return GoRouter(
     initialLocation: RouteNames.splash,
     debugLogDiagnostics: false,
+    navigatorKey: _rootNavigatorKey,
     redirect: (context, state) {
       final String loc = state.matchedLocation;
       if (loc == RouteNames.splash) {

@@ -68,6 +68,30 @@ class AndroidLauncherController implements LauncherController {
   }
 
   @override
+  Future<bool> enterKiosk() async {
+    if (_disposed) return false;
+    try {
+      final bool? ok = await _channel.invokeMethod<bool>('enterKiosk');
+      final bool entered = ok == true;
+      if (entered) _mutate(_state.copyWith(isKiosk: true));
+      return entered;
+    } on Exception {
+      return false;
+    }
+  }
+
+  @override
+  Future<void> exitKiosk() async {
+    if (_disposed) return;
+    try {
+      await _channel.invokeMethod<bool>('exitKiosk');
+    } on Exception {
+      // Best-effort — user may have already exited via OS gesture.
+    }
+    _mutate(_state.copyWith(isKiosk: false));
+  }
+
+  @override
   Future<bool> submitExitPasscode(String passcode) async {
     if (_state.isLockedOutFromPasscode) return false;
     if (passcode == _passcode) {
@@ -149,6 +173,7 @@ class AndroidLauncherController implements LauncherController {
     if (_disposed) return;
     int? battery;
     bool? wifi;
+    bool? kiosk;
     try {
       battery = await _channel.invokeMethod<int>('getBatteryPercent');
     } on Exception {
@@ -159,9 +184,23 @@ class AndroidLauncherController implements LauncherController {
     } on Exception {
       wifi = null;
     }
+    try {
+      kiosk = await _channel.invokeMethod<bool>('isInKiosk');
+    } on Exception {
+      kiosk = null;
+    }
     if (_disposed) return;
-    if (battery != _state.batteryPercent || wifi != _state.wifiConnected) {
-      _mutate(_state.copyWith(batteryPercent: battery, wifiConnected: wifi));
+    final bool kioskNext = kiosk ?? _state.isKiosk;
+    if (battery != _state.batteryPercent ||
+        wifi != _state.wifiConnected ||
+        kioskNext != _state.isKiosk) {
+      _mutate(
+        _state.copyWith(
+          batteryPercent: battery,
+          wifiConnected: wifi,
+          isKiosk: kioskNext,
+        ),
+      );
     }
   }
 

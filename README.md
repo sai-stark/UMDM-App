@@ -101,10 +101,28 @@ is used.
 4. To go back to the stock launcher: Settings → Apps → Default apps →
    Home app.
 
-### What's not in Layer 1
+### Kiosk (lock-task) mode
 
-- No lock-task / kiosk pinning (`startLockTask`) — the user can swipe away.
-- No device-owner provisioning. Uninstall is unrestricted.
+Tap **Enter kiosk** in the launcher's bottom bar to pin the device to the
+launcher. Without device-owner provisioning Android treats this as "Screen
+pinning", which means:
+
+- The first tap shows a one-time system confirmation dialog.
+- While pinned: Home, Recent-apps, and Back all stay inside the launcher.
+- The user can still escape by holding Back + Overview together (system
+  behavior we can't suppress without device-owner).
+
+On some phones you need to enable **Settings → Security → App pinning**
+(or "Screen pinning") first — if `enterKiosk` returns false, a snackbar
+surfaces this. Exit via **Admin exit** (default passcode `12345678`) — the
+correct passcode both clears kiosk state and calls `stopLockTask`.
+
+### Not in Layer 2
+
+- No device-owner provisioning. Truly unbreakable kiosk (including hiding
+  the unpin gesture) requires `dpm set-device-owner` on a factory-reset
+  device and a `DeviceAdminReceiver` — adjacent to the AMAPI work that is
+  deliberately out of scope for this repo.
 - No SSID readout (would require runtime location permission).
 - No broadcast listeners for battery/network changes — we poll every 20s.
   Good enough for a status bar; upgrade to a `BroadcastReceiver` if you want

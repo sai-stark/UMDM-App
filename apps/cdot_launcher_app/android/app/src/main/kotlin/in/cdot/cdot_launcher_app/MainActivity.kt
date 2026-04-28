@@ -1,5 +1,6 @@
 package `in`.cdot.cdot_launcher_app
 
+import android.app.ActivityManager
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
@@ -53,6 +54,9 @@ class MainActivity : FlutterActivity() {
                     "getBatteryPercent" -> result.success(batteryPercent())
                     "getWifiConnected" -> result.success(wifiConnected())
                     "getDeviceLabel" -> result.success(deviceLabel())
+                    "enterKiosk" -> result.success(enterKiosk())
+                    "exitKiosk" -> result.success(exitKiosk())
+                    "isInKiosk" -> result.success(isInKiosk())
                     else -> result.notImplemented()
                 }
             }
@@ -126,6 +130,40 @@ class MainActivity : FlutterActivity() {
 
     private fun deviceLabel(): String {
         return "${Build.MANUFACTURER} ${Build.MODEL}".trim()
+    }
+
+    /**
+     * Tries to enter lock-task mode. Without a device-owner allowlist this
+     * falls back to the OS "Screen pinning" flow — the user sees a one-time
+     * confirmation dialog. Returns false if the API threw (e.g. permission
+     * missing, API level).
+     */
+    private fun enterKiosk(): Boolean {
+        return try {
+            startLockTask()
+            true
+        } catch (_: Throwable) {
+            false
+        }
+    }
+
+    private fun exitKiosk(): Boolean {
+        return try {
+            stopLockTask()
+            true
+        } catch (_: Throwable) {
+            false
+        }
+    }
+
+    private fun isInKiosk(): Boolean {
+        val am = getSystemService(ACTIVITY_SERVICE) as? ActivityManager ?: return false
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            am.lockTaskModeState != ActivityManager.LOCK_TASK_MODE_NONE
+        } else {
+            @Suppress("DEPRECATION")
+            am.isInLockTaskMode
+        }
     }
 
     private fun drawableToPngBytes(drawable: Drawable): ByteArray? {

@@ -12,6 +12,7 @@ class LauncherState {
     this.lockoutUntil,
     this.batteryPercent,
     this.wifiConnected,
+    this.isKiosk = false,
   });
 
   const LauncherState.initial()
@@ -23,7 +24,8 @@ class LauncherState {
         failedPasscodeAttempts = 0,
         lockoutUntil = null,
         batteryPercent = null,
-        wifiConnected = null;
+        wifiConnected = null,
+        isKiosk = false;
 
   final DeviceMode mode;
   final List<ManagedApp> apps;
@@ -37,6 +39,10 @@ class LauncherState {
   /// the mock and on non-Android platforms.
   final int? batteryPercent;
   final bool? wifiConnected;
+
+  /// `true` once the host has confirmed we're in Android lock-task
+  /// (screen-pinning) mode. Mock always returns `false`.
+  final bool isKiosk;
 
   bool get isLockedOutFromPasscode {
     final DateTime? until = lockoutUntil;
@@ -54,6 +60,7 @@ class LauncherState {
     DateTime? lockoutUntil,
     int? batteryPercent,
     bool? wifiConnected,
+    bool? isKiosk,
   }) {
     return LauncherState(
       mode: mode ?? this.mode,
@@ -66,6 +73,7 @@ class LauncherState {
       lockoutUntil: lockoutUntil ?? this.lockoutUntil,
       batteryPercent: batteryPercent ?? this.batteryPercent,
       wifiConnected: wifiConnected ?? this.wifiConnected,
+      isKiosk: isKiosk ?? this.isKiosk,
     );
   }
 }
@@ -91,6 +99,13 @@ abstract class LauncherController {
   /// correct and the caller may exit kiosk mode; returns `false` otherwise
   /// and increments the failed-attempts counter.
   Future<bool> submitExitPasscode(String passcode);
+
+  /// Enter Android lock-task (screen-pinning) mode. Returns `true` on
+  /// success. The mock always returns `false` since there's no OS to pin.
+  Future<bool> enterKiosk();
+
+  /// Leave lock-task mode. No-op if not currently pinned.
+  Future<void> exitKiosk();
 
   /// Request a reload (e.g. after a policy push). Fire-and-forget.
   Future<void> refresh();

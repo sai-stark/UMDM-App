@@ -13,6 +13,7 @@ export 'src/screens/kiosk_web_screen.dart';
 export 'src/screens/launcher_home_screen.dart';
 export 'src/screens/locked_screen.dart';
 export 'src/state/launcher_providers.dart';
+export 'src/state/logger_provider.dart';
 export 'src/widgets/app_grid.dart';
 export 'src/widgets/app_tile.dart';
 export 'src/widgets/launcher_bottom_bar.dart';

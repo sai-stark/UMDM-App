@@ -131,6 +131,14 @@ class MockLauncherController implements LauncherController {
   }
 
   @override
+  Future<bool> enterKiosk() async => false;
+
+  @override
+  Future<void> exitKiosk() async {
+    if (_state.isKiosk) _mutate(_state.copyWith(isKiosk: false));
+  }
+
+  @override
   Future<bool> submitExitPasscode(String passcode) async {
     if (_state.isLockedOutFromPasscode) return false;
     if (passcode == _passcode) {
