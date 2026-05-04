@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:talker_flutter/talker_flutter.dart';
 
+import '../controller/launcher_controller.dart';
 import '../state/launcher_providers.dart';
 import '../state/logger_provider.dart';
 import '../widgets/app_grid.dart';
@@ -11,7 +12,7 @@ import '../widgets/launcher_bottom_bar.dart';
 import '../widgets/launcher_status_bar.dart';
 import '../widgets/wallpaper_background.dart';
 
-class LauncherHomeScreen extends ConsumerWidget {
+class LauncherHomeScreen extends ConsumerStatefulWidget {
   const LauncherHomeScreen({
     super.key,
     this.onSupport,
@@ -24,7 +25,39 @@ class LauncherHomeScreen extends ConsumerWidget {
   final VoidCallback? onExit;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<LauncherHomeScreen> createState() => _LauncherHomeScreenState();
+}
+
+class _LauncherHomeScreenState extends ConsumerState<LauncherHomeScreen>
+    with WidgetsBindingObserver {
+  // Auto-prompt the user to set us as the default Home exactly once per
+  // process. If they decline, don't keep nagging — the persistent banner
+  // already gives them a way back in.
+  bool _autoPromptedDefaultHome = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      // User may have just returned from the system "Default Home" picker;
+      // re-query so the banner clears (or stays) accordingly.
+      ref.read(launcherControllerProvider).refreshDefaultHome();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
     // Eagerly initialize talker so it starts capturing logs immediately
     ref.watch(talkerProvider);
 
@@ -51,29 +84,38 @@ class LauncherHomeScreen extends ConsumerWidget {
             : null,
         body: WallpaperBackground(
           child: state.when(
-            data: (s) => Column(
-              children: [
-                LauncherStatusBar(
-                  organizationName: s.organizationName ?? 'Organization',
-                  deviceLabel: s.deviceLabel ?? 'Managed device',
-                ),
-                Expanded(
-                  child: AppGrid(
-                    apps: s.apps,
-                    onLaunch: (a) => ref
-                        .read(launcherControllerProvider)
-                        .launchApp(a.packageName),
+            data: (s) {
+              _maybeAutoPromptDefaultHome(s);
+              return Column(
+                children: [
+                  LauncherStatusBar(
+                    organizationName: s.organizationName ?? 'Organization',
+                    deviceLabel: s.deviceLabel ?? 'Managed device',
                   ),
-                ),
-                LauncherBottomBar(
-                  onSupport: onSupport,
-                  onDeviceInfo: onDeviceInfo,
-                  onEnterKiosk: () => _confirmEnterKiosk(context, ref),
-                  onExit: onExit,
-                  isKioskActive: s.isKiosk,
-                ),
-              ],
-            ),
+                  if (s.isDefaultHome == false)
+                    _DefaultHomeBanner(
+                      onSet: () => ref
+                          .read(launcherControllerProvider)
+                          .requestDefaultHome(),
+                    ),
+                  Expanded(
+                    child: AppGrid(
+                      apps: s.apps,
+                      onLaunch: (a) => ref
+                          .read(launcherControllerProvider)
+                          .launchApp(a.packageName),
+                    ),
+                  ),
+                  LauncherBottomBar(
+                    onSupport: widget.onSupport,
+                    onDeviceInfo: widget.onDeviceInfo,
+                    onEnterKiosk: () => _confirmEnterKiosk(context, ref),
+                    onExit: widget.onExit,
+                    isKioskActive: s.isKiosk,
+                  ),
+                ],
+              );
+            },
             loading: () => const AppLoadingView(),
             error: (e, _) => AppErrorView(
               title: 'Couldn\'t load launcher',
@@ -86,14 +128,27 @@ class LauncherHomeScreen extends ConsumerWidget {
     );
   }
 
+  void _maybeAutoPromptDefaultHome(LauncherState s) {
+    if (_autoPromptedDefaultHome) return;
+    if (s.isDefaultHome != false) return;
+    _autoPromptedDefaultHome = true;
+    // Defer to the next frame — calling requestDefaultHome from inside build
+    // would launch a system dialog while we're still painting.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      ref.read(launcherControllerProvider).requestDefaultHome();
+    });
+  }
+
   Future<void> _confirmEnterKiosk(BuildContext context, WidgetRef ref) async {
     final bool? confirm = await showDialog<bool>(
       context: context,
       builder: (dialogCtx) => AlertDialog(
         title: const Text('Enter kiosk mode?'),
         content: const Text(
-          'The device will be pinned to this launcher. On most phones Android '
-          'will show a one-time confirmation. To leave, use Admin exit.',
+          'Pinning to this launcher hides the Recent-apps button and stops '
+          'other apps from taking over Home. Android will show a one-time '
+          'confirmation on most phones. To leave, use Admin exit.',
         ),
         actions: [
           TextButton(
@@ -120,5 +175,45 @@ class LauncherHomeScreen extends ConsumerWidget {
         ),
       );
     }
+  }
+}
+
+class _DefaultHomeBanner extends StatelessWidget {
+  const _DefaultHomeBanner({required this.onSet});
+
+  final VoidCallback onSet;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Material(
+      color: theme.colorScheme.errorContainer,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
+        child: Row(
+          children: [
+            Icon(
+              Icons.warning_amber_rounded,
+              color: theme.colorScheme.onErrorContainer,
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                'CDOT Launcher isn\'t your default Home app. Press Home and '
+                'you\'ll go to the system launcher instead.',
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: theme.colorScheme.onErrorContainer,
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            FilledButton(
+              onPressed: onSet,
+              child: const Text('Set default'),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }

@@ -13,6 +13,7 @@ class LauncherState {
     this.batteryPercent,
     this.wifiConnected,
     this.isKiosk = false,
+    this.isDefaultHome,
   });
 
   const LauncherState.initial()
@@ -25,7 +26,8 @@ class LauncherState {
         lockoutUntil = null,
         batteryPercent = null,
         wifiConnected = null,
-        isKiosk = false;
+        isKiosk = false,
+        isDefaultHome = null;
 
   final DeviceMode mode;
   final List<ManagedApp> apps;
@@ -44,6 +46,11 @@ class LauncherState {
   /// (screen-pinning) mode. Mock always returns `false`.
   final bool isKiosk;
 
+  /// `true` if this app is the user's default Home/launcher, `false` if a
+  /// different launcher (or the resolver) wins, `null` while we haven't
+  /// asked the OS yet (or on non-Android platforms).
+  final bool? isDefaultHome;
+
   bool get isLockedOutFromPasscode {
     final DateTime? until = lockoutUntil;
     if (until == null) return false;
@@ -61,6 +68,7 @@ class LauncherState {
     int? batteryPercent,
     bool? wifiConnected,
     bool? isKiosk,
+    bool? isDefaultHome,
   }) {
     return LauncherState(
       mode: mode ?? this.mode,
@@ -74,6 +82,7 @@ class LauncherState {
       batteryPercent: batteryPercent ?? this.batteryPercent,
       wifiConnected: wifiConnected ?? this.wifiConnected,
       isKiosk: isKiosk ?? this.isKiosk,
+      isDefaultHome: isDefaultHome ?? this.isDefaultHome,
     );
   }
 }
@@ -106,6 +115,17 @@ abstract class LauncherController {
 
   /// Leave lock-task mode. No-op if not currently pinned.
   Future<void> exitKiosk();
+
+  /// Re-query the OS for whether this app is the default Home. Pushes the
+  /// result into [LauncherState.isDefaultHome]. Cheap; safe to call on
+  /// resume.
+  Future<void> refreshDefaultHome();
+
+  /// Ask the OS to make this app the default Home. On Android 10+ this
+  /// shows the system "Set as default Home app?" dialog; on older devices
+  /// it opens Settings → Default apps → Home. Returns `true` if a UI was
+  /// shown.
+  Future<bool> requestDefaultHome();
 
   /// Request a reload (e.g. after a policy push). Fire-and-forget.
   Future<void> refresh();

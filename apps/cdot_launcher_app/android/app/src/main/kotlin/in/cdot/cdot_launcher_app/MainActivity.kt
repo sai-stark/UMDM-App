@@ -1,8 +1,10 @@
 package `in`.cdot.cdot_launcher_app
 
 import android.app.ActivityManager
+import android.app.role.RoleManager
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.pm.ResolveInfo
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.drawable.BitmapDrawable
@@ -28,6 +30,10 @@ import io.flutter.plugin.common.MethodChannel
 class MainActivity : FlutterActivity() {
 
     private val channelName = "cdot.launcher/platform"
+
+    private companion object {
+        const val REQUEST_HOME_ROLE = 4719
+    }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -57,6 +63,8 @@ class MainActivity : FlutterActivity() {
                     "enterKiosk" -> result.success(enterKiosk())
                     "exitKiosk" -> result.success(exitKiosk())
                     "isInKiosk" -> result.success(isInKiosk())
+                    "isDefaultHome" -> result.success(isDefaultHome())
+                    "requestDefaultHome" -> result.success(requestDefaultHome())
                     else -> result.notImplemented()
                 }
             }
@@ -163,6 +171,62 @@ class MainActivity : FlutterActivity() {
         } else {
             @Suppress("DEPRECATION")
             am.isInLockTaskMode
+        }
+    }
+
+    /**
+     * Whether this package is currently the user's default Home app. Resolves
+     * ACTION_MAIN + CATEGORY_HOME and compares the winning package to ours;
+     * if Android returns the resolver activity (no default chosen) this
+     * reports `false` so we prompt the user.
+     */
+    private fun isDefaultHome(): Boolean {
+        val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+        val resolved: ResolveInfo? =
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                packageManager.resolveActivity(
+                    intent,
+                    PackageManager.ResolveInfoFlags.of(PackageManager.MATCH_DEFAULT_ONLY.toLong()),
+                )
+            } else {
+                @Suppress("DEPRECATION")
+                packageManager.resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY)
+            }
+        val winner = resolved?.activityInfo?.packageName ?: return false
+        return winner == packageName
+    }
+
+    /**
+     * Asks the OS to make us the default Home app. On API 29+ this is the
+     * crisp RoleManager dialog ("Set CDOT Launcher as your default Home
+     * app?"). On older devices we open Settings → Default apps → Home, which
+     * is the only path Android exposes. Returns `true` if a UI was shown.
+     */
+    private fun requestDefaultHome(): Boolean {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val rm = getSystemService(RoleManager::class.java)
+            if (rm != null && rm.isRoleAvailable(RoleManager.ROLE_HOME)) {
+                if (rm.isRoleHeld(RoleManager.ROLE_HOME)) return true
+                return try {
+                    val intent = rm.createRequestRoleIntent(RoleManager.ROLE_HOME)
+                    startActivityForResult(intent, REQUEST_HOME_ROLE)
+                    true
+                } catch (_: Throwable) {
+                    openHomeSettings()
+                }
+            }
+        }
+        return openHomeSettings()
+    }
+
+    private fun openHomeSettings(): Boolean {
+        return try {
+            val intent = Intent(Settings.ACTION_HOME_SETTINGS)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            startActivity(intent)
+            true
+        } catch (_: Throwable) {
+            false
         }
     }
 

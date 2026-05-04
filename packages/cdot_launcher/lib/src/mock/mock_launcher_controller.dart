@@ -139,6 +139,18 @@ class MockLauncherController implements LauncherController {
   }
 
   @override
+  Future<void> refreshDefaultHome() async {
+    // Mock has no OS to query; pretend we're already the default so the
+    // standalone preview build doesn't show the "set as default" banner.
+    if (_state.isDefaultHome != true) {
+      _mutate(_state.copyWith(isDefaultHome: true));
+    }
+  }
+
+  @override
+  Future<bool> requestDefaultHome() async => false;
+
+  @override
   Future<bool> submitExitPasscode(String passcode) async {
     if (_state.isLockedOutFromPasscode) return false;
     if (passcode == _passcode) {

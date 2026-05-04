@@ -92,6 +92,36 @@ class AndroidLauncherController implements LauncherController {
   }
 
   @override
+  Future<void> refreshDefaultHome() async {
+    if (_disposed) return;
+    try {
+      final bool? value = await _channel.invokeMethod<bool>('isDefaultHome');
+      if (_disposed) return;
+      if (value != _state.isDefaultHome) {
+        _mutate(_state.copyWith(isDefaultHome: value));
+      }
+    } on Exception {
+      // Leave previous value in place.
+    }
+  }
+
+  @override
+  Future<bool> requestDefaultHome() async {
+    if (_disposed) return false;
+    try {
+      final bool? shown =
+          await _channel.invokeMethod<bool>('requestDefaultHome');
+      // The user might accept inside the system dialog before we get a
+      // chance to re-poll on resume; refresh now so the banner clears
+      // immediately when it should.
+      await refreshDefaultHome();
+      return shown == true;
+    } on Exception {
+      return false;
+    }
+  }
+
+  @override
   Future<bool> submitExitPasscode(String passcode) async {
     if (_state.isLockedOutFromPasscode) return false;
     if (passcode == _passcode) {
@@ -124,6 +154,7 @@ class AndroidLauncherController implements LauncherController {
   Future<void> _bootstrap() async {
     await _loadDeviceLabel();
     await _loadApps();
+    await refreshDefaultHome();
     await _pollStatus();
     _pollTimer?.cancel();
     _pollTimer = Timer.periodic(_pollInterval, (_) => _pollStatus());
