@@ -1,11 +1,16 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
 
     <application
         android:label="CDOT Launcher"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
+        <service
+            android:name=".KioskOverlayService"
+            android:exported="false" />
         <activity
             android:name=".MainActivity"
             android:exported="true"
@@ -29,6 +34,13 @@
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>
+        <activity
+            android:name=".KioskPinActivity"
+            android:exported="false"
+            android:theme="@style/TransparentTheme"
+            android:taskAffinity="com.cdotb.umdm.launcher.kiosk_pin"
+            android:launchMode="singleTask"
+            android:excludeFromRecents="true" />
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />

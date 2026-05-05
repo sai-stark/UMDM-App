@@ -1,4 +1,4 @@
-package `in`.cdot.cdot_launcher_app
+package com.cdotb.umdm.launcher
 
 import android.app.ActivityManager
 import android.app.role.RoleManager
@@ -11,6 +11,7 @@ import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
+import android.net.Uri
 import android.os.BatteryManager
 import android.os.Build
 import android.provider.Settings
@@ -24,8 +25,9 @@ import io.flutter.plugin.common.MethodChannel
  * (`cdot.launcher/platform`) that the Dart-side AndroidLauncherController
  * calls for real device state.
  *
- * Layer-1 surface only: enumerate launchable apps, launch them, read
- * battery + connectivity. No device-owner / kiosk work lives here.
+ * Also manages [KioskOverlayService] — a floating "Enter Kiosk" FAB that
+ * appears over every app launched from the grid. Screen-pinning itself is
+ * handled by the transparent [KioskPinActivity].
  */
 class MainActivity : FlutterActivity() {
 
@@ -33,7 +35,22 @@ class MainActivity : FlutterActivity() {
 
     private companion object {
         const val REQUEST_HOME_ROLE = 4719
+        const val REQUEST_OVERLAY_PERMISSION = 4720
     }
+
+    /** Package name of the last app launched from the grid. */
+    private var lastLaunchedPackage: String? = null
+
+    // ── Lifecycle ────────────────────────────────────────────────────────
+
+    override fun onResume() {
+        super.onResume()
+        // When the user returns to the launcher, stop the overlay —
+        // the FAB only makes sense while another app is in the foreground.
+        if (!isInKiosk()) stopOverlayService()
+    }
+
+    // ── Method channel ──────────────────────────────────────────────────
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -65,10 +82,18 @@ class MainActivity : FlutterActivity() {
                     "isInKiosk" -> result.success(isInKiosk())
                     "isDefaultHome" -> result.success(isDefaultHome())
                     "requestDefaultHome" -> result.success(requestDefaultHome())
+                    "requestOverlayPermission" -> {
+                        result.success(requestOverlayPermission())
+                    }
+                    "hasOverlayPermission" -> {
+                        result.success(Settings.canDrawOverlays(this))
+                    }
                     else -> result.notImplemented()
                 }
             }
     }
+
+    // ── App launching ───────────────────────────────────────────────────
 
     /**
      * Every activity registered as ACTION_MAIN + CATEGORY_LAUNCHER, minus
@@ -103,6 +128,9 @@ class MainActivity : FlutterActivity() {
         launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
         return try {
             startActivity(launch)
+            lastLaunchedPackage = pkg
+            // Start the overlay FAB if we have permission
+            startOverlayService(pkg)
             true
         } catch (_: Exception) {
             false
@@ -112,7 +140,7 @@ class MainActivity : FlutterActivity() {
     private fun openAppSettings(pkg: String): Boolean {
         return try {
             val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
-                .setData(android.net.Uri.fromParts("package", pkg, null))
+                .setData(Uri.fromParts("package", pkg, null))
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             startActivity(intent)
             true
@@ -120,6 +148,22 @@ class MainActivity : FlutterActivity() {
             false
         }
     }
+
+    // ── Overlay service lifecycle ───────────────────────────────────────
+
+    private fun startOverlayService(pkg: String) {
+        if (!Settings.canDrawOverlays(this)) return
+        val intent = Intent(this, KioskOverlayService::class.java).apply {
+            putExtra(KioskOverlayService.EXTRA_PACKAGE_NAME, pkg)
+        }
+        startForegroundService(intent)
+    }
+
+    private fun stopOverlayService() {
+        stopService(Intent(this, KioskOverlayService::class.java))
+    }
+
+    // ── Device state ────────────────────────────────────────────────────
 
     private fun batteryPercent(): Int? {
         val bm = getSystemService(BATTERY_SERVICE) as? BatteryManager ?: return null
@@ -140,12 +184,8 @@ class MainActivity : FlutterActivity() {
         return "${Build.MANUFACTURER} ${Build.MODEL}".trim()
     }
 
-    /**
-     * Tries to enter lock-task mode. Without a device-owner allowlist this
-     * falls back to the OS "Screen pinning" flow — the user sees a one-time
-     * confirmation dialog. Returns false if the API threw (e.g. permission
-     * missing, API level).
-     */
+    // ── Kiosk (screen-pinning) for the launcher itself ──────────────────
+
     private fun enterKiosk(): Boolean {
         return try {
             startLockTask()
@@ -166,20 +206,11 @@ class MainActivity : FlutterActivity() {
 
     private fun isInKiosk(): Boolean {
         val am = getSystemService(ACTIVITY_SERVICE) as? ActivityManager ?: return false
-        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            am.lockTaskModeState != ActivityManager.LOCK_TASK_MODE_NONE
-        } else {
-            @Suppress("DEPRECATION")
-            am.isInLockTaskMode
-        }
+        return am.lockTaskModeState != ActivityManager.LOCK_TASK_MODE_NONE
     }
 
-    /**
-     * Whether this package is currently the user's default Home app. Resolves
-     * ACTION_MAIN + CATEGORY_HOME and compares the winning package to ours;
-     * if Android returns the resolver activity (no default chosen) this
-     * reports `false` so we prompt the user.
-     */
+    // ── Default home ────────────────────────────────────────────────────
+
     private fun isDefaultHome(): Boolean {
         val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
         val resolved: ResolveInfo? =
@@ -196,12 +227,6 @@ class MainActivity : FlutterActivity() {
         return winner == packageName
     }
 
-    /**
-     * Asks the OS to make us the default Home app. On API 29+ this is the
-     * crisp RoleManager dialog ("Set CDOT Launcher as your default Home
-     * app?"). On older devices we open Settings → Default apps → Home, which
-     * is the only path Android exposes. Returns `true` if a UI was shown.
-     */
     private fun requestDefaultHome(): Boolean {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             val rm = getSystemService(RoleManager::class.java)
@@ -229,6 +254,24 @@ class MainActivity : FlutterActivity() {
             false
         }
     }
+
+    // ── Overlay permission ──────────────────────────────────────────────
+
+    private fun requestOverlayPermission(): Boolean {
+        if (Settings.canDrawOverlays(this)) return true
+        return try {
+            val intent = Intent(
+                Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                Uri.parse("package:$packageName"),
+            ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            startActivityForResult(intent, REQUEST_OVERLAY_PERMISSION)
+            true
+        } catch (_: Throwable) {
+            false
+        }
+    }
+
+    // ── Utilities ───────────────────────────────────────────────────────
 
     private fun drawableToPngBytes(drawable: Drawable): ByteArray? {
         return try {

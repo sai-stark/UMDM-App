@@ -155,9 +155,23 @@ class AndroidLauncherController implements LauncherController {
     await _loadDeviceLabel();
     await _loadApps();
     await refreshDefaultHome();
+    await _requestOverlayPermission();
     await _pollStatus();
     _pollTimer?.cancel();
     _pollTimer = Timer.periodic(_pollInterval, (_) => _pollStatus());
+  }
+
+  Future<void> _requestOverlayPermission() async {
+    if (_disposed) return;
+    try {
+      final bool? has =
+          await _channel.invokeMethod<bool>('hasOverlayPermission');
+      if (has != true) {
+        await _channel.invokeMethod<bool>('requestOverlayPermission');
+      }
+    } on Exception {
+      // Non-fatal — overlay FAB just won't appear.
+    }
   }
 
   Future<void> _loadDeviceLabel() async {
