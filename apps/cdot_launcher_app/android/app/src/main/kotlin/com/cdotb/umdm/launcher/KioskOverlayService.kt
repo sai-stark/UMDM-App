@@ -6,17 +6,21 @@ import android.app.NotificationManager
 import android.app.Service
 import android.content.Context
 import android.content.Intent
-import android.graphics.PixelFormat
+import android.graphics.Color
+import android.graphics.Outline
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.os.IBinder
 import android.text.InputType
+import android.util.TypedValue
 import android.view.Gravity
-import android.view.MotionEvent
+import android.graphics.PixelFormat
 import android.view.View
+import android.view.ViewOutlineProvider
 import android.view.WindowManager
 import android.widget.Button
 import android.widget.EditText
 import android.widget.FrameLayout
-import android.widget.ImageButton
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
@@ -42,6 +46,17 @@ class KioskOverlayService : Service() {
         private const val CHANNEL_ID = "kiosk_overlay_channel"
         private const val NOTIFICATION_ID = 9001
         private const val EXIT_PASSCODE = "12345678"
+
+        // ── Brand colours ────────────────────────────────────────────────
+        // Keep in sync with the Flutter design-system tokens.
+        private const val BRAND_PRIMARY = 0xFF1565C0.toInt()     // indigo-ish blue
+        private const val BRAND_ON_PRIMARY = 0xFFFFFFFF.toInt()  // white
+        private const val DANGER = 0xFFC62828.toInt()            // red-800
+        private const val SURFACE_DARK = 0xF2_1E1E1E.toInt()     // near-black
+        private const val SURFACE_CONTAINER = 0xFF2C2C2C.toInt() // dark grey
+        private const val ON_SURFACE = 0xFFE0E0E0.toInt()        // light grey text
+        private const val OUTLINE_VARIANT = 0xFF444444.toInt()
+        private const val CORNER_RADIUS_DP = 24f
     }
 
     private lateinit var windowManager: WindowManager
@@ -86,23 +101,47 @@ class KioskOverlayService : Service() {
         removeOverlay()
         val ctx = this
 
-        val fab = Button(ctx).apply {
-            text = "🔒 Enter Kiosk"
-            textSize = 13f
-            setBackgroundColor(0xE6_1B5E20.toInt()) // dark green
-            setTextColor(0xFF_FFFFFF.toInt())
-            setPadding(32, 20, 32, 20)
-            minHeight = 0
-            minimumHeight = 0
-            isAllCaps = false
+        // Pill-shaped container with icon + text
+        val fab = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dpToPx(16), dpToPx(10), dpToPx(20), dpToPx(10))
+
+            background = GradientDrawable().apply {
+                cornerRadius = dpToPx(CORNER_RADIUS_DP).toFloat()
+                setColor(BRAND_PRIMARY)
+            }
+            elevation = dpToPx(6).toFloat()
+            outlineProvider = object : ViewOutlineProvider() {
+                override fun getOutline(view: View, outline: Outline) {
+                    outline.setRoundRect(
+                        0, 0, view.width, view.height,
+                        dpToPx(CORNER_RADIUS_DP).toFloat()
+                    )
+                }
+            }
+            clipToOutline = true
         }
+
+        val iconView = TextView(ctx).apply {
+            text = "🔒"
+            textSize = 16f
+        }
+        fab.addView(iconView)
+
+        val labelView = TextView(ctx).apply {
+            text = "Enter Kiosk"
+            textSize = 14f
+            setTextColor(BRAND_ON_PRIMARY)
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            setPadding(dpToPx(6), 0, 0, 0)
+        }
+        fab.addView(labelView)
 
         fab.setOnClickListener {
             if (isPinned) {
                 showPinDialog()
             } else {
-                // Launch the transparent KioskPinActivity — it pins the
-                // target app without ever showing the launcher UI.
                 startActivity(Intent(this@KioskOverlayService, KioskPinActivity::class.java).apply {
                     action = KioskPinActivity.ACTION_PIN
                     putExtra(KioskPinActivity.EXTRA_PACKAGE_NAME, targetPackage)
@@ -120,8 +159,8 @@ class KioskOverlayService : Service() {
             PixelFormat.TRANSLUCENT,
         ).apply {
             gravity = Gravity.BOTTOM or Gravity.END
-            x = 24
-            y = 48
+            x = dpToPx(16)
+            y = dpToPx(24)
         }
 
         overlayView = fab
@@ -129,13 +168,18 @@ class KioskOverlayService : Service() {
     }
 
     private fun updateOverlay() {
-        val fab = overlayView as? Button ?: return
+        val fab = overlayView as? LinearLayout ?: return
+        val iconView = fab.getChildAt(0) as? TextView ?: return
+        val labelView = fab.getChildAt(1) as? TextView ?: return
+
         if (isPinned) {
-            fab.text = "🔓 Unpin"
-            fab.setBackgroundColor(0xE6_B71C1C.toInt()) // dark red
+            iconView.text = "🔓"
+            labelView.text = "Unpin"
+            (fab.background as? GradientDrawable)?.setColor(DANGER)
         } else {
-            fab.text = "🔒 Enter Kiosk"
-            fab.setBackgroundColor(0xE6_1B5E20.toInt()) // dark green
+            iconView.text = "🔒"
+            labelView.text = "Enter Kiosk"
+            (fab.background as? GradientDrawable)?.setColor(BRAND_PRIMARY)
         }
     }
 
@@ -152,61 +196,123 @@ class KioskOverlayService : Service() {
         removePinDialog()
         val ctx = this
 
+        // Card container with rounded corners
         val container = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(0xF2_212121.toInt())
-            setPadding(64, 48, 64, 48)
+            setPadding(dpToPx(28), dpToPx(24), dpToPx(28), dpToPx(24))
+            background = GradientDrawable().apply {
+                cornerRadius = dpToPx(16).toFloat()
+                setColor(SURFACE_DARK)
+                setStroke(dpToPx(1), OUTLINE_VARIANT)
+            }
+            elevation = dpToPx(12).toFloat()
+            outlineProvider = object : ViewOutlineProvider() {
+                override fun getOutline(view: View, outline: Outline) {
+                    outline.setRoundRect(
+                        0, 0, view.width, view.height,
+                        dpToPx(16).toFloat()
+                    )
+                }
+            }
+            clipToOutline = true
         }
 
+        // Lock icon
+        val lockIcon = TextView(ctx).apply {
+            text = "🔓"
+            textSize = 28f
+            gravity = Gravity.CENTER
+        }
+        container.addView(lockIcon, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT,
+        ))
+
+        // Title
         val title = TextView(ctx).apply {
             text = "Enter PIN to unpin"
             textSize = 18f
-            setTextColor(0xFF_FFFFFF.toInt())
+            setTextColor(ON_SURFACE)
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
             gravity = Gravity.CENTER
         }
-        container.addView(title)
-
-        val pinField = EditText(ctx).apply {
-            hint = "PIN"
-            setHintTextColor(0xFF_9E9E9E.toInt())
-            setTextColor(0xFF_FFFFFF.toInt())
-            inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD
-            textSize = 20f
-            setPadding(24, 16, 24, 16)
-            setBackgroundColor(0xFF_333333.toInt())
-        }
-        val pinParams = LinearLayout.LayoutParams(
+        container.addView(title, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT,
             LinearLayout.LayoutParams.WRAP_CONTENT,
-        ).apply { topMargin = 32 }
-        container.addView(pinField, pinParams)
+        ).apply { topMargin = dpToPx(12) })
 
+        // Subtitle
+        val subtitle = TextView(ctx).apply {
+            text = "Enter the 8-digit admin passcode"
+            textSize = 13f
+            setTextColor(0xFF9E9E9E.toInt())
+            gravity = Gravity.CENTER
+        }
+        container.addView(subtitle, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT,
+        ).apply { topMargin = dpToPx(4) })
+
+        // PIN input field with rounded background
+        val pinField = EditText(ctx).apply {
+            hint = "PIN"
+            setHintTextColor(0xFF757575.toInt())
+            setTextColor(ON_SURFACE)
+            inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD
+            textSize = 20f
+            setPadding(dpToPx(16), dpToPx(12), dpToPx(16), dpToPx(12))
+            gravity = Gravity.CENTER
+            letterSpacing = 0.3f
+            background = GradientDrawable().apply {
+                cornerRadius = dpToPx(12).toFloat()
+                setColor(SURFACE_CONTAINER)
+                setStroke(dpToPx(1), OUTLINE_VARIANT)
+            }
+        }
+        container.addView(pinField, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT,
+        ).apply { topMargin = dpToPx(20) })
+
+        // Button row
         val btnRow = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.END
         }
-        val rowParams = LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT,
-            LinearLayout.LayoutParams.WRAP_CONTENT,
-        ).apply { topMargin = 32 }
 
         val cancelBtn = Button(ctx).apply {
             text = "Cancel"
             isAllCaps = false
-            setBackgroundColor(0xFF_424242.toInt())
-            setTextColor(0xFF_FFFFFF.toInt())
+            textSize = 14f
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            setTextColor(ON_SURFACE)
+            setPadding(dpToPx(20), dpToPx(10), dpToPx(20), dpToPx(10))
+            minHeight = 0
+            minimumHeight = 0
+            background = GradientDrawable().apply {
+                cornerRadius = dpToPx(12).toFloat()
+                setColor(SURFACE_CONTAINER)
+            }
             setOnClickListener { removePinDialog() }
         }
         btnRow.addView(cancelBtn, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.WRAP_CONTENT,
             LinearLayout.LayoutParams.WRAP_CONTENT,
-        ).apply { marginEnd = 16 })
+        ).apply { marginEnd = dpToPx(12) })
 
         val confirmBtn = Button(ctx).apply {
             text = "Unpin"
             isAllCaps = false
-            setBackgroundColor(0xFF_B71C1C.toInt())
-            setTextColor(0xFF_FFFFFF.toInt())
+            textSize = 14f
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            setTextColor(BRAND_ON_PRIMARY)
+            setPadding(dpToPx(24), dpToPx(10), dpToPx(24), dpToPx(10))
+            minHeight = 0
+            minimumHeight = 0
+            background = GradientDrawable().apply {
+                cornerRadius = dpToPx(12).toFloat()
+                setColor(DANGER)
+            }
             setOnClickListener {
                 val entered = pinField.text.toString()
                 if (entered == EXIT_PASSCODE) {
@@ -222,14 +328,19 @@ class KioskOverlayService : Service() {
             }
         }
         btnRow.addView(confirmBtn)
-        container.addView(btnRow, rowParams)
 
+        container.addView(btnRow, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT,
+        ).apply { topMargin = dpToPx(24) })
+
+        // Full-screen scrim wrapper
         val wrapper = FrameLayout(ctx).apply {
             setBackgroundColor(0x99_000000.toInt())
             addView(
                 container,
                 FrameLayout.LayoutParams(
-                    dpToPx(300),
+                    dpToPx(320),
                     FrameLayout.LayoutParams.WRAP_CONTENT,
                     Gravity.CENTER,
                 ),
@@ -264,6 +375,9 @@ class KioskOverlayService : Service() {
     // ── Helpers ──────────────────────────────────────────────────────────
 
     private fun dpToPx(dp: Int): Int =
+        (dp * resources.displayMetrics.density).toInt()
+
+    private fun dpToPx(dp: Float): Int =
         (dp * resources.displayMetrics.density).toInt()
 
     private fun createNotificationChannel() {

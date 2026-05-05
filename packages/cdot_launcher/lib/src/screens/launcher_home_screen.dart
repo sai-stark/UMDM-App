@@ -7,6 +7,7 @@ import 'package:talker_flutter/talker_flutter.dart';
 import '../controller/launcher_controller.dart';
 import '../state/launcher_providers.dart';
 import '../state/logger_provider.dart';
+
 import '../widgets/app_grid.dart';
 import '../widgets/launcher_bottom_bar.dart';
 import '../widgets/launcher_status_bar.dart';
@@ -68,20 +69,6 @@ class _LauncherHomeScreenState extends ConsumerState<LauncherHomeScreen>
     return PopScope(
       canPop: false,
       child: AppScaffold(
-        floatingActionButton: kDebugMode
-            ? FloatingActionButton(
-                onPressed: () {
-                  Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (context) => TalkerScreen(
-                        talker: ref.read(talkerProvider),
-                      ),
-                    ),
-                  );
-                },
-                child: const Icon(Icons.bug_report),
-              )
-            : null,
         body: WallpaperBackground(
           child: state.when(
             data: (s) {
@@ -112,6 +99,15 @@ class _LauncherHomeScreenState extends ConsumerState<LauncherHomeScreen>
                     onEnterKiosk: () => _confirmEnterKiosk(context, ref),
                     onExit: widget.onExit,
                     isKioskActive: s.isKiosk,
+                    onDebug: kDebugMode
+                        ? () => Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                builder: (_) => TalkerScreen(
+                                  talker: ref.read(talkerProvider),
+                                ),
+                              ),
+                            )
+                        : null,
                   ),
                 ],
               );
