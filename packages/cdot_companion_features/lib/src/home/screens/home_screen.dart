@@ -1,12 +1,14 @@
 import 'package:cdot_core/cdot_core.dart';
 import 'package:cdot_design_system/cdot_design_system.dart';
+import 'package:firebase_app_check/firebase_app_check.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../messages/state/messages_providers.dart';
 import '../state/home_providers.dart';
 
-class HomeScreen extends ConsumerWidget {
+class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({
     super.key,
     this.onSeeAllMessages,
@@ -25,7 +27,29 @@ class HomeScreen extends ConsumerWidget {
   final VoidCallback? onReportIssue;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends ConsumerState<HomeScreen> {
+  @override
+  void initState() {
+    super.initState();
+    if (kDebugMode) {
+      _logAppCheckToken();
+    }
+  }
+
+  Future<void> _logAppCheckToken() async {
+    try {
+      final token = await FirebaseAppCheck.instance.getToken(true);
+      debugPrint('AppCheck token: $token');
+    } catch (e, st) {
+      debugPrint('AppCheck token fetch failed: $e\n$st');
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final user = ref.watch(mockCurrentUserProvider);
     final deviceAsync = ref.watch(mockCurrentDeviceProvider);
     final recentMessages = ref.watch(mockMessagesProvider).take(3).toList();
@@ -63,7 +87,7 @@ class HomeScreen extends ConsumerWidget {
               child: deviceAsync.when(
                 data: (d) => _DeviceStatusCard(
                   device: d,
-                  onTap: onComplianceTap,
+                  onTap: widget.onComplianceTap,
                 ),
                 loading: () => const AppLoadingView(lineCount: 3),
                 error: (e, _) => AppErrorView(
@@ -84,7 +108,7 @@ class HomeScreen extends ConsumerWidget {
                     child: _QuickAction(
                       icon: Icons.lock_outline,
                       label: 'Lock device',
-                      onTap: onLockDevice,
+                      onTap: widget.onLockDevice,
                     ),
                   ),
                   const SizedBox(width: AppSpacing.sm),
@@ -92,7 +116,7 @@ class HomeScreen extends ConsumerWidget {
                     child: _QuickAction(
                       icon: Icons.sync,
                       label: 'Sync now',
-                      onTap: onSyncNow,
+                      onTap: widget.onSyncNow,
                     ),
                   ),
                   const SizedBox(width: AppSpacing.sm),
@@ -100,7 +124,7 @@ class HomeScreen extends ConsumerWidget {
                     child: _QuickAction(
                       icon: Icons.report_gmailerrorred_outlined,
                       label: 'Report issue',
-                      onTap: onReportIssue,
+                      onTap: widget.onReportIssue,
                     ),
                   ),
                 ],
@@ -110,7 +134,7 @@ class HomeScreen extends ConsumerWidget {
             AppSectionHeader(
               label: 'Recent messages',
               actionLabel: recentMessages.isEmpty ? null : 'See all',
-              onActionTap: onSeeAllMessages,
+              onActionTap: widget.onSeeAllMessages,
             ),
             if (recentMessages.isEmpty)
               const AppEmptyState(
@@ -161,7 +185,7 @@ class HomeScreen extends ConsumerWidget {
             AppSectionHeader(
               label: 'Featured work apps',
               actionLabel: 'Browse',
-              onActionTap: onSeeAllApps,
+              onActionTap: widget.onSeeAllApps,
             ),
             const Padding(
               padding: EdgeInsets.symmetric(horizontal: AppSpacing.md),

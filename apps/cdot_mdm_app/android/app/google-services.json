@@ -1,0 +1,48 @@
+{
+  "project_info": {
+    "project_number": "1091900502684",
+    "project_id": "emm-cdot-6a3ee",
+    "storage_bucket": "emm-cdot-6a3ee.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1091900502684:android:4294a15cee2c1e4eb03359",
+        "android_client_info": {
+          "package_name": "com.cdotb.umdm.companion"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBRa0-R39tPQWwi20yCTYchN0lkJRNjeQs"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1091900502684:android:3feaa4967e2bcd88b03359",
+        "android_client_info": {
+          "package_name": "com.cdotb.umdm.guarddevicetrack"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBRa0-R39tPQWwi20yCTYchN0lkJRNjeQs"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
