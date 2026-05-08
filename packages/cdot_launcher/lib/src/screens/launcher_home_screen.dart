@@ -1,3 +1,4 @@
+import 'package:cdot_core/cdot_core.dart';
 import 'package:cdot_design_system/cdot_design_system.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -7,7 +8,9 @@ import 'package:talker_flutter/talker_flutter.dart';
 import '../controller/launcher_controller.dart';
 import '../state/launcher_providers.dart';
 import '../state/logger_provider.dart';
+import '../state/sso_session_provider.dart';
 
+import '../screens/sso_auth_screen.dart';
 import '../widgets/app_grid.dart';
 import '../widgets/launcher_bottom_bar.dart';
 import '../widgets/launcher_status_bar.dart';
@@ -88,9 +91,8 @@ class _LauncherHomeScreenState extends ConsumerState<LauncherHomeScreen>
                   Expanded(
                     child: AppGrid(
                       apps: s.apps,
-                      onLaunch: (a) => ref
-                          .read(launcherControllerProvider)
-                          .launchApp(a.packageName),
+                      onLaunch: (a) =>
+                          _launchWithSso(context, ref, a),
                     ),
                   ),
                   LauncherBottomBar(
@@ -134,6 +136,58 @@ class _LauncherHomeScreenState extends ConsumerState<LauncherHomeScreen>
       if (!mounted) return;
       ref.read(launcherControllerProvider).requestDefaultHome();
     });
+  }
+
+  Future<void> _launchWithSso(
+    BuildContext context,
+    WidgetRef ref,
+    ManagedApp app,
+  ) async {
+    final ssoNotifier = ref.read(ssoSessionProvider.notifier);
+    final controller = ref.read(launcherControllerProvider);
+
+    // Check both Flutter in-memory session AND native SharedPreferences.
+    // The native overlay writes to SharedPreferences when the user
+    // re-authenticates through the session-expiry dialog.
+    bool sessionValid = ssoNotifier.isAuthenticated;
+    if (!sessionValid) {
+      sessionValid = await controller.isSsoSessionValid();
+      if (sessionValid) {
+        // Sync the native session back into Flutter state.
+        ssoNotifier.login(username: 'mdm');
+      }
+    }
+
+    if (sessionValid) {
+      controller.launchApp(app.packageName);
+      return;
+    }
+
+    // Otherwise, push the SSO authentication screen.
+    final String? username = await Navigator.of(context).push<String>(
+      MaterialPageRoute<String>(
+        builder: (_) => SsoAuthScreen(
+          targetApp: app,
+          organizationName:
+              ref.read(launcherStateProvider).maybeWhen(
+                    data: (s) => s.organizationName ?? 'C-DOT',
+                    orElse: () => 'C-DOT',
+                  ),
+        ),
+      ),
+    );
+
+    if (!context.mounted) return;
+
+    // If the user successfully authenticated (returned a username), save
+    // the session to both Flutter state AND native SharedPreferences,
+    // then launch the app.
+    if (username != null && username.isNotEmpty) {
+      ssoNotifier.login(username: username);
+      await controller.setSsoSession();
+      controller.launchApp(app.packageName);
+    }
+    // If username is null the user cancelled — do nothing.
   }
 
   Future<void> _confirmEnterKiosk(BuildContext context, WidgetRef ref) async {

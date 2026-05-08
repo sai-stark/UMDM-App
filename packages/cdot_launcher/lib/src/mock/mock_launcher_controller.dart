@@ -176,6 +176,12 @@ class MockLauncherController implements LauncherController {
   }
 
   @override
+  Future<bool> isSsoSessionValid() async => false;
+
+  @override
+  Future<void> setSsoSession() async {}
+
+  @override
   Future<void> dispose() async {
     await _controller.close();
   }

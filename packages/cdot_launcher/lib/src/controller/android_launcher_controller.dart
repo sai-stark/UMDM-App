@@ -145,6 +145,28 @@ class AndroidLauncherController implements LauncherController {
   Future<void> refresh() => _bootstrap();
 
   @override
+  Future<bool> isSsoSessionValid() async {
+    if (_disposed) return false;
+    try {
+      final bool? valid =
+          await _channel.invokeMethod<bool>('isSsoSessionValid');
+      return valid == true;
+    } on Exception {
+      return false;
+    }
+  }
+
+  @override
+  Future<void> setSsoSession() async {
+    if (_disposed) return;
+    try {
+      await _channel.invokeMethod<bool>('setSsoSession');
+    } on Exception {
+      // Non-fatal.
+    }
+  }
+
+  @override
   Future<void> dispose() async {
     _disposed = true;
     _pollTimer?.cancel();

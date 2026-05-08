@@ -130,6 +130,14 @@ abstract class LauncherController {
   /// Request a reload (e.g. after a policy push). Fire-and-forget.
   Future<void> refresh();
 
+  /// Check if the native SSO session (SharedPreferences) is still valid.
+  /// Returns `true` if the session was set within the last session duration.
+  Future<bool> isSsoSessionValid();
+
+  /// Write the current timestamp as the SSO session start to native
+  /// SharedPreferences so that the overlay service recognizes it.
+  Future<void> setSsoSession();
+
   /// Dispose of any held resources (timers, platform listeners, etc).
   Future<void> dispose();
 }

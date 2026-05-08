@@ -11,6 +11,8 @@ import android.graphics.Outline
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.IBinder
+import android.os.Handler
+import android.os.Looper
 import android.text.InputType
 import android.util.TypedValue
 import android.view.Gravity
@@ -47,6 +49,13 @@ class KioskOverlayService : Service() {
         private const val NOTIFICATION_ID = 9001
         private const val EXIT_PASSCODE = "12345678"
 
+        // ── SSO credentials & session ────────────────────────────────────
+        private const val SSO_USERNAME = "mdm"
+        private const val SSO_PASSWORD = "mdm123"
+        private const val SSO_SESSION_DURATION_MS = 60_000L // 1 minute
+        const val SSO_PREFS_NAME = "sso_session_prefs"
+        const val SSO_PREFS_KEY_TIMESTAMP = "sso_authenticated_at"
+
         // ── Brand colours ────────────────────────────────────────────────
         // Keep in sync with the Flutter design-system tokens.
         private const val BRAND_PRIMARY = 0xFF1565C0.toInt()     // indigo-ish blue
@@ -62,8 +71,13 @@ class KioskOverlayService : Service() {
     private lateinit var windowManager: WindowManager
     private var overlayView: View? = null
     private var pinDialogView: View? = null
+    private var ssoAuthDialogView: View? = null
     private var targetPackage: String? = null
     private var isPinned = false
+
+    // ── SSO session timer ────────────────────────────────────────────────
+    private val handler = Handler(Looper.getMainLooper())
+    private val sessionExpiryRunnable = Runnable { onSsoSessionExpired() }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -84,14 +98,17 @@ class KioskOverlayService : Service() {
                 targetPackage = intent?.getStringExtra(EXTRA_PACKAGE_NAME)
                 isPinned = false
                 showOverlay()
+                startSsoSessionTimer()
             }
         }
         return START_NOT_STICKY
     }
 
     override fun onDestroy() {
+        cancelSsoSessionTimer()
         removeOverlay()
         removePinDialog()
+        removeSsoAuthDialog()
         super.onDestroy()
     }
 
@@ -370,6 +387,212 @@ class KioskOverlayService : Service() {
             try { windowManager.removeView(it) } catch (_: Exception) {}
         }
         pinDialogView = null
+    }
+
+    // ── SSO session timer ────────────────────────────────────────────────
+
+    private fun startSsoSessionTimer() {
+        cancelSsoSessionTimer()
+        saveSsoTimestamp()
+        handler.postDelayed(sessionExpiryRunnable, SSO_SESSION_DURATION_MS)
+    }
+
+    private fun saveSsoTimestamp() {
+        getSharedPreferences(SSO_PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putLong(SSO_PREFS_KEY_TIMESTAMP, System.currentTimeMillis())
+            .apply()
+    }
+
+    private fun cancelSsoSessionTimer() {
+        handler.removeCallbacks(sessionExpiryRunnable)
+    }
+
+    private fun onSsoSessionExpired() {
+        showSsoAuthDialog()
+    }
+
+    // ── SSO Auth Dialog (session-expiry blocker) ─────────────────────────
+
+    private fun showSsoAuthDialog() {
+        removeSsoAuthDialog()
+        val ctx = this
+
+        // Card container
+        val container = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dpToPx(28), dpToPx(24), dpToPx(28), dpToPx(24))
+            background = GradientDrawable().apply {
+                cornerRadius = dpToPx(16).toFloat()
+                setColor(SURFACE_DARK)
+                setStroke(dpToPx(1), OUTLINE_VARIANT)
+            }
+            elevation = dpToPx(12).toFloat()
+            outlineProvider = object : ViewOutlineProvider() {
+                override fun getOutline(view: View, outline: Outline) {
+                    outline.setRoundRect(
+                        0, 0, view.width, view.height,
+                        dpToPx(16).toFloat()
+                    )
+                }
+            }
+            clipToOutline = true
+        }
+
+        // Shield icon
+        val shieldIcon = TextView(ctx).apply {
+            text = "\uD83D\uDEE1\uFE0F"  // 🛡️
+            textSize = 28f
+            gravity = Gravity.CENTER
+        }
+        container.addView(shieldIcon, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT,
+        ))
+
+        // Title
+        val title = TextView(ctx).apply {
+            text = "Session Expired"
+            textSize = 18f
+            setTextColor(ON_SURFACE)
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            gravity = Gravity.CENTER
+        }
+        container.addView(title, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT,
+        ).apply { topMargin = dpToPx(12) })
+
+        // Subtitle
+        val subtitle = TextView(ctx).apply {
+            text = "Please re-authenticate to continue"
+            textSize = 13f
+            setTextColor(0xFF9E9E9E.toInt())
+            gravity = Gravity.CENTER
+        }
+        container.addView(subtitle, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT,
+        ).apply { topMargin = dpToPx(4) })
+
+        // Username field
+        val usernameField = EditText(ctx).apply {
+            hint = "Username"
+            setHintTextColor(0xFF757575.toInt())
+            setTextColor(ON_SURFACE)
+            inputType = InputType.TYPE_CLASS_TEXT
+            textSize = 16f
+            setPadding(dpToPx(16), dpToPx(12), dpToPx(16), dpToPx(12))
+            background = GradientDrawable().apply {
+                cornerRadius = dpToPx(12).toFloat()
+                setColor(SURFACE_CONTAINER)
+                setStroke(dpToPx(1), OUTLINE_VARIANT)
+            }
+        }
+        container.addView(usernameField, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT,
+        ).apply { topMargin = dpToPx(20) })
+
+        // Password field
+        val passwordField = EditText(ctx).apply {
+            hint = "Password"
+            setHintTextColor(0xFF757575.toInt())
+            setTextColor(ON_SURFACE)
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+            textSize = 16f
+            setPadding(dpToPx(16), dpToPx(12), dpToPx(16), dpToPx(12))
+            background = GradientDrawable().apply {
+                cornerRadius = dpToPx(12).toFloat()
+                setColor(SURFACE_CONTAINER)
+                setStroke(dpToPx(1), OUTLINE_VARIANT)
+            }
+        }
+        container.addView(passwordField, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT,
+        ).apply { topMargin = dpToPx(12) })
+
+        // Error text (initially hidden)
+        val errorText = TextView(ctx).apply {
+            text = "Invalid credentials"
+            textSize = 13f
+            setTextColor(DANGER)
+            gravity = Gravity.CENTER
+            visibility = View.GONE
+        }
+        container.addView(errorText, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT,
+        ).apply { topMargin = dpToPx(8) })
+
+        // Sign In button
+        val signInBtn = Button(ctx).apply {
+            text = "Sign In"
+            isAllCaps = false
+            textSize = 14f
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            setTextColor(BRAND_ON_PRIMARY)
+            setPadding(dpToPx(24), dpToPx(12), dpToPx(24), dpToPx(12))
+            minHeight = 0
+            minimumHeight = 0
+            background = GradientDrawable().apply {
+                cornerRadius = dpToPx(12).toFloat()
+                setColor(BRAND_PRIMARY)
+            }
+            setOnClickListener {
+                val user = usernameField.text.toString().trim()
+                val pass = passwordField.text.toString()
+                if (user == SSO_USERNAME && pass == SSO_PASSWORD) {
+                    removeSsoAuthDialog()
+                    startSsoSessionTimer() // restart session timer
+                } else {
+                    errorText.visibility = View.VISIBLE
+                    usernameField.text.clear()
+                    passwordField.text.clear()
+                }
+            }
+        }
+        container.addView(signInBtn, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT,
+        ).apply { topMargin = dpToPx(20) })
+
+        // Full-screen scrim wrapper — blocks all input
+        val wrapper = FrameLayout(ctx).apply {
+            setBackgroundColor(0xCC_000000.toInt())
+            addView(
+                container,
+                FrameLayout.LayoutParams(
+                    dpToPx(320),
+                    FrameLayout.LayoutParams.WRAP_CONTENT,
+                    Gravity.CENTER,
+                ),
+            )
+            setOnTouchListener { _, _ -> true }
+        }
+
+        val params = WindowManager.LayoutParams(
+            WindowManager.LayoutParams.MATCH_PARENT,
+            WindowManager.LayoutParams.MATCH_PARENT,
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            WindowManager.LayoutParams.FLAG_DIM_BEHIND or
+                    WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+            PixelFormat.TRANSLUCENT,
+        ).apply {
+            dimAmount = 0.6f
+        }
+
+        ssoAuthDialogView = wrapper
+        windowManager.addView(wrapper, params)
+        usernameField.requestFocus()
+    }
+
+    private fun removeSsoAuthDialog() {
+        ssoAuthDialogView?.let {
+            try { windowManager.removeView(it) } catch (_: Exception) {}
+        }
+        ssoAuthDialogView = null
     }
 
     // ── Helpers ──────────────────────────────────────────────────────────

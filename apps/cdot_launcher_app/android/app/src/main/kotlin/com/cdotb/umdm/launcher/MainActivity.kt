@@ -88,6 +88,13 @@ class MainActivity : FlutterActivity() {
                     "hasOverlayPermission" -> {
                         result.success(Settings.canDrawOverlays(this))
                     }
+                    "isSsoSessionValid" -> {
+                        result.success(isSsoSessionValid())
+                    }
+                    "setSsoSession" -> {
+                        setSsoSession()
+                        result.success(true)
+                    }
                     else -> result.notImplemented()
                 }
             }
@@ -269,6 +276,25 @@ class MainActivity : FlutterActivity() {
         } catch (_: Throwable) {
             false
         }
+    }
+
+    // ── SSO session (shared with KioskOverlayService) ─────────────────
+
+    private fun isSsoSessionValid(): Boolean {
+        val prefs = getSharedPreferences(
+            KioskOverlayService.SSO_PREFS_NAME, MODE_PRIVATE
+        )
+        val timestamp = prefs.getLong(KioskOverlayService.SSO_PREFS_KEY_TIMESTAMP, 0L)
+        if (timestamp == 0L) return false
+        val elapsed = System.currentTimeMillis() - timestamp
+        return elapsed < 60_000L // 1 minute
+    }
+
+    private fun setSsoSession() {
+        getSharedPreferences(KioskOverlayService.SSO_PREFS_NAME, MODE_PRIVATE)
+            .edit()
+            .putLong(KioskOverlayService.SSO_PREFS_KEY_TIMESTAMP, System.currentTimeMillis())
+            .apply()
     }
 
     // ── Utilities ───────────────────────────────────────────────────────

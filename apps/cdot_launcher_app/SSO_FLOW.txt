@@ -1,0 +1,182 @@
+================================================================================
+                    CDOT LAUNCHER - SSO AUTHENTICATION FLOW
+================================================================================
+
+OVERVIEW
+--------
+The CDOT Launcher implements a Single Sign-On (SSO) wrapper that prevents
+unauthorized users from launching any application (MDM apps or third-party
+apps) installed on the device. This is NOT native app login — it is a
+launcher-level authentication gate that blocks app usage until the user
+provides valid credentials.
+
+CREDENTIALS
+-----------
+  Username:  mdm
+  Password:  mdm123
+
+SESSION DURATION
+----------------
+  1 minute (60 seconds)
+  After the session expires, the user must re-authenticate to continue
+  using any application.
+
+
+================================================================================
+                           AUTHENTICATION FLOW
+================================================================================
+
+STEP 1: USER TAPS AN APP ICON IN THE LAUNCHER GRID
+----------------------------------------------------
+When the user taps any app icon, the launcher does NOT immediately launch
+the app. Instead, it checks whether an active SSO session exists.
+
+  - File: packages/cdot_launcher/lib/src/screens/launcher_home_screen.dart
+  - Method: _launchWithSso()
+
+
+STEP 2: SESSION CHECK
+---------------------
+The launcher checks the SsoSessionNotifier to determine if the user has a
+valid (non-expired) SSO session.
+
+  IF session is VALID (authenticated within the last 1 minute):
+    → Skip to STEP 5 (launch the app directly)
+
+  IF session is EXPIRED or ABSENT:
+    → Proceed to STEP 3 (show login screen)
+
+  - File: packages/cdot_launcher/lib/src/state/sso_session_provider.dart
+  - Class: SsoSessionNotifier
+
+
+STEP 3: SSO LOGIN SCREEN (Flutter)
+-----------------------------------
+A full-screen SSO authentication screen is pushed onto the navigation stack.
+The screen displays:
+  - Organization branding (C-DOT shield icon)
+  - The name and icon of the app the user is trying to open
+  - Username and password input fields
+  - A "Sign In" button
+
+The user must enter the correct credentials (mdm / mdm123). If the
+credentials are wrong, an error message is shown with a shake animation.
+
+  - File: packages/cdot_launcher/lib/src/screens/sso_auth_screen.dart
+  - Class: SsoAuthScreen
+
+
+STEP 4: SESSION CREATION
+-------------------------
+On successful authentication:
+  1. A new SsoSession is created with the current timestamp
+  2. The session is stored in the SsoSessionNotifier (in-memory)
+  3. The session will be valid for 1 minute from this point
+
+  - File: packages/cdot_launcher/lib/src/state/sso_session_provider.dart
+  - Class: SsoSession
+
+
+STEP 5: APP LAUNCH
+------------------
+The app is launched via the Android platform channel:
+  1. Flutter calls launchApp(packageName) on the LauncherController
+  2. The Android MainActivity receives the call and starts the app
+  3. The KioskOverlayService is started as a foreground service
+  4. A 1-minute session timer begins in the overlay service
+
+  - File: packages/cdot_launcher/lib/src/controller/android_launcher_controller.dart
+  - File: apps/cdot_launcher_app/android/app/.../MainActivity.kt
+  - File: apps/cdot_launcher_app/android/app/.../KioskOverlayService.kt
+
+
+STEP 6: SESSION EXPIRY WHILE USING AN APP (Native Enforcement)
+---------------------------------------------------------------
+If the user is inside an external app and the 1-minute session timer
+expires, the KioskOverlayService shows a BLOCKING full-screen overlay
+dialog on top of the running app. This overlay:
+
+  - Covers the entire screen with a dark scrim
+  - Blocks ALL touch input to the app underneath
+  - Displays a "Session Expired" dialog with username/password fields
+  - Requires the user to re-authenticate with mdm/mdm123
+  - On successful re-authentication, the overlay is dismissed and a new
+    1-minute timer starts
+  - On incorrect credentials, an error message is shown
+
+This native overlay ensures the user CANNOT bypass the session expiry
+by staying inside an external app.
+
+  - File: apps/cdot_launcher_app/android/app/.../KioskOverlayService.kt
+  - Methods: startSsoSessionTimer(), onSsoSessionExpired(),
+             showSsoAuthDialog()
+
+
+STEP 7: RETURN TO LAUNCHER
+---------------------------
+When the user presses the Home button and returns to the CDOT Launcher:
+  - The overlay service is stopped (onResume in MainActivity)
+  - The session timer is cancelled
+  - If the user taps another app icon, the flow starts again from STEP 1
+
+
+================================================================================
+                         FILE STRUCTURE
+================================================================================
+
+Flutter (Dart) Files:
+  packages/cdot_launcher/lib/src/state/sso_session_provider.dart
+    - SsoSession: Data class (authenticatedAt, username, duration)
+    - SsoSessionNotifier: State management (login, logout, isAuthenticated)
+    - ssoSessionProvider: Global Riverpod provider
+
+  packages/cdot_launcher/lib/src/screens/sso_auth_screen.dart
+    - SsoAuthScreen: Full-screen login UI shown before app launch
+    - Validates credentials: mdm / mdm123
+
+  packages/cdot_launcher/lib/src/screens/launcher_home_screen.dart
+    - _launchWithSso(): Intercepts app launch with SSO check
+
+Native Android (Kotlin) Files:
+  apps/cdot_launcher_app/android/app/.../KioskOverlayService.kt
+    - Session timer: 1-minute countdown using Handler.postDelayed
+    - showSsoAuthDialog(): Full-screen blocking overlay shown on expiry
+    - Validates credentials: mdm / mdm123
+
+
+================================================================================
+                         FLOW DIAGRAM
+================================================================================
+
+  ┌─────────────────┐
+  │  User taps app  │
+  └────────┬────────┘
+           │
+           ▼
+  ┌─────────────────┐     YES     ┌──────────────┐
+  │  Session valid? ├────────────►│  Launch app   │
+  └────────┬────────┘             └──────┬───────┘
+           │ NO                          │
+           ▼                             ▼
+  ┌─────────────────┐            ┌──────────────────┐
+  │  Show SSO login │            │ Start 1-min timer│
+  └────────┬────────┘            └──────┬───────────┘
+           │                            │
+           ▼                            ▼ (after 1 min)
+  ┌─────────────────┐            ┌──────────────────┐
+  │ Credentials OK? │            │ Show native auth │
+  └────────┬────────┘            │ overlay on app   │
+           │ YES                 └──────┬───────────┘
+           ▼                            │
+  ┌─────────────────┐                   ▼
+  │ Create session  │            ┌──────────────────┐
+  │ (1 min validity)│            │ Credentials OK?  │
+  └────────┬────────┘            └──────┬───────────┘
+           │                            │ YES
+           ▼                            ▼
+  ┌─────────────────┐            ┌──────────────────┐
+  │   Launch app    │            │ Dismiss overlay,  │
+  └─────────────────┘            │ restart timer     │
+                                 └──────────────────┘
+
+================================================================================
