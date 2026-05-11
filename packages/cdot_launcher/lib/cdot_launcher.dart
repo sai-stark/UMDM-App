@@ -15,6 +15,7 @@ export 'src/screens/locked_screen.dart';
 export 'src/screens/sso_auth_screen.dart';
 export 'src/state/launcher_providers.dart';
 export 'src/state/logger_provider.dart';
+export 'src/state/managed_config_provider.dart';
 export 'src/state/sso_session_provider.dart';
 export 'src/widgets/app_grid.dart';
 export 'src/widgets/app_tile.dart';

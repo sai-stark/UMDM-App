@@ -167,6 +167,17 @@ class AndroidLauncherController implements LauncherController {
   }
 
   @override
+  Future<Map<Object?, Object?>?> getManagedConfig() async {
+    if (_disposed) return null;
+    try {
+      return await _channel
+          .invokeMethod<Map<Object?, Object?>>('getManagedConfig');
+    } on Exception {
+      return null;
+    }
+  }
+
+  @override
   Future<void> dispose() async {
     _disposed = true;
     _pollTimer?.cancel();

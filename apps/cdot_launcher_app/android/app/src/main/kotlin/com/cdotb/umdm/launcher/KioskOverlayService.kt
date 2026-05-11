@@ -75,6 +75,9 @@ class KioskOverlayService : Service() {
     private var targetPackage: String? = null
     private var isPinned = false
 
+    // ── Managed configuration ────────────────────────────────────────────
+    private lateinit var managedConfig: ManagedConfigManager
+
     // ── SSO session timer ────────────────────────────────────────────────
     private val handler = Handler(Looper.getMainLooper())
     private val sessionExpiryRunnable = Runnable { onSsoSessionExpired() }
@@ -84,6 +87,7 @@ class KioskOverlayService : Service() {
     override fun onCreate() {
         super.onCreate()
         windowManager = getSystemService(Context.WINDOW_SERVICE) as WindowManager
+        managedConfig = ManagedConfigManager(this)
         createNotificationChannel()
         startForeground(NOTIFICATION_ID, buildNotification())
     }
@@ -394,7 +398,8 @@ class KioskOverlayService : Service() {
     private fun startSsoSessionTimer() {
         cancelSsoSessionTimer()
         saveSsoTimestamp()
-        handler.postDelayed(sessionExpiryRunnable, SSO_SESSION_DURATION_MS)
+        val timeoutMs = managedConfig.currentConfig.ssoSessionTimeoutSeconds * 1000L
+        handler.postDelayed(sessionExpiryRunnable, timeoutMs)
     }
 
     private fun saveSsoTimestamp() {
@@ -543,7 +548,8 @@ class KioskOverlayService : Service() {
             setOnClickListener {
                 val user = usernameField.text.toString().trim()
                 val pass = passwordField.text.toString()
-                if (user == SSO_USERNAME && pass == SSO_PASSWORD) {
+                val cfg = managedConfig.currentConfig
+                if (user == cfg.localUsername && pass == cfg.localPassword) {
                     removeSsoAuthDialog()
                     startSsoSessionTimer() // restart session timer
                 } else {

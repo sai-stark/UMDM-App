@@ -18,6 +18,7 @@ import android.provider.Settings
 import java.io.ByteArrayOutputStream
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodChannel
 
 /**
@@ -32,6 +33,7 @@ import io.flutter.plugin.common.MethodChannel
 class MainActivity : FlutterActivity() {
 
     private val channelName = "cdot.launcher/platform"
+    private val configEventChannelName = "cdot.launcher/config_events"
 
     private companion object {
         const val REQUEST_HOME_ROLE = 4719
@@ -40,6 +42,12 @@ class MainActivity : FlutterActivity() {
 
     /** Package name of the last app launched from the grid. */
     private var lastLaunchedPackage: String? = null
+
+    /** Managed configuration helper — reads MDM-pushed restrictions. */
+    private var managedConfigManager: ManagedConfigManager? = null
+
+    /** EventChannel sink for pushing config changes to Flutter. */
+    private var configEventSink: EventChannel.EventSink? = null
 
     // ── Lifecycle ────────────────────────────────────────────────────────
 
@@ -54,6 +62,25 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+
+        // ── Managed Config EventChannel ──────────────────────────────
+        managedConfigManager = ManagedConfigManager(this)
+
+        EventChannel(flutterEngine.dartExecutor.binaryMessenger, configEventChannelName)
+            .setStreamHandler(object : EventChannel.StreamHandler {
+                override fun onListen(arguments: Any?, events: EventChannel.EventSink?) {
+                    configEventSink = events
+                    managedConfigManager?.registerListener { config ->
+                        events?.success(config.toMap())
+                    }
+                }
+                override fun onCancel(arguments: Any?) {
+                    configEventSink = null
+                    managedConfigManager?.unregisterListener()
+                }
+            })
+
+        // ── MethodChannel ────────────────────────────────────────────
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, channelName)
             .setMethodCallHandler { call, result ->
                 when (call.method) {
@@ -94,6 +121,9 @@ class MainActivity : FlutterActivity() {
                     "setSsoSession" -> {
                         setSsoSession()
                         result.success(true)
+                    }
+                    "getManagedConfig" -> {
+                        result.success(managedConfigManager?.currentConfig?.toMap())
                     }
                     else -> result.notImplemented()
                 }

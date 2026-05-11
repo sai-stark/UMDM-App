@@ -1,0 +1,103 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Managed App Configuration for the CDOT Launcher.
+
+    MDM administrators push these keys to control SSO behavior,
+    authentication method, session timeouts, OIDC configuration,
+    and configuration scope (all apps vs specific apps).
+
+    Values pushed via MDM take priority over any local defaults.
+-->
+<restrictions xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- SSO Global Toggle -->
+    <restriction
+        android:key="sso_enabled"
+        android:title="@string/restriction_sso_enabled_title"
+        android:restrictionType="bool"
+        android:description="@string/restriction_sso_enabled_desc"
+        android:defaultValue="true" />
+
+    <!-- Authentication Method -->
+    <restriction
+        android:key="sso_auth_method"
+        android:title="@string/restriction_auth_method_title"
+        android:restrictionType="choice"
+        android:description="@string/restriction_auth_method_desc"
+        android:defaultValue="local"
+        android:entries="@array/sso_auth_method_entries"
+        android:entryValues="@array/sso_auth_method_values" />
+
+    <!-- Session Timeout -->
+    <restriction
+        android:key="sso_session_timeout_seconds"
+        android:title="@string/restriction_timeout_title"
+        android:restrictionType="integer"
+        android:description="@string/restriction_timeout_desc"
+        android:defaultValue="60" />
+
+    <!-- OIDC Discovery URL -->
+    <restriction
+        android:key="oidc_discovery_url"
+        android:title="@string/restriction_oidc_discovery_title"
+        android:restrictionType="string"
+        android:description="@string/restriction_oidc_discovery_desc"
+        android:defaultValue="" />
+
+    <!-- OIDC Client ID -->
+    <restriction
+        android:key="oidc_client_id"
+        android:title="@string/restriction_oidc_client_title"
+        android:restrictionType="string"
+        android:description="@string/restriction_oidc_client_desc"
+        android:defaultValue="" />
+
+    <!-- OIDC Redirect URI -->
+    <restriction
+        android:key="oidc_redirect_uri"
+        android:title="@string/restriction_oidc_redirect_title"
+        android:restrictionType="string"
+        android:description="@string/restriction_oidc_redirect_desc"
+        android:defaultValue="com.cdotb.umdm.launcher:/oauth2redirect" />
+
+    <!-- OIDC Scopes -->
+    <restriction
+        android:key="oidc_scopes"
+        android:title="@string/restriction_oidc_scopes_title"
+        android:restrictionType="string"
+        android:description="@string/restriction_oidc_scopes_desc"
+        android:defaultValue="openid profile email" />
+
+    <!-- Local Username -->
+    <restriction
+        android:key="local_username"
+        android:title="@string/restriction_local_user_title"
+        android:restrictionType="string"
+        android:description="@string/restriction_local_user_desc"
+        android:defaultValue="mdm" />
+
+    <!-- Local Password -->
+    <restriction
+        android:key="local_password"
+        android:title="@string/restriction_local_pass_title"
+        android:restrictionType="string"
+        android:description="@string/restriction_local_pass_desc"
+        android:defaultValue="mdm123" />
+
+    <!-- Organization Name -->
+    <restriction
+        android:key="organization_name"
+        android:title="@string/restriction_org_name_title"
+        android:restrictionType="string"
+        android:description="@string/restriction_org_name_desc"
+        android:defaultValue="C-DOT" />
+
+    <!-- Configuration Scope -->
+    <restriction
+        android:key="config_scope"
+        android:title="@string/restriction_scope_title"
+        android:restrictionType="string"
+        android:description="@string/restriction_scope_desc"
+        android:defaultValue="all" />
+
+</restrictions>

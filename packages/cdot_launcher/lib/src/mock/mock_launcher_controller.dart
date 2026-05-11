@@ -182,6 +182,9 @@ class MockLauncherController implements LauncherController {
   Future<void> setSsoSession() async {}
 
   @override
+  Future<Map<Object?, Object?>?> getManagedConfig() async => null;
+
+  @override
   Future<void> dispose() async {
     await _controller.close();
   }

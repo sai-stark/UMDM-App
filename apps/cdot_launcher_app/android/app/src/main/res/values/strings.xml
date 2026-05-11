@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Auth method entries for app_restrictions.xml choice restriction -->
+    <string-array name="sso_auth_method_entries">
+        <item>Local Credentials</item>
+        <item>OIDC / Active Directory</item>
+    </string-array>
+    <string-array name="sso_auth_method_values">
+        <item>local</item>
+        <item>oidc</item>
+    </string-array>
+
+    <!-- App restriction titles and descriptions -->
+    <string name="restriction_sso_enabled_title">Enable SSO Gate</string>
+    <string name="restriction_sso_enabled_desc">When enabled, users must authenticate before launching any app.</string>
+
+    <string name="restriction_auth_method_title">Authentication Method</string>
+    <string name="restriction_auth_method_desc">Which authentication method to use for the SSO gate.</string>
+
+    <string name="restriction_timeout_title">Session Timeout (seconds)</string>
+    <string name="restriction_timeout_desc">How long a session remains valid after authentication, in seconds.</string>
+
+    <string name="restriction_oidc_discovery_title">OIDC Discovery URL</string>
+    <string name="restriction_oidc_discovery_desc">OpenID Connect discovery endpoint URL.</string>
+
+    <string name="restriction_oidc_client_title">OIDC Client ID</string>
+    <string name="restriction_oidc_client_desc">Application or Client ID registered with the identity provider.</string>
+
+    <string name="restriction_oidc_redirect_title">OIDC Redirect URI</string>
+    <string name="restriction_oidc_redirect_desc">Redirect URI for OIDC callback.</string>
+
+    <string name="restriction_oidc_scopes_title">OIDC Scopes</string>
+    <string name="restriction_oidc_scopes_desc">Space-separated list of OIDC scopes to request.</string>
+
+    <string name="restriction_local_user_title">Local SSO Username</string>
+    <string name="restriction_local_user_desc">Username for local SSO authentication.</string>
+
+    <string name="restriction_local_pass_title">Local SSO Password</string>
+    <string name="restriction_local_pass_desc">Password for local SSO authentication.</string>
+
+    <string name="restriction_org_name_title">Organization Name</string>
+    <string name="restriction_org_name_desc">Organization name shown in the SSO branding header.</string>
+
+    <string name="restriction_scope_title">Configuration Scope</string>
+    <string name="restriction_scope_desc">Set to all to apply SSO to all apps, or a comma-separated list of package names.</string>
+</resources>

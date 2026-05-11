@@ -138,6 +138,10 @@ abstract class LauncherController {
   /// SharedPreferences so that the overlay service recognizes it.
   Future<void> setSsoSession();
 
+  /// Fetch the current managed configuration snapshot from the platform.
+  /// Returns a map of config keys → values, or `null` on non-Android.
+  Future<Map<Object?, Object?>?> getManagedConfig();
+
   /// Dispose of any held resources (timers, platform listeners, etc).
   Future<void> dispose();
 }

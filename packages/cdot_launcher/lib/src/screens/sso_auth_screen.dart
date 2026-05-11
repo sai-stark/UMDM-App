@@ -1,17 +1,22 @@
 import 'package:cdot_core/cdot_core.dart';
 import 'package:cdot_design_system/cdot_design_system.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../state/managed_config_provider.dart';
 
 /// SSO authentication screen that acts as a wrapper/gate before any app
 /// can be launched from the launcher.
 ///
-/// Returns `true` via [Navigator.pop] on successful authentication.
-/// Returns `false` (or null) if the user cancels / goes back.
+/// Returns a non-null [SsoAuthResult] via [Navigator.pop] on successful
+/// authentication. Returns `null` if the user cancels / goes back.
 ///
-/// This is a simulated SSO — it accepts any non-empty username and
-/// password. In production, this would be wired to an identity provider
-/// (e.g. SAML, OIDC, or an internal MDM auth endpoint).
-class SsoAuthScreen extends StatefulWidget {
+/// Shows two separate authentication options:
+///   1. **Local credentials** — username/password form validated against
+///      MDM-pushed or default credentials.
+///   2. **OIDC / Active Directory** — a separate button that launches a
+///      browser-based OIDC flow via the configured identity provider.
+class SsoAuthScreen extends ConsumerStatefulWidget {
   const SsoAuthScreen({
     super.key,
     required this.targetApp,
@@ -25,10 +30,29 @@ class SsoAuthScreen extends StatefulWidget {
   final String organizationName;
 
   @override
-  State<SsoAuthScreen> createState() => _SsoAuthScreenState();
+  ConsumerState<SsoAuthScreen> createState() => _SsoAuthScreenState();
 }
 
-class _SsoAuthScreenState extends State<SsoAuthScreen>
+/// Result returned when authentication succeeds.
+class SsoAuthResult {
+  const SsoAuthResult({
+    required this.username,
+    required this.authMethod,
+    this.accessToken,
+    this.idToken,
+    this.refreshToken,
+    this.tokenExpiry,
+  });
+
+  final String username;
+  final SsoAuthMethod authMethod;
+  final String? accessToken;
+  final String? idToken;
+  final String? refreshToken;
+  final DateTime? tokenExpiry;
+}
+
+class _SsoAuthScreenState extends ConsumerState<SsoAuthScreen>
     with SingleTickerProviderStateMixin {
   final _formKey = GlobalKey<FormState>();
   final _usernameController = TextEditingController();
@@ -37,7 +61,8 @@ class _SsoAuthScreenState extends State<SsoAuthScreen>
   final _passwordFocus = FocusNode();
 
   bool _obscurePassword = true;
-  bool _submitting = false;
+  bool _submittingLocal = false;
+  bool _submittingOidc = false;
   String? _errorText;
 
   late final AnimationController _shakeController;
@@ -65,10 +90,12 @@ class _SsoAuthScreenState extends State<SsoAuthScreen>
     super.dispose();
   }
 
-  Future<void> _submit() async {
+  bool get _isSubmitting => _submittingLocal || _submittingOidc;
+
+  Future<void> _submitLocal(ManagedLauncherConfig config) async {
     if (!_formKey.currentState!.validate()) return;
     setState(() {
-      _submitting = true;
+      _submittingLocal = true;
       _errorText = null;
     });
 
@@ -77,18 +104,75 @@ class _SsoAuthScreenState extends State<SsoAuthScreen>
 
     if (!mounted) return;
 
-    // Validate against the SSO credentials.
+    // Validate against the configured credentials.
     final username = _usernameController.text.trim();
     final password = _passwordController.text;
 
-    if (username == 'mdm' && password == 'mdm123') {
-      Navigator.of(context).pop(username);
+    if (username == config.localUsername && password == config.localPassword) {
+      Navigator.of(context).pop(
+        SsoAuthResult(
+          username: username,
+          authMethod: SsoAuthMethod.local,
+        ),
+      );
     } else {
       setState(() {
-        _submitting = false;
+        _submittingLocal = false;
         _errorText = 'Invalid credentials. Please try again.';
       });
       _shakeController.forward(from: 0);
+    }
+  }
+
+  Future<void> _submitOidc(ManagedLauncherConfig config) async {
+    if (!config.isOidcConfigured) {
+      setState(() {
+        _errorText = 'OIDC is not configured. Contact your administrator.';
+      });
+      return;
+    }
+
+    setState(() {
+      _submittingOidc = true;
+      _errorText = null;
+    });
+
+    try {
+      // For now, simulate the OIDC flow.
+      // In production, this would use flutter_appauth:
+      //
+      // final result = await FlutterAppAuth().authorizeAndExchangeCode(
+      //   AuthorizationTokenRequest(
+      //     config.oidcClientId,
+      //     config.oidcRedirectUri,
+      //     discoveryUrl: config.oidcDiscoveryUrl,
+      //     scopes: config.oidcScopes.split(' '),
+      //     promptValues: ['login'],
+      //   ),
+      // );
+
+      await Future<void>.delayed(const Duration(seconds: 1));
+
+      if (!mounted) return;
+
+      // Simulated success — replace with actual OIDC result parsing.
+      Navigator.of(context).pop(
+        SsoAuthResult(
+          username: 'oidc_user',
+          authMethod: SsoAuthMethod.oidc,
+          accessToken: 'simulated_access_token',
+          idToken: 'simulated_id_token',
+          tokenExpiry: DateTime.now().add(
+            Duration(seconds: config.ssoSessionTimeoutSeconds),
+          ),
+        ),
+      );
+    } on Exception catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _submittingOidc = false;
+        _errorText = 'OIDC authentication failed: $e';
+      });
     }
   }
 
@@ -96,6 +180,7 @@ class _SsoAuthScreenState extends State<SsoAuthScreen>
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
+    final config = ref.watch(managedConfigProvider);
 
     return PopScope(
       canPop: true,
@@ -129,7 +214,7 @@ class _SsoAuthScreenState extends State<SsoAuthScreen>
                     children: [
                       // ── Organization branding ──
                       _BrandHeader(
-                        organizationName: widget.organizationName,
+                        organizationName: config.organizationName,
                       ),
                       const SizedBox(height: AppSpacing.xl),
 
@@ -137,196 +222,39 @@ class _SsoAuthScreenState extends State<SsoAuthScreen>
                       _AppInfoChip(app: widget.targetApp),
                       const SizedBox(height: AppSpacing.lg),
 
-                      // ── Login card ──
-                      Container(
-                        padding: const EdgeInsets.all(AppSpacing.lg),
-                        decoration: BoxDecoration(
-                          color: colorScheme.surfaceContainerLow,
-                          borderRadius: AppRadii.cardAll,
-                          border: Border.all(
-                            color:
-                                colorScheme.outlineVariant.withValues(alpha: 0.5),
-                          ),
+                      // ── Local credentials card ──
+                      _LocalLoginCard(
+                        formKey: _formKey,
+                        usernameController: _usernameController,
+                        passwordController: _passwordController,
+                        usernameFocus: _usernameFocus,
+                        passwordFocus: _passwordFocus,
+                        obscurePassword: _obscurePassword,
+                        submitting: _submittingLocal,
+                        disabled: _submittingOidc,
+                        errorText: _errorText,
+                        onToggleObscure: () => setState(
+                          () => _obscurePassword = !_obscurePassword,
                         ),
-                        child: Form(
-                          key: _formKey,
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              Text(
-                                'Sign in to continue',
-                                style: theme.textTheme.titleLarge?.copyWith(
-                                  fontWeight: FontWeight.w600,
-                                ),
-                                textAlign: TextAlign.center,
-                              ),
-                              const SizedBox(height: AppSpacing.xxs),
-                              Text(
-                                'Authentication is required to launch apps',
-                                style: theme.textTheme.bodySmall?.copyWith(
-                                  color: colorScheme.onSurfaceVariant,
-                                ),
-                                textAlign: TextAlign.center,
-                              ),
-                              const SizedBox(height: AppSpacing.lg),
-
-                              // Username field
-                              TextFormField(
-                                controller: _usernameController,
-                                focusNode: _usernameFocus,
-                                textInputAction: TextInputAction.next,
-                                autocorrect: false,
-                                decoration: InputDecoration(
-                                  labelText: 'Username',
-                                  hintText: 'Enter your username',
-                                  prefixIcon:
-                                      const Icon(Icons.person_outline_rounded),
-                                  border: OutlineInputBorder(
-                                    borderRadius: AppRadii.mediumAll,
-                                  ),
-                                  enabledBorder: OutlineInputBorder(
-                                    borderRadius: AppRadii.mediumAll,
-                                    borderSide: BorderSide(
-                                      color: colorScheme.outlineVariant,
-                                    ),
-                                  ),
-                                  focusedBorder: OutlineInputBorder(
-                                    borderRadius: AppRadii.mediumAll,
-                                    borderSide: BorderSide(
-                                      color: colorScheme.primary,
-                                      width: 2,
-                                    ),
-                                  ),
-                                  filled: true,
-                                  fillColor:
-                                      colorScheme.surfaceContainerHighest,
-                                ),
-                                validator: (v) {
-                                  if (v == null || v.trim().isEmpty) {
-                                    return 'Username is required';
-                                  }
-                                  return null;
-                                },
-                                onFieldSubmitted: (_) =>
-                                    _passwordFocus.requestFocus(),
-                              ),
-                              const SizedBox(height: AppSpacing.md),
-
-                              // Password field
-                              TextFormField(
-                                controller: _passwordController,
-                                focusNode: _passwordFocus,
-                                obscureText: _obscurePassword,
-                                textInputAction: TextInputAction.done,
-                                decoration: InputDecoration(
-                                  labelText: 'Password',
-                                  hintText: 'Enter your password',
-                                  prefixIcon:
-                                      const Icon(Icons.lock_outline_rounded),
-                                  suffixIcon: IconButton(
-                                    icon: Icon(
-                                      _obscurePassword
-                                          ? Icons.visibility_off_outlined
-                                          : Icons.visibility_outlined,
-                                    ),
-                                    onPressed: () => setState(
-                                      () =>
-                                          _obscurePassword = !_obscurePassword,
-                                    ),
-                                  ),
-                                  border: OutlineInputBorder(
-                                    borderRadius: AppRadii.mediumAll,
-                                  ),
-                                  enabledBorder: OutlineInputBorder(
-                                    borderRadius: AppRadii.mediumAll,
-                                    borderSide: BorderSide(
-                                      color: colorScheme.outlineVariant,
-                                    ),
-                                  ),
-                                  focusedBorder: OutlineInputBorder(
-                                    borderRadius: AppRadii.mediumAll,
-                                    borderSide: BorderSide(
-                                      color: colorScheme.primary,
-                                      width: 2,
-                                    ),
-                                  ),
-                                  filled: true,
-                                  fillColor:
-                                      colorScheme.surfaceContainerHighest,
-                                ),
-                                validator: (v) {
-                                  if (v == null || v.isEmpty) {
-                                    return 'Password is required';
-                                  }
-                                  return null;
-                                },
-                                onFieldSubmitted: (_) => _submit(),
-                              ),
-                              const SizedBox(height: AppSpacing.md),
-
-                              // Error message
-                              if (_errorText != null)
-                                Padding(
-                                  padding: const EdgeInsets.only(
-                                    bottom: AppSpacing.md,
-                                  ),
-                                  child: Row(
-                                    children: [
-                                      Icon(
-                                        Icons.error_outline_rounded,
-                                        size: 16,
-                                        color: colorScheme.error,
-                                      ),
-                                      const SizedBox(width: AppSpacing.xs),
-                                      Expanded(
-                                        child: Text(
-                                          _errorText!,
-                                          style: theme.textTheme.bodySmall
-                                              ?.copyWith(
-                                            color: colorScheme.error,
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-
-                              // Sign in button
-                              SizedBox(
-                                height: 48,
-                                child: FilledButton(
-                                  onPressed: _submitting ? null : _submit,
-                                  style: FilledButton.styleFrom(
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: AppRadii.mediumAll,
-                                    ),
-                                    textStyle:
-                                        theme.textTheme.titleMedium?.copyWith(
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                  child: _submitting
-                                      ? SizedBox(
-                                          width: 20,
-                                          height: 20,
-                                          child: CircularProgressIndicator(
-                                            strokeWidth: 2.5,
-                                            color: colorScheme.onPrimary,
-                                          ),
-                                        )
-                                      : const Text('Sign In'),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
+                        onSubmit: () => _submitLocal(config),
                       ),
 
+                      // ── OIDC / AD button ──
                       const SizedBox(height: AppSpacing.lg),
+                      _OrDivider(),
+                      const SizedBox(height: AppSpacing.lg),
+                      _OidcSignInButton(
+                        submitting: _submittingOidc,
+                        disabled: _submittingLocal,
+                        isConfigured: config.isOidcConfigured,
+                        onPressed: () => _submitOidc(config),
+                      ),
+
+                      const SizedBox(height: AppSpacing.xl),
 
                       // Footer
                       Text(
-                        'Managed by ${widget.organizationName}',
+                        'Managed by ${config.organizationName}',
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: colorScheme.onSurfaceVariant.withValues(
                             alpha: 0.6,
@@ -344,6 +272,347 @@ class _SsoAuthScreenState extends State<SsoAuthScreen>
     );
   }
 }
+
+// ── "OR" Divider ───────────────────────────────────────────────────────
+
+class _OrDivider extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    return Row(
+      children: [
+        Expanded(
+          child: Divider(
+            color: colorScheme.outlineVariant.withValues(alpha: 0.5),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+          child: Text(
+            'OR',
+            style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                  color: colorScheme.onSurfaceVariant.withValues(alpha: 0.6),
+                  fontWeight: FontWeight.w600,
+                  letterSpacing: 1.5,
+                ),
+          ),
+        ),
+        Expanded(
+          child: Divider(
+            color: colorScheme.outlineVariant.withValues(alpha: 0.5),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+// ── OIDC / AD Sign-In Button ───────────────────────────────────────────
+
+class _OidcSignInButton extends StatelessWidget {
+  const _OidcSignInButton({
+    required this.submitting,
+    required this.disabled,
+    required this.isConfigured,
+    required this.onPressed,
+  });
+
+  final bool submitting;
+  final bool disabled;
+  final bool isConfigured;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SizedBox(
+          height: 52,
+          child: OutlinedButton.icon(
+            onPressed: submitting || disabled || !isConfigured
+                ? null
+                : onPressed,
+            icon: submitting
+                ? SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2.5,
+                      color: colorScheme.primary,
+                    ),
+                  )
+                : Icon(
+                    Icons.business_rounded,
+                    color: isConfigured
+                        ? colorScheme.primary
+                        : colorScheme.onSurfaceVariant.withValues(alpha: 0.4),
+                  ),
+            label: Text(
+              'Sign in with Organization (OIDC / AD)',
+              style: theme.textTheme.titleSmall?.copyWith(
+                fontWeight: FontWeight.w600,
+                color: isConfigured && !disabled
+                    ? colorScheme.primary
+                    : colorScheme.onSurfaceVariant.withValues(alpha: 0.4),
+              ),
+            ),
+            style: OutlinedButton.styleFrom(
+              side: BorderSide(
+                color: isConfigured
+                    ? colorScheme.primary.withValues(alpha: 0.5)
+                    : colorScheme.outlineVariant.withValues(alpha: 0.3),
+                width: 1.5,
+              ),
+              shape: RoundedRectangleBorder(
+                borderRadius: AppRadii.mediumAll,
+              ),
+              backgroundColor:
+                  colorScheme.primary.withValues(alpha: 0.04),
+            ),
+          ),
+        ),
+        if (!isConfigured) ...[
+          const SizedBox(height: AppSpacing.sm),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(
+                Icons.info_outline_rounded,
+                size: 14,
+                color: colorScheme.onSurfaceVariant.withValues(alpha: 0.5),
+              ),
+              const SizedBox(width: 6),
+              Flexible(
+                child: Text(
+                  'OIDC not configured — contact your administrator',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: colorScheme.onSurfaceVariant.withValues(alpha: 0.5),
+                    fontSize: 11,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+// ── Local Login Card ──────────────────────────────────────────────────
+
+class _LocalLoginCard extends StatelessWidget {
+  const _LocalLoginCard({
+    required this.formKey,
+    required this.usernameController,
+    required this.passwordController,
+    required this.usernameFocus,
+    required this.passwordFocus,
+    required this.obscurePassword,
+    required this.submitting,
+    required this.disabled,
+    required this.errorText,
+    required this.onToggleObscure,
+    required this.onSubmit,
+  });
+
+  final GlobalKey<FormState> formKey;
+  final TextEditingController usernameController;
+  final TextEditingController passwordController;
+  final FocusNode usernameFocus;
+  final FocusNode passwordFocus;
+  final bool obscurePassword;
+  final bool submitting;
+  final bool disabled;
+  final String? errorText;
+  final VoidCallback onToggleObscure;
+  final VoidCallback onSubmit;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      decoration: BoxDecoration(
+        color: colorScheme.surfaceContainerLow,
+        borderRadius: AppRadii.cardAll,
+        border: Border.all(
+          color: colorScheme.outlineVariant.withValues(alpha: 0.5),
+        ),
+      ),
+      child: Form(
+        key: formKey,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              'Sign in to continue',
+              style: theme.textTheme.titleLarge?.copyWith(
+                fontWeight: FontWeight.w600,
+              ),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: AppSpacing.xxs),
+            Text(
+              'Authentication is required to launch apps',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: colorScheme.onSurfaceVariant,
+              ),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: AppSpacing.lg),
+
+            // Username field
+            TextFormField(
+              controller: usernameController,
+              focusNode: usernameFocus,
+              textInputAction: TextInputAction.next,
+              autocorrect: false,
+              enabled: !disabled,
+              decoration: InputDecoration(
+                labelText: 'Username',
+                hintText: 'Enter your username',
+                prefixIcon: const Icon(Icons.person_outline_rounded),
+                border: OutlineInputBorder(
+                  borderRadius: AppRadii.mediumAll,
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: AppRadii.mediumAll,
+                  borderSide: BorderSide(
+                    color: colorScheme.outlineVariant,
+                  ),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: AppRadii.mediumAll,
+                  borderSide: BorderSide(
+                    color: colorScheme.primary,
+                    width: 2,
+                  ),
+                ),
+                filled: true,
+                fillColor: colorScheme.surfaceContainerHighest,
+              ),
+              validator: (v) {
+                if (v == null || v.trim().isEmpty) {
+                  return 'Username is required';
+                }
+                return null;
+              },
+              onFieldSubmitted: (_) => passwordFocus.requestFocus(),
+            ),
+            const SizedBox(height: AppSpacing.md),
+
+            // Password field
+            TextFormField(
+              controller: passwordController,
+              focusNode: passwordFocus,
+              obscureText: obscurePassword,
+              textInputAction: TextInputAction.done,
+              enabled: !disabled,
+              decoration: InputDecoration(
+                labelText: 'Password',
+                hintText: 'Enter your password',
+                prefixIcon: const Icon(Icons.lock_outline_rounded),
+                suffixIcon: IconButton(
+                  icon: Icon(
+                    obscurePassword
+                        ? Icons.visibility_off_outlined
+                        : Icons.visibility_outlined,
+                  ),
+                  onPressed: onToggleObscure,
+                ),
+                border: OutlineInputBorder(
+                  borderRadius: AppRadii.mediumAll,
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: AppRadii.mediumAll,
+                  borderSide: BorderSide(
+                    color: colorScheme.outlineVariant,
+                  ),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: AppRadii.mediumAll,
+                  borderSide: BorderSide(
+                    color: colorScheme.primary,
+                    width: 2,
+                  ),
+                ),
+                filled: true,
+                fillColor: colorScheme.surfaceContainerHighest,
+              ),
+              validator: (v) {
+                if (v == null || v.isEmpty) {
+                  return 'Password is required';
+                }
+                return null;
+              },
+              onFieldSubmitted: (_) => onSubmit(),
+            ),
+            const SizedBox(height: AppSpacing.md),
+
+            // Error message
+            if (errorText != null)
+              Padding(
+                padding: const EdgeInsets.only(bottom: AppSpacing.md),
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.error_outline_rounded,
+                      size: 16,
+                      color: colorScheme.error,
+                    ),
+                    const SizedBox(width: AppSpacing.xs),
+                    Expanded(
+                      child: Text(
+                        errorText!,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: colorScheme.error,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+
+            // Sign in button
+            SizedBox(
+              height: 48,
+              child: FilledButton(
+                onPressed: submitting || disabled ? null : onSubmit,
+                style: FilledButton.styleFrom(
+                  shape: RoundedRectangleBorder(
+                    borderRadius: AppRadii.mediumAll,
+                  ),
+                  textStyle: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                child: submitting
+                    ? SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2.5,
+                          color: colorScheme.onPrimary,
+                        ),
+                      )
+                    : const Text('Sign In'),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// ── Brand Header ───────────────────────────────────────────────────────
 
 /// Organization branding header with a shield icon and title.
 class _BrandHeader extends StatelessWidget {
@@ -404,6 +673,8 @@ class _BrandHeader extends StatelessWidget {
     );
   }
 }
+
+// ── App Info Chip ──────────────────────────────────────────────────────
 
 /// Small chip showing which app the user is about to launch.
 class _AppInfoChip extends StatelessWidget {

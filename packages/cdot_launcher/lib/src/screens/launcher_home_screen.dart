@@ -8,6 +8,7 @@ import 'package:talker_flutter/talker_flutter.dart';
 import '../controller/launcher_controller.dart';
 import '../state/launcher_providers.dart';
 import '../state/logger_provider.dart';
+import '../state/managed_config_provider.dart';
 import '../state/sso_session_provider.dart';
 
 import '../screens/sso_auth_screen.dart';
@@ -145,6 +146,13 @@ class _LauncherHomeScreenState extends ConsumerState<LauncherHomeScreen>
   ) async {
     final ssoNotifier = ref.read(ssoSessionProvider.notifier);
     final controller = ref.read(launcherControllerProvider);
+    final config = ref.read(managedConfigProvider);
+
+    // ── Check if SSO is disabled or app is not in scope ──
+    if (!config.shouldGateApp(app.packageName)) {
+      controller.launchApp(app.packageName);
+      return;
+    }
 
     // Check both Flutter in-memory session AND native SharedPreferences.
     // The native overlay writes to SharedPreferences when the user
@@ -154,7 +162,10 @@ class _LauncherHomeScreenState extends ConsumerState<LauncherHomeScreen>
       sessionValid = await controller.isSsoSessionValid();
       if (sessionValid) {
         // Sync the native session back into Flutter state.
-        ssoNotifier.login(username: 'mdm');
+        ssoNotifier.login(
+          username: 'mdm',
+          duration: config.sessionDuration,
+        );
       }
     }
 
@@ -164,30 +175,39 @@ class _LauncherHomeScreenState extends ConsumerState<LauncherHomeScreen>
     }
 
     // Otherwise, push the SSO authentication screen.
-    final String? username = await Navigator.of(context).push<String>(
-      MaterialPageRoute<String>(
+    final SsoAuthResult? result = await Navigator.of(context).push<SsoAuthResult>(
+      MaterialPageRoute<SsoAuthResult>(
         builder: (_) => SsoAuthScreen(
           targetApp: app,
-          organizationName:
-              ref.read(launcherStateProvider).maybeWhen(
-                    data: (s) => s.organizationName ?? 'C-DOT',
-                    orElse: () => 'C-DOT',
-                  ),
+          organizationName: config.organizationName,
         ),
       ),
     );
 
     if (!context.mounted) return;
 
-    // If the user successfully authenticated (returned a username), save
-    // the session to both Flutter state AND native SharedPreferences,
-    // then launch the app.
-    if (username != null && username.isNotEmpty) {
-      ssoNotifier.login(username: username);
+    // If the user successfully authenticated, save the session to both
+    // Flutter state AND native SharedPreferences, then launch the app.
+    if (result != null) {
+      if (result.authMethod == SsoAuthMethod.oidc) {
+        ssoNotifier.loginOidc(
+          username: result.username,
+          accessToken: result.accessToken ?? '',
+          idToken: result.idToken,
+          refreshToken: result.refreshToken,
+          tokenExpiry: result.tokenExpiry,
+          duration: config.sessionDuration,
+        );
+      } else {
+        ssoNotifier.login(
+          username: result.username,
+          duration: config.sessionDuration,
+        );
+      }
       await controller.setSsoSession();
       controller.launchApp(app.packageName);
     }
-    // If username is null the user cancelled — do nothing.
+    // If result is null the user cancelled — do nothing.
   }
 
   Future<void> _confirmEnterKiosk(BuildContext context, WidgetRef ref) async {
