@@ -19,6 +19,7 @@ dependencies:
   flutter_riverpod: ^2.5.1
   intl: ^0.20.2
   talker_flutter: ^5.1.16
+  flutter_appauth: ^7.0.1
 
 dev_dependencies:
   flutter_test:

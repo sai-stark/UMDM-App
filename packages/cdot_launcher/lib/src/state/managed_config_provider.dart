@@ -20,11 +20,11 @@ enum SsoAuthMethod {
 class ManagedLauncherConfig {
   const ManagedLauncherConfig({
     this.ssoEnabled = true,
-    this.ssoAuthMethod = SsoAuthMethod.local,
+    this.ssoAuthMethod = SsoAuthMethod.oidc,
     this.ssoSessionTimeoutSeconds = 60,
-    this.oidcDiscoveryUrl = '',
-    this.oidcClientId = '',
-    this.oidcRedirectUri = 'com.cdotb.umdm.launcher:/oauth2redirect',
+    this.oidcDiscoveryUrl = 'https://cmdm.cdot.in/haami/realms/app_test/.well-known/openid-configuration',
+    this.oidcClientId = 'test_client',
+    this.oidcRedirectUri = 'cdot.launcher.oauth://oauth2redirect',
     this.oidcScopes = 'openid profile email',
     this.localUsername = 'mdm',
     this.localPassword = 'mdm123',
@@ -96,7 +96,7 @@ class ManagedLauncherConfig {
       oidcDiscoveryUrl: map['oidc_discovery_url'] as String? ?? '',
       oidcClientId: map['oidc_client_id'] as String? ?? '',
       oidcRedirectUri: map['oidc_redirect_uri'] as String? ??
-          'com.cdotb.umdm.launcher:/oauth2redirect',
+          'cdot.launcher.oauth://oauth2redirect',
       oidcScopes: map['oidc_scopes'] as String? ?? 'openid profile email',
       localUsername: map['local_username'] as String? ?? 'mdm',
       localPassword: map['local_password'] as String? ?? 'mdm123',

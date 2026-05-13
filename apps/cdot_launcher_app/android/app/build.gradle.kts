@@ -28,6 +28,12 @@ android {
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+
+        // flutter_appauth: register the custom scheme so the OS routes
+        // the OAuth2 redirect URI back to this application.
+        // NOTE: Use a scheme DIFFERENT from the package name to avoid
+        // conflicts with the launcher HOME intent filter.
+        manifestPlaceholders["appAuthRedirectScheme"] = "cdot.launcher.oauth"
     }
 
     buildTypes {

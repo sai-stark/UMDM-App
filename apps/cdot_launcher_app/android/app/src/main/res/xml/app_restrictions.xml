@@ -24,7 +24,7 @@
         android:title="@string/restriction_auth_method_title"
         android:restrictionType="choice"
         android:description="@string/restriction_auth_method_desc"
-        android:defaultValue="local"
+        android:defaultValue="oidc"
         android:entries="@array/sso_auth_method_entries"
         android:entryValues="@array/sso_auth_method_values" />
 
@@ -42,7 +42,7 @@
         android:title="@string/restriction_oidc_discovery_title"
         android:restrictionType="string"
         android:description="@string/restriction_oidc_discovery_desc"
-        android:defaultValue="" />
+        android:defaultValue="https://cmdm.cdot.in/haami/realms/app_test/.well-known/openid-configuration" />
 
     <!-- OIDC Client ID -->
     <restriction
@@ -50,7 +50,7 @@
         android:title="@string/restriction_oidc_client_title"
         android:restrictionType="string"
         android:description="@string/restriction_oidc_client_desc"
-        android:defaultValue="" />
+        android:defaultValue="test_client" />
 
     <!-- OIDC Redirect URI -->
     <restriction
@@ -58,7 +58,7 @@
         android:title="@string/restriction_oidc_redirect_title"
         android:restrictionType="string"
         android:description="@string/restriction_oidc_redirect_desc"
-        android:defaultValue="com.cdotb.umdm.launcher:/oauth2redirect" />
+        android:defaultValue="cdot.launcher.oauth://oauth2redirect" />
 
     <!-- OIDC Scopes -->
     <restriction

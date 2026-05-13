@@ -27,11 +27,11 @@ class ManagedConfigManager(private val context: Context) {
      */
     data class LauncherManagedConfig(
         val ssoEnabled: Boolean = true,
-        val ssoAuthMethod: String = "local",          // "local" | "oidc"
+        val ssoAuthMethod: String = "oidc",          // "local" | "oidc"
         val ssoSessionTimeoutSeconds: Int = 60,
-        val oidcDiscoveryUrl: String = "",
-        val oidcClientId: String = "",
-        val oidcRedirectUri: String = "com.cdotb.umdm.launcher:/oauth2redirect",
+        val oidcDiscoveryUrl: String = "https://cmdm.cdot.in/haami/realms/app_test/.well-known/openid-configuration",
+        val oidcClientId: String = "test_client",
+        val oidcRedirectUri: String = "cdot.launcher.oauth://oauth2redirect",
         val oidcScopes: String = "openid profile email",
         val localUsername: String = "mdm",
         val localPassword: String = "mdm123",
@@ -108,8 +108,8 @@ class ManagedConfigManager(private val context: Context) {
             oidcClientId = bundle.getString("oidc_client_id", "") ?: "",
             oidcRedirectUri = bundle.getString(
                 "oidc_redirect_uri",
-                "com.cdotb.umdm.launcher:/oauth2redirect",
-            ) ?: "com.cdotb.umdm.launcher:/oauth2redirect",
+                "cdot.launcher.oauth://oauth2redirect",
+            ) ?: "cdot.launcher.oauth://oauth2redirect",
             oidcScopes = bundle.getString("oidc_scopes", "openid profile email")
                 ?: "openid profile email",
             localUsername = bundle.getString("local_username", "mdm") ?: "mdm",
