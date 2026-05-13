@@ -119,7 +119,16 @@ class MainActivity : FlutterActivity() {
                         result.success(isSsoSessionValid())
                     }
                     "setSsoSession" -> {
-                        setSsoSession()
+                        @Suppress("UNCHECKED_CAST")
+                        val args = call.arguments as? Map<String, Any?>
+                        setSsoSession(args)
+                        result.success(true)
+                    }
+                    "getSsoSessionDetails" -> {
+                        result.success(getSsoSessionDetails())
+                    }
+                    "clearSsoSession" -> {
+                        clearSsoSession()
                         result.success(true)
                     }
                     "getManagedConfig" -> {
@@ -316,14 +325,85 @@ class MainActivity : FlutterActivity() {
         )
         val timestamp = prefs.getLong(KioskOverlayService.SSO_PREFS_KEY_TIMESTAMP, 0L)
         if (timestamp == 0L) return false
+
+        val authMethod = prefs.getString("sso_auth_method", "local") ?: "local"
+        if (authMethod == "oidc") {
+            // For OIDC sessions, check the actual token expiry.
+            val expiryMs = prefs.getLong("sso_token_expiry_ms", 0L)
+            if (expiryMs > 0L) {
+                return System.currentTimeMillis() < expiryMs
+            }
+        }
+
+        // Local sessions: use the managed config timeout.
+        val timeoutMs = (managedConfigManager?.currentConfig?.ssoSessionTimeoutSeconds ?: 60) * 1000L
         val elapsed = System.currentTimeMillis() - timestamp
-        return elapsed < 60_000L // 1 minute
+        return elapsed < timeoutMs
     }
 
-    private fun setSsoSession() {
+    private fun setSsoSession(args: Map<String, Any?>?) {
+        val prefs = getSharedPreferences(KioskOverlayService.SSO_PREFS_NAME, MODE_PRIVATE)
+        val editor = prefs.edit()
+            .putLong(KioskOverlayService.SSO_PREFS_KEY_TIMESTAMP, System.currentTimeMillis())
+
+        val authMethod = (args?.get("authMethod") as? String) ?: "local"
+        editor.putString("sso_auth_method", authMethod)
+
+        if (authMethod == "oidc") {
+            val accessToken = args?.get("accessToken") as? String
+            val refreshToken = args?.get("refreshToken") as? String
+            val idToken = args?.get("idToken") as? String
+            val tokenExpiry = args?.get("tokenExpiry") as? Int
+            val discoveryUrl = args?.get("discoveryUrl") as? String
+            val clientId = args?.get("clientId") as? String
+
+            if (accessToken != null) editor.putString("sso_access_token", accessToken)
+            if (refreshToken != null) editor.putString("sso_refresh_token", refreshToken)
+            if (idToken != null) editor.putString("sso_id_token", idToken)
+            if (discoveryUrl != null) editor.putString("sso_discovery_url", discoveryUrl)
+            if (clientId != null) editor.putString("sso_client_id", clientId)
+            if (tokenExpiry != null) {
+                val expiryMs = System.currentTimeMillis() + (tokenExpiry * 1000L)
+                editor.putLong("sso_token_expiry_ms", expiryMs)
+            }
+        } else {
+            // Clear OIDC fields for local sessions.
+            editor.remove("sso_access_token")
+                .remove("sso_refresh_token")
+                .remove("sso_id_token")
+                .remove("sso_token_expiry_ms")
+                .remove("sso_discovery_url")
+                .remove("sso_client_id")
+        }
+
+        editor.apply()
+    }
+
+    private fun getSsoSessionDetails(): Map<String, Any?>? {
+        val prefs = getSharedPreferences(
+            KioskOverlayService.SSO_PREFS_NAME, MODE_PRIVATE
+        )
+        val timestamp = prefs.getLong(KioskOverlayService.SSO_PREFS_KEY_TIMESTAMP, 0L)
+        if (timestamp == 0L) return null
+
+        return mapOf(
+            "authMethod" to (prefs.getString("sso_auth_method", "local") ?: "local"),
+            "accessToken" to prefs.getString("sso_access_token", null),
+            "refreshToken" to prefs.getString("sso_refresh_token", null),
+            "idToken" to prefs.getString("sso_id_token", null),
+            "tokenExpiryMs" to prefs.getLong("sso_token_expiry_ms", 0L).let {
+                if (it > 0L) it else null
+            },
+            "discoveryUrl" to prefs.getString("sso_discovery_url", null),
+            "clientId" to prefs.getString("sso_client_id", null),
+            "timestamp" to timestamp,
+        )
+    }
+
+    private fun clearSsoSession() {
         getSharedPreferences(KioskOverlayService.SSO_PREFS_NAME, MODE_PRIVATE)
             .edit()
-            .putLong(KioskOverlayService.SSO_PREFS_KEY_TIMESTAMP, System.currentTimeMillis())
+            .clear()
             .apply()
     }
 

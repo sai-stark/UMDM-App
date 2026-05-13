@@ -66,6 +66,7 @@ class KioskOverlayService : Service() {
         private const val ON_SURFACE = 0xFFE0E0E0.toInt()        // light grey text
         private const val OUTLINE_VARIANT = 0xFF444444.toInt()
         private const val CORNER_RADIUS_DP = 24f
+        private const val TOKEN_VALIDATION_INTERVAL_MS = 30_000L // 30 seconds
     }
 
     private lateinit var windowManager: WindowManager
@@ -81,6 +82,32 @@ class KioskOverlayService : Service() {
     // ── SSO session timer ────────────────────────────────────────────────
     private val handler = Handler(Looper.getMainLooper())
     private val sessionExpiryRunnable = Runnable { onSsoSessionExpired() }
+
+    // ── Periodic OIDC token validation (detects Keycloak session revocation) ──
+    private val tokenValidationRunnable = object : Runnable {
+        override fun run() {
+            val prefs = getSharedPreferences(SSO_PREFS_NAME, MODE_PRIVATE)
+            val authMethod = prefs.getString("sso_auth_method", "local") ?: "local"
+            if (authMethod != "oidc") return
+
+            val accessToken = prefs.getString("sso_access_token", null) ?: return
+            val discoveryUrl = prefs.getString("sso_discovery_url", null) ?: return
+
+            Thread {
+                val valid = validateTokenWithUserinfo(discoveryUrl, accessToken)
+                handler.post {
+                    if (!valid) {
+                        // Token revoked — trigger session expiry immediately.
+                        cancelSsoSessionTimer()
+                        onSsoSessionExpired()
+                    } else {
+                        // Still valid — schedule next check.
+                        handler.postDelayed(this, TOKEN_VALIDATION_INTERVAL_MS)
+                    }
+                }
+            }.start()
+        }
+    }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -103,6 +130,7 @@ class KioskOverlayService : Service() {
                 isPinned = false
                 showOverlay()
                 startSsoSessionTimer()
+                startPeriodicTokenValidation()
             }
         }
         return START_NOT_STICKY
@@ -110,6 +138,7 @@ class KioskOverlayService : Service() {
 
     override fun onDestroy() {
         cancelSsoSessionTimer()
+        stopPeriodicTokenValidation()
         removeOverlay()
         removePinDialog()
         removeSsoAuthDialog()
@@ -398,12 +427,29 @@ class KioskOverlayService : Service() {
     private fun startSsoSessionTimer() {
         cancelSsoSessionTimer()
         saveSsoTimestamp()
-        val timeoutMs = managedConfig.currentConfig.ssoSessionTimeoutSeconds * 1000L
+
+        // For OIDC sessions, use the actual token expiry time.
+        val prefs = getSharedPreferences(SSO_PREFS_NAME, MODE_PRIVATE)
+        val authMethod = prefs.getString("sso_auth_method", "local") ?: "local"
+
+        val timeoutMs: Long
+        if (authMethod == "oidc") {
+            val expiryMs = prefs.getLong("sso_token_expiry_ms", 0L)
+            if (expiryMs > 0L) {
+                val remaining = expiryMs - System.currentTimeMillis()
+                timeoutMs = remaining.coerceAtLeast(1000L) // at least 1s
+            } else {
+                timeoutMs = managedConfig.currentConfig.ssoSessionTimeoutSeconds * 1000L
+            }
+        } else {
+            timeoutMs = managedConfig.currentConfig.ssoSessionTimeoutSeconds * 1000L
+        }
+
         handler.postDelayed(sessionExpiryRunnable, timeoutMs)
     }
 
     private fun saveSsoTimestamp() {
-        getSharedPreferences(SSO_PREFS_NAME, Context.MODE_PRIVATE)
+        getSharedPreferences(SSO_PREFS_NAME, MODE_PRIVATE)
             .edit()
             .putLong(SSO_PREFS_KEY_TIMESTAMP, System.currentTimeMillis())
             .apply()
@@ -413,8 +459,234 @@ class KioskOverlayService : Service() {
         handler.removeCallbacks(sessionExpiryRunnable)
     }
 
+    private fun startPeriodicTokenValidation() {
+        stopPeriodicTokenValidation()
+        val prefs = getSharedPreferences(SSO_PREFS_NAME, MODE_PRIVATE)
+        val authMethod = prefs.getString("sso_auth_method", "local") ?: "local"
+        if (authMethod == "oidc") {
+            handler.postDelayed(tokenValidationRunnable, TOKEN_VALIDATION_INTERVAL_MS)
+        }
+    }
+
+    private fun stopPeriodicTokenValidation() {
+        handler.removeCallbacks(tokenValidationRunnable)
+    }
+
+    /**
+     * Validates an access token by calling the IdP's userinfo endpoint.
+     * Returns true if valid (HTTP 200), false otherwise.
+     * Must be called from a background thread.
+     */
+    private fun validateTokenWithUserinfo(discoveryUrl: String, accessToken: String): Boolean {
+        return try {
+            // Resolve userinfo endpoint from discovery.
+            val discoveryConn = java.net.URL(discoveryUrl).openConnection() as java.net.HttpURLConnection
+            discoveryConn.connectTimeout = 10_000
+            discoveryConn.readTimeout = 10_000
+            if (discoveryConn is javax.net.ssl.HttpsURLConnection) {
+                discoveryConn.sslSocketFactory = createTrustAllSocketFactory()
+                discoveryConn.hostnameVerifier = javax.net.ssl.HostnameVerifier { _, _ -> true }
+            }
+            val discoveryBody = discoveryConn.inputStream.bufferedReader().readText()
+            discoveryConn.disconnect()
+
+            val discoveryJson = org.json.JSONObject(discoveryBody)
+            val userinfoEndpoint = discoveryJson.getString("userinfo_endpoint")
+
+            // Call userinfo with the access token.
+            val conn = java.net.URL(userinfoEndpoint).openConnection() as java.net.HttpURLConnection
+            conn.connectTimeout = 10_000
+            conn.readTimeout = 10_000
+            if (conn is javax.net.ssl.HttpsURLConnection) {
+                conn.sslSocketFactory = createTrustAllSocketFactory()
+                conn.hostnameVerifier = javax.net.ssl.HostnameVerifier { _, _ -> true }
+            }
+            conn.setRequestProperty("Authorization", "Bearer $accessToken")
+
+            val responseCode = conn.responseCode
+            conn.disconnect()
+            responseCode == 200
+        } catch (_: Exception) {
+            false
+        }
+    }
+
     private fun onSsoSessionExpired() {
+        // For OIDC sessions, attempt to refresh the token before
+        // showing the re-auth dialog.
+        val prefs = getSharedPreferences(SSO_PREFS_NAME, MODE_PRIVATE)
+        val authMethod = prefs.getString("sso_auth_method", "local") ?: "local"
+
+        if (authMethod == "oidc") {
+            val refreshToken = prefs.getString("sso_refresh_token", null)
+            val discoveryUrl = prefs.getString("sso_discovery_url", null)
+            val clientId = prefs.getString("sso_client_id", null)
+
+            if (refreshToken != null && discoveryUrl != null && clientId != null) {
+                // Attempt token refresh in background thread.
+                Thread {
+                    val newTokens = attemptTokenRefresh(discoveryUrl, clientId, refreshToken)
+                    handler.post {
+                        if (newTokens != null) {
+                            // Refresh succeeded — update stored tokens and restart timer.
+                            updateStoredTokens(newTokens)
+                            startSsoSessionTimer()
+                        } else {
+                            // Refresh failed — session revoked. Show auth dialog.
+                            showSsoAuthDialog()
+                        }
+                    }
+                }.start()
+                return
+            }
+        }
+
         showSsoAuthDialog()
+    }
+
+    /**
+     * Attempts to refresh OIDC tokens by calling the token endpoint.
+     * Returns the parsed JSON response on success, or null on failure.
+     */
+    private fun attemptTokenRefresh(
+        discoveryUrl: String,
+        clientId: String,
+        refreshToken: String,
+    ): Map<String, Any?>? {
+        return try {
+            // 1. Resolve the token endpoint from discovery.
+            val discoveryConn = java.net.URL(discoveryUrl).openConnection() as java.net.HttpURLConnection
+            discoveryConn.connectTimeout = 10_000
+            discoveryConn.readTimeout = 10_000
+            if (discoveryConn is javax.net.ssl.HttpsURLConnection) {
+                discoveryConn.sslSocketFactory = createTrustAllSocketFactory()
+                discoveryConn.hostnameVerifier = javax.net.ssl.HostnameVerifier { _, _ -> true }
+            }
+            val discoveryBody = discoveryConn.inputStream.bufferedReader().readText()
+            discoveryConn.disconnect()
+
+            val discoveryJson = org.json.JSONObject(discoveryBody)
+            val tokenEndpoint = discoveryJson.getString("token_endpoint")
+
+            // 2. POST to token endpoint with grant_type=refresh_token.
+            val conn = java.net.URL(tokenEndpoint).openConnection() as java.net.HttpURLConnection
+            conn.requestMethod = "POST"
+            conn.doOutput = true
+            conn.connectTimeout = 10_000
+            conn.readTimeout = 10_000
+            if (conn is javax.net.ssl.HttpsURLConnection) {
+                conn.sslSocketFactory = createTrustAllSocketFactory()
+                conn.hostnameVerifier = javax.net.ssl.HostnameVerifier { _, _ -> true }
+            }
+            conn.setRequestProperty("Content-Type", "application/x-www-form-urlencoded")
+
+            val body = "grant_type=refresh_token&client_id=${java.net.URLEncoder.encode(clientId, "UTF-8")}&refresh_token=${java.net.URLEncoder.encode(refreshToken, "UTF-8")}"
+            conn.outputStream.write(body.toByteArray())
+
+            if (conn.responseCode != 200) {
+                conn.disconnect()
+                return null
+            }
+
+            val responseBody = conn.inputStream.bufferedReader().readText()
+            conn.disconnect()
+
+            val json = org.json.JSONObject(responseBody)
+            val result = mutableMapOf<String, Any?>()
+            result["access_token"] = json.optString("access_token", null)
+            result["refresh_token"] = json.optString("refresh_token", null)
+            result["id_token"] = json.optString("id_token", null)
+            result["expires_in"] = if (json.has("expires_in")) json.getInt("expires_in") else null
+            result
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    /**
+     * Attempts OIDC ROPC authentication from the native session-expiry dialog.
+     * Returns the token response on success, null on failure.
+     */
+    private fun attemptRopcAuth(
+        discoveryUrl: String,
+        clientId: String,
+        username: String,
+        password: String,
+    ): Map<String, Any?>? {
+        return try {
+            val discoveryConn = java.net.URL(discoveryUrl).openConnection() as java.net.HttpURLConnection
+            discoveryConn.connectTimeout = 10_000
+            discoveryConn.readTimeout = 10_000
+            if (discoveryConn is javax.net.ssl.HttpsURLConnection) {
+                discoveryConn.sslSocketFactory = createTrustAllSocketFactory()
+                discoveryConn.hostnameVerifier = javax.net.ssl.HostnameVerifier { _, _ -> true }
+            }
+            val discoveryBody = discoveryConn.inputStream.bufferedReader().readText()
+            discoveryConn.disconnect()
+
+            val discoveryJson = org.json.JSONObject(discoveryBody)
+            val tokenEndpoint = discoveryJson.getString("token_endpoint")
+
+            val conn = java.net.URL(tokenEndpoint).openConnection() as java.net.HttpURLConnection
+            conn.requestMethod = "POST"
+            conn.doOutput = true
+            conn.connectTimeout = 10_000
+            conn.readTimeout = 10_000
+            if (conn is javax.net.ssl.HttpsURLConnection) {
+                conn.sslSocketFactory = createTrustAllSocketFactory()
+                conn.hostnameVerifier = javax.net.ssl.HostnameVerifier { _, _ -> true }
+            }
+            conn.setRequestProperty("Content-Type", "application/x-www-form-urlencoded")
+
+            val body = "grant_type=password&client_id=${java.net.URLEncoder.encode(clientId, "UTF-8")}&username=${java.net.URLEncoder.encode(username, "UTF-8")}&password=${java.net.URLEncoder.encode(password, "UTF-8")}&scope=openid+profile+email"
+            conn.outputStream.write(body.toByteArray())
+
+            if (conn.responseCode != 200) {
+                conn.disconnect()
+                return null
+            }
+
+            val responseBody = conn.inputStream.bufferedReader().readText()
+            conn.disconnect()
+
+            val json = org.json.JSONObject(responseBody)
+            val result = mutableMapOf<String, Any?>()
+            result["access_token"] = json.optString("access_token", null)
+            result["refresh_token"] = json.optString("refresh_token", null)
+            result["id_token"] = json.optString("id_token", null)
+            result["expires_in"] = if (json.has("expires_in")) json.getInt("expires_in") else null
+            result
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    /** Updates stored OIDC tokens in SharedPreferences. */
+    private fun updateStoredTokens(tokens: Map<String, Any?>) {
+        val prefs = getSharedPreferences(SSO_PREFS_NAME, MODE_PRIVATE)
+        val editor = prefs.edit()
+            .putLong(SSO_PREFS_KEY_TIMESTAMP, System.currentTimeMillis())
+
+        (tokens["access_token"] as? String)?.let { editor.putString("sso_access_token", it) }
+        (tokens["refresh_token"] as? String)?.let { editor.putString("sso_refresh_token", it) }
+        (tokens["id_token"] as? String)?.let { editor.putString("sso_id_token", it) }
+        (tokens["expires_in"] as? Int)?.let {
+            editor.putLong("sso_token_expiry_ms", System.currentTimeMillis() + (it * 1000L))
+        }
+
+        editor.apply()
+    }
+
+    /** Creates an SSL socket factory that trusts all certificates (for dev/self-signed). */
+    private fun createTrustAllSocketFactory(): javax.net.ssl.SSLSocketFactory {
+        val trustManagers = arrayOf<javax.net.ssl.TrustManager>(object : javax.net.ssl.X509TrustManager {
+            override fun getAcceptedIssuers(): Array<java.security.cert.X509Certificate> = arrayOf()
+            override fun checkClientTrusted(chain: Array<java.security.cert.X509Certificate>, authType: String) {}
+            override fun checkServerTrusted(chain: Array<java.security.cert.X509Certificate>, authType: String) {}
+        })
+        val sslContext = javax.net.ssl.SSLContext.getInstance("TLS")
+        sslContext.init(null, trustManagers, java.security.SecureRandom())
+        return sslContext.socketFactory
     }
 
     // ── SSO Auth Dialog (session-expiry blocker) ─────────────────────────
@@ -545,13 +817,56 @@ class KioskOverlayService : Service() {
                 cornerRadius = dpToPx(12).toFloat()
                 setColor(BRAND_PRIMARY)
             }
-            setOnClickListener {
-                val user = usernameField.text.toString().trim()
-                val pass = passwordField.text.toString()
+        }
+        signInBtn.setOnClickListener {
+            val user = usernameField.text.toString().trim()
+            val pass = passwordField.text.toString()
+            val prefs = getSharedPreferences(SSO_PREFS_NAME, MODE_PRIVATE)
+            val authMethod = prefs.getString("sso_auth_method", "local") ?: "local"
+
+            if (authMethod == "oidc") {
+                // OIDC: authenticate against Keycloak via ROPC.
+                val discoveryUrl = prefs.getString("sso_discovery_url", null)
+                val clientId = prefs.getString("sso_client_id", null)
+
+                if (discoveryUrl != null && clientId != null) {
+                    signInBtn.isEnabled = false
+                    signInBtn.text = "Signing in…"
+                    Thread {
+                        val tokens = attemptRopcAuth(discoveryUrl, clientId, user, pass)
+                        handler.post {
+                            if (tokens != null) {
+                                updateStoredTokens(tokens)
+                                removeSsoAuthDialog()
+                                startSsoSessionTimer()
+                            } else {
+                                errorText.visibility = View.VISIBLE
+                                errorText.text = "Authentication failed"
+                                usernameField.text.clear()
+                                passwordField.text.clear()
+                                signInBtn.isEnabled = true
+                                signInBtn.text = "Sign In"
+                            }
+                        }
+                    }.start()
+                } else {
+                    // Fallback to local check if OIDC config is missing.
+                    val cfg = managedConfig.currentConfig
+                    if (user == cfg.localUsername && pass == cfg.localPassword) {
+                        removeSsoAuthDialog()
+                        startSsoSessionTimer()
+                    } else {
+                        errorText.visibility = View.VISIBLE
+                        usernameField.text.clear()
+                        passwordField.text.clear()
+                    }
+                }
+            } else {
+                // Local: check against managed config credentials.
                 val cfg = managedConfig.currentConfig
                 if (user == cfg.localUsername && pass == cfg.localPassword) {
                     removeSsoAuthDialog()
-                    startSsoSessionTimer() // restart session timer
+                    startSsoSessionTimer()
                 } else {
                     errorText.visibility = View.VISIBLE
                     usernameField.text.clear()

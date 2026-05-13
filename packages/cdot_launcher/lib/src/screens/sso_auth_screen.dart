@@ -1,11 +1,12 @@
 import 'dart:convert';
-import 'dart:io';
+
 
 import 'package:cdot_core/cdot_core.dart';
 import 'package:cdot_design_system/cdot_design_system.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../services/oidc_token_service.dart';
 import '../state/managed_config_provider.dart';
 
 /// SSO authentication screen that acts as a wrapper/gate before any app
@@ -127,14 +128,6 @@ class _SsoAuthScreenState extends ConsumerState<SsoAuthScreen>
     }
   }
 
-  /// Authenticates against the OIDC Identity Provider (Keycloak, etc.)
-  /// using the Resource Owner Password Credentials (ROPC) grant.
-  ///
-  /// This sends the username/password from the form directly to the
-  /// IdP's token endpoint, which in turn verifies them against the
-  /// configured user store (LDAP / Active Directory / local).  This
-  /// avoids the browser-redirect flow entirely, which is problematic
-  /// in launcher apps due to singleTask / HOME intent conflicts.
   Future<void> _submitOidc(ManagedLauncherConfig config) async {
     if (!config.isOidcConfigured) {
       setState(() {
@@ -152,71 +145,26 @@ class _SsoAuthScreenState extends ConsumerState<SsoAuthScreen>
     });
 
     try {
-      // Step 1: Fetch the token endpoint from the OIDC discovery URL.
-      final tokenEndpoint = await _resolveTokenEndpoint(
-        config.oidcDiscoveryUrl,
-      );
-      if (tokenEndpoint == null) {
-        if (!mounted) return;
-        setState(() {
-          _submittingOidc = false;
-          _errorText = 'Could not reach the identity provider.';
-        });
-        return;
-      }
-
-      // Step 2: POST to the token endpoint with grant_type=password.
       final username = _usernameController.text.trim();
       final password = _passwordController.text;
 
-      final client = HttpClient()
-        ..badCertificateCallback = (_, __, ___) => true; // dev/self-signed
-      final request = await client.postUrl(Uri.parse(tokenEndpoint));
-      request.headers.set('Content-Type', 'application/x-www-form-urlencoded');
-
-      final body = Uri(queryParameters: {
-        'grant_type': 'password',
-        'client_id': config.oidcClientId,
-        'username': username,
-        'password': password,
-        'scope': config.oidcScopes,
-      }).query;
-      request.write(body);
-
-      final response = await request.close();
-      final responseBody = await response.transform(utf8.decoder).join();
-      client.close();
+      final tokenJson = await OidcTokenService.authenticateRopc(
+        discoveryUrl: config.oidcDiscoveryUrl,
+        clientId: config.oidcClientId,
+        username: username,
+        password: password,
+        scopes: config.oidcScopes,
+      );
 
       if (!mounted) return;
 
-      if (response.statusCode != 200) {
-        // Parse Keycloak error for a user-friendly message.
-        String errorMsg = 'Authentication failed.';
-        try {
-          final errorJson = json.decode(responseBody) as Map<String, dynamic>;
-          final desc = errorJson['error_description'] as String?;
-          if (desc != null && desc.isNotEmpty) {
-            errorMsg = desc;
-          }
-        } on Exception {
-          // Use the generic message.
-        }
-        setState(() {
-          _submittingOidc = false;
-          _errorText = errorMsg;
-        });
-        _shakeController.forward(from: 0);
-        return;
-      }
-
-      // Step 3: Parse the token response.
-      final tokenJson = json.decode(responseBody) as Map<String, dynamic>;
       final accessToken = tokenJson['access_token'] as String?;
       final idToken = tokenJson['id_token'] as String?;
       final refreshToken = tokenJson['refresh_token'] as String?;
       final expiresIn = tokenJson['expires_in'] as int?;
 
-      final displayName = _extractUsernameFromIdToken(idToken) ?? username;
+      final displayName =
+          OidcTokenService.extractUsername(idToken) ?? username;
 
       Navigator.of(context).pop(
         SsoAuthResult(
@@ -230,55 +178,19 @@ class _SsoAuthScreenState extends ConsumerState<SsoAuthScreen>
               : null,
         ),
       );
+    } on OidcAuthException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _submittingOidc = false;
+        _errorText = e.message;
+      });
+      _shakeController.forward(from: 0);
     } on Exception catch (e) {
       if (!mounted) return;
       setState(() {
         _submittingOidc = false;
         _errorText = 'Authentication failed: $e';
       });
-    }
-  }
-
-  /// Fetches the OIDC discovery document and returns the token endpoint.
-  Future<String?> _resolveTokenEndpoint(String discoveryUrl) async {
-    try {
-      final client = HttpClient()
-        ..badCertificateCallback = (_, __, ___) => true;
-      final request = await client.getUrl(Uri.parse(discoveryUrl));
-      final response = await request.close();
-      final body = await response.transform(utf8.decoder).join();
-      client.close();
-      if (response.statusCode != 200) return null;
-      final doc = json.decode(body) as Map<String, dynamic>;
-      return doc['token_endpoint'] as String?;
-    } on Exception {
-      return null;
-    }
-  }
-
-  /// Best-effort extraction of the username from a JWT ID token.
-  ///
-  /// The ID token is a three-part Base64 string (header.payload.signature).
-  /// We decode the payload and look for the `preferred_username` or `sub`
-  /// claim.  Returns `null` if decoding fails — the caller should provide
-  /// a sensible fallback.
-  String? _extractUsernameFromIdToken(String? idToken) {
-    if (idToken == null) return null;
-    try {
-      final parts = idToken.split('.');
-      if (parts.length != 3) return null;
-      // Normalize Base64 padding.
-      final payload = parts[1];
-      final normalized = base64Url.normalize(payload);
-      final decoded = utf8.decode(base64Url.decode(normalized));
-      final claims = Map<String, dynamic>.from(
-        const JsonDecoder().convert(decoded) as Map,
-      );
-      return claims['preferred_username'] as String? ??
-          claims['email'] as String? ??
-          claims['sub'] as String?;
-    } on Exception {
-      return null;
     }
   }
 

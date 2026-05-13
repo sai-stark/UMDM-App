@@ -136,7 +136,26 @@ abstract class LauncherController {
 
   /// Write the current timestamp as the SSO session start to native
   /// SharedPreferences so that the overlay service recognizes it.
-  Future<void> setSsoSession();
+  ///
+  /// For OIDC sessions, also stores the tokens and IdP config so the
+  /// native [KioskOverlayService] can validate and refresh them.
+  Future<void> setSsoSession({
+    String authMethod = 'local',
+    String? accessToken,
+    String? refreshToken,
+    String? idToken,
+    int? tokenExpiry,
+    String? discoveryUrl,
+    String? clientId,
+  });
+
+  /// Reads the stored SSO session details from native SharedPreferences.
+  /// Returns a map with keys: authMethod, accessToken, refreshToken,
+  /// idToken, tokenExpiryMs, discoveryUrl, clientId, username.
+  Future<Map<String, dynamic>?> getSsoSessionDetails();
+
+  /// Clears the SSO session from native SharedPreferences.
+  Future<void> clearSsoSession();
 
   /// Fetch the current managed configuration snapshot from the platform.
   /// Returns a map of config keys → values, or `null` on non-Android.

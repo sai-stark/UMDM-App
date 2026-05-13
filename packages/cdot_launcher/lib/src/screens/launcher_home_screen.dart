@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:talker_flutter/talker_flutter.dart';
 
 import '../controller/launcher_controller.dart';
+import '../services/oidc_token_service.dart';
 import '../state/launcher_providers.dart';
 import '../state/logger_provider.dart';
 import '../state/managed_config_provider.dart';
@@ -162,10 +163,88 @@ class _LauncherHomeScreenState extends ConsumerState<LauncherHomeScreen>
       sessionValid = await controller.isSsoSessionValid();
       if (sessionValid) {
         // Sync the native session back into Flutter state.
-        ssoNotifier.login(
-          username: 'mdm',
-          duration: config.sessionDuration,
+        // Check if the stored session was OIDC or local.
+        final storedSession = await controller.getSsoSessionDetails();
+        final storedMethod = storedSession?['authMethod'] as String?;
+        if (storedMethod == 'oidc') {
+          ssoNotifier.loginOidc(
+            username: storedSession?['username'] as String? ?? 'oidc_user',
+            accessToken: storedSession?['accessToken'] as String? ?? '',
+            idToken: storedSession?['idToken'] as String?,
+            refreshToken: storedSession?['refreshToken'] as String?,
+            tokenExpiry: storedSession?['tokenExpiryMs'] != null
+                ? DateTime.fromMillisecondsSinceEpoch(
+                    storedSession!['tokenExpiryMs'] as int,
+                  )
+                : null,
+            duration: storedSession?['tokenExpiryMs'] != null
+                ? Duration(
+                    milliseconds:
+                        (storedSession!['tokenExpiryMs'] as int) -
+                            DateTime.now().millisecondsSinceEpoch,
+                  )
+                : config.sessionDuration,
+          );
+        } else {
+          ssoNotifier.login(
+            username: 'mdm',
+            duration: config.sessionDuration,
+          );
+        }
+      }
+    }
+
+    // ── For OIDC sessions, validate the token against Keycloak ──
+    if (sessionValid) {
+      final session = ref.read(ssoSessionProvider);
+      if (session != null &&
+          session.authMethod == SessionAuthMethod.oidc &&
+          session.oidcAccessToken != null) {
+        final tokenStillValid = await OidcTokenService.validateToken(
+          config.oidcDiscoveryUrl,
+          session.oidcAccessToken!,
         );
+        if (!tokenStillValid) {
+          // Token is invalid — try to refresh.
+          if (session.oidcRefreshToken != null) {
+            final refreshed = await OidcTokenService.refreshToken(
+              discoveryUrl: config.oidcDiscoveryUrl,
+              clientId: config.oidcClientId,
+              refreshToken: session.oidcRefreshToken!,
+            );
+            if (refreshed != null) {
+              // Refresh succeeded — update session with new tokens.
+              final expiresIn = refreshed['expires_in'] as int?;
+              ssoNotifier.loginOidc(
+                username: session.username,
+                accessToken: refreshed['access_token'] as String? ?? '',
+                idToken: refreshed['id_token'] as String?,
+                refreshToken: refreshed['refresh_token'] as String?,
+                tokenExpiry: expiresIn != null
+                    ? DateTime.now().add(Duration(seconds: expiresIn))
+                    : null,
+                duration: expiresIn != null
+                    ? Duration(seconds: expiresIn)
+                    : config.sessionDuration,
+              );
+              await controller.setSsoSession(
+                authMethod: 'oidc',
+                accessToken: refreshed['access_token'] as String?,
+                refreshToken: refreshed['refresh_token'] as String?,
+                idToken: refreshed['id_token'] as String?,
+                tokenExpiry: expiresIn,
+                discoveryUrl: config.oidcDiscoveryUrl,
+                clientId: config.oidcClientId,
+              );
+              controller.launchApp(app.packageName);
+              return;
+            }
+          }
+          // Refresh failed or no refresh token — session revoked.
+          ssoNotifier.logout();
+          await controller.clearSsoSession(); // Clear SharedPreferences too!
+          sessionValid = false;
+        }
       }
     }
 
@@ -190,21 +269,38 @@ class _LauncherHomeScreenState extends ConsumerState<LauncherHomeScreen>
     // Flutter state AND native SharedPreferences, then launch the app.
     if (result != null) {
       if (result.authMethod == SsoAuthMethod.oidc) {
+        // Use the actual token expiry for session duration.
+        final tokenDuration = result.tokenExpiry != null
+            ? result.tokenExpiry!.difference(DateTime.now())
+            : config.sessionDuration;
         ssoNotifier.loginOidc(
           username: result.username,
           accessToken: result.accessToken ?? '',
           idToken: result.idToken,
           refreshToken: result.refreshToken,
           tokenExpiry: result.tokenExpiry,
-          duration: config.sessionDuration,
+          duration: tokenDuration,
+        );
+        // Store OIDC tokens in SharedPreferences for KioskOverlayService.
+        final expiresInSec = result.tokenExpiry != null
+            ? result.tokenExpiry!.difference(DateTime.now()).inSeconds
+            : null;
+        await controller.setSsoSession(
+          authMethod: 'oidc',
+          accessToken: result.accessToken,
+          refreshToken: result.refreshToken,
+          idToken: result.idToken,
+          tokenExpiry: expiresInSec,
+          discoveryUrl: config.oidcDiscoveryUrl,
+          clientId: config.oidcClientId,
         );
       } else {
         ssoNotifier.login(
           username: result.username,
           duration: config.sessionDuration,
         );
+        await controller.setSsoSession(authMethod: 'local');
       }
-      await controller.setSsoSession();
       controller.launchApp(app.packageName);
     }
     // If result is null the user cancelled — do nothing.

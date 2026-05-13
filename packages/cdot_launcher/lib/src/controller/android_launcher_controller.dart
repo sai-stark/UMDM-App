@@ -157,10 +157,49 @@ class AndroidLauncherController implements LauncherController {
   }
 
   @override
-  Future<void> setSsoSession() async {
+  Future<void> setSsoSession({
+    String authMethod = 'local',
+    String? accessToken,
+    String? refreshToken,
+    String? idToken,
+    int? tokenExpiry,
+    String? discoveryUrl,
+    String? clientId,
+  }) async {
     if (_disposed) return;
     try {
-      await _channel.invokeMethod<bool>('setSsoSession');
+      await _channel.invokeMethod<bool>('setSsoSession', {
+        'authMethod': authMethod,
+        'accessToken': accessToken,
+        'refreshToken': refreshToken,
+        'idToken': idToken,
+        'tokenExpiry': tokenExpiry,
+        'discoveryUrl': discoveryUrl,
+        'clientId': clientId,
+      });
+    } on Exception {
+      // Non-fatal.
+    }
+  }
+
+  @override
+  Future<Map<String, dynamic>?> getSsoSessionDetails() async {
+    if (_disposed) return null;
+    try {
+      final result = await _channel
+          .invokeMethod<Map<Object?, Object?>>('getSsoSessionDetails');
+      if (result == null) return null;
+      return result.map((k, v) => MapEntry(k.toString(), v));
+    } on Exception {
+      return null;
+    }
+  }
+
+  @override
+  Future<void> clearSsoSession() async {
+    if (_disposed) return;
+    try {
+      await _channel.invokeMethod<bool>('clearSsoSession');
     } on Exception {
       // Non-fatal.
     }

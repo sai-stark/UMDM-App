@@ -179,7 +179,21 @@ class MockLauncherController implements LauncherController {
   Future<bool> isSsoSessionValid() async => false;
 
   @override
-  Future<void> setSsoSession() async {}
+  Future<void> setSsoSession({
+    String authMethod = 'local',
+    String? accessToken,
+    String? refreshToken,
+    String? idToken,
+    int? tokenExpiry,
+    String? discoveryUrl,
+    String? clientId,
+  }) async {}
+
+  @override
+  Future<Map<String, dynamic>?> getSsoSessionDetails() async => null;
+
+  @override
+  Future<void> clearSsoSession() async {}
 
   @override
   Future<Map<Object?, Object?>?> getManagedConfig() async => null;
