@@ -84,28 +84,42 @@ class KioskOverlayService : Service() {
     private val sessionExpiryRunnable = Runnable { onSsoSessionExpired() }
 
     // ── Periodic OIDC token validation (detects Keycloak session revocation) ──
-    private val tokenValidationRunnable = object : Runnable {
-        override fun run() {
-            val prefs = getSharedPreferences(SSO_PREFS_NAME, MODE_PRIVATE)
-            val authMethod = prefs.getString("sso_auth_method", "local") ?: "local"
-            if (authMethod != "oidc") return
+    private lateinit var tokenValidationRunnable: Runnable
 
-            val accessToken = prefs.getString("sso_access_token", null) ?: return
-            val discoveryUrl = prefs.getString("sso_discovery_url", null) ?: return
-
-            Thread {
-                val valid = validateTokenWithUserinfo(discoveryUrl, accessToken)
-                handler.post {
-                    if (!valid) {
-                        // Token revoked — trigger session expiry immediately.
-                        cancelSsoSessionTimer()
-                        onSsoSessionExpired()
-                    } else {
-                        // Still valid — schedule next check.
-                        handler.postDelayed(this, TOKEN_VALIDATION_INTERVAL_MS)
-                    }
+    private fun initTokenValidationRunnable() {
+        tokenValidationRunnable = object : Runnable {
+            override fun run() {
+                android.util.Log.d("KioskOverlay", "Periodic validation triggered")
+                val prefs = getSharedPreferences(SSO_PREFS_NAME, MODE_PRIVATE)
+                val authMethod = prefs.getString("sso_auth_method", "local") ?: "local"
+                if (authMethod != "oidc") {
+                    android.util.Log.d("KioskOverlay", "Not OIDC session, skipping validation")
+                    return
                 }
-            }.start()
+
+                val accessToken = prefs.getString("sso_access_token", null)
+                val discoveryUrl = prefs.getString("sso_discovery_url", null)
+                if (accessToken == null || discoveryUrl == null) {
+                    android.util.Log.d("KioskOverlay", "Missing token/discoveryUrl, skipping")
+                    return
+                }
+
+                Thread {
+                    val valid = validateTokenWithUserinfo(discoveryUrl, accessToken)
+                    android.util.Log.d("KioskOverlay", "Periodic validation result: valid=$valid")
+                    handler.post {
+                        if (!valid) {
+                            android.util.Log.d("KioskOverlay", "Token revoked — triggering session expiry")
+                            cancelSsoSessionTimer()
+                            stopPeriodicTokenValidation()
+                            onSsoSessionExpired()
+                        } else {
+                            // Still valid — schedule next check.
+                            handler.postDelayed(tokenValidationRunnable, TOKEN_VALIDATION_INTERVAL_MS)
+                        }
+                    }
+                }.start()
+            }
         }
     }
 
@@ -115,6 +129,7 @@ class KioskOverlayService : Service() {
         super.onCreate()
         windowManager = getSystemService(Context.WINDOW_SERVICE) as WindowManager
         managedConfig = ManagedConfigManager(this)
+        initTokenValidationRunnable()
         createNotificationChannel()
         startForeground(NOTIFICATION_ID, buildNotification())
     }
@@ -129,8 +144,43 @@ class KioskOverlayService : Service() {
                 targetPackage = intent?.getStringExtra(EXTRA_PACKAGE_NAME)
                 isPinned = false
                 showOverlay()
-                startSsoSessionTimer()
-                startPeriodicTokenValidation()
+
+                // Check if there's a valid SSO session right now.
+                if (!isSsoSessionCurrentlyValid()) {
+                    android.util.Log.d("KioskOverlay", "No valid local session — showing auth dialog")
+                    showSsoAuthDialog()
+                } else {
+                    startSsoSessionTimer()
+
+                    // For OIDC sessions, also validate against Keycloak immediately
+                    // (not just after 30s). This catches revoked sessions right away.
+                    val prefs = getSharedPreferences(SSO_PREFS_NAME, MODE_PRIVATE)
+                    val authMethod = prefs.getString("sso_auth_method", "local") ?: "local"
+                    if (authMethod == "oidc") {
+                        val accessToken = prefs.getString("sso_access_token", null)
+                        val discoveryUrl = prefs.getString("sso_discovery_url", null)
+                        if (accessToken != null && discoveryUrl != null) {
+                            android.util.Log.d("KioskOverlay", "OIDC session — validating immediately with Keycloak")
+                            Thread {
+                                val valid = validateTokenWithUserinfo(discoveryUrl, accessToken)
+                                android.util.Log.d("KioskOverlay", "Immediate OIDC validation result: $valid")
+                                handler.post {
+                                    if (!valid) {
+                                        cancelSsoSessionTimer()
+                                        onSsoSessionExpired()
+                                    } else {
+                                        startPeriodicTokenValidation()
+                                    }
+                                }
+                            }.start()
+                        } else {
+                            android.util.Log.d("KioskOverlay", "OIDC config missing — showing auth dialog")
+                            showSsoAuthDialog()
+                        }
+                    } else {
+                        startPeriodicTokenValidation()
+                    }
+                }
             }
         }
         return START_NOT_STICKY
@@ -457,6 +507,25 @@ class KioskOverlayService : Service() {
 
     private fun cancelSsoSessionTimer() {
         handler.removeCallbacks(sessionExpiryRunnable)
+    }
+
+    /** Checks SharedPreferences for a valid SSO session (no network call). */
+    private fun isSsoSessionCurrentlyValid(): Boolean {
+        val prefs = getSharedPreferences(SSO_PREFS_NAME, MODE_PRIVATE)
+        val timestamp = prefs.getLong(SSO_PREFS_KEY_TIMESTAMP, 0L)
+        if (timestamp == 0L) return false
+
+        val authMethod = prefs.getString("sso_auth_method", "local") ?: "local"
+        if (authMethod == "oidc") {
+            val expiryMs = prefs.getLong("sso_token_expiry_ms", 0L)
+            if (expiryMs > 0L) {
+                return System.currentTimeMillis() < expiryMs
+            }
+        }
+
+        val timeoutMs = managedConfig.currentConfig.ssoSessionTimeoutSeconds * 1000L
+        val elapsed = System.currentTimeMillis() - timestamp
+        return elapsed < timeoutMs
     }
 
     private fun startPeriodicTokenValidation() {

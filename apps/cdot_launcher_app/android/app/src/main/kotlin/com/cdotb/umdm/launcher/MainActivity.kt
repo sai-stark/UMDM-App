@@ -58,6 +58,19 @@ class MainActivity : FlutterActivity() {
         if (!isInKiosk()) stopOverlayService()
     }
 
+    override fun onPause() {
+        super.onPause()
+        // When the launcher loses focus (any app comes to foreground),
+        // start the overlay service to enforce SSO session. This covers
+        // apps launched via Settings, notifications, recent-apps, etc.
+        // — not just the launcher grid.
+        if (!isInKiosk() && Settings.canDrawOverlays(this)) {
+            val pkg = lastLaunchedPackage ?: "unknown"
+            android.util.Log.d("CdotLauncher", "onPause — starting overlay for pkg=$pkg")
+            startOverlayService(pkg)
+        }
+    }
+
     // ── Method channel ──────────────────────────────────────────────────
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
