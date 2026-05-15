@@ -49,25 +49,38 @@ class MainActivity : FlutterActivity() {
     /** EventChannel sink for pushing config changes to Flutter. */
     private var configEventSink: EventChannel.EventSink? = null
 
+    /** Handler for delayed overlay start — prevents crash during rapid lifecycle transitions. */
+    private val lifecycleHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    private val overlayStartRunnable = Runnable {
+        if (!isInKiosk()
+            && Settings.canDrawOverlays(this)
+            && !KioskOverlayService.isRunning) {
+            val pkg = lastLaunchedPackage ?: "unknown"
+            android.util.Log.d("CdotLauncher", "Delayed overlay start for pkg=$pkg")
+            startOverlayService(pkg)
+        }
+    }
+
     // ── Lifecycle ────────────────────────────────────────────────────────
 
     override fun onResume() {
         super.onResume()
-        // When the user returns to the launcher, stop the overlay —
-        // the FAB only makes sense while another app is in the foreground.
+        // Cancel any pending delayed overlay start — the user is back on
+        // the launcher (or the activity was just recreated).
+        lifecycleHandler.removeCallbacks(overlayStartRunnable)
+        // Stop any running overlay.
         if (!isInKiosk()) stopOverlayService()
     }
 
     override fun onPause() {
         super.onPause()
-        // When the launcher loses focus (any app comes to foreground),
-        // start the overlay service to enforce SSO session. This covers
-        // apps launched via Settings, notifications, recent-apps, etc.
-        // — not just the launcher grid.
-        if (!isInKiosk() && Settings.canDrawOverlays(this)) {
-            val pkg = lastLaunchedPackage ?: "unknown"
-            android.util.Log.d("CdotLauncher", "onPause — starting overlay for pkg=$pkg")
-            startOverlayService(pkg)
+        // Schedule the overlay start with a 1.5s delay.
+        // If onResume fires quickly (activity recreation, config change),
+        // the delayed start is cancelled before startForegroundService is
+        // called — preventing the ForegroundServiceDidNotStartInTime crash.
+        if (!isInKiosk()) {
+            lifecycleHandler.removeCallbacks(overlayStartRunnable) // clear stale
+            lifecycleHandler.postDelayed(overlayStartRunnable, 1500)
         }
     }
 

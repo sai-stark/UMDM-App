@@ -67,6 +67,12 @@ class KioskOverlayService : Service() {
         private const val OUTLINE_VARIANT = 0xFF444444.toInt()
         private const val CORNER_RADIUS_DP = 24f
         private const val TOKEN_VALIDATION_INTERVAL_MS = 30_000L // 30 seconds
+
+        /** True while the service is alive. Guards against double startForegroundService(). */
+        @Volatile
+        @JvmStatic
+        var isRunning = false
+            private set
     }
 
     private lateinit var windowManager: WindowManager
@@ -127,6 +133,7 @@ class KioskOverlayService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        isRunning = true
         windowManager = getSystemService(Context.WINDOW_SERVICE) as WindowManager
         managedConfig = ManagedConfigManager(this)
         initTokenValidationRunnable()
@@ -187,6 +194,7 @@ class KioskOverlayService : Service() {
     }
 
     override fun onDestroy() {
+        isRunning = false
         cancelSsoSessionTimer()
         stopPeriodicTokenValidation()
         removeOverlay()
