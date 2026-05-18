@@ -28,6 +28,7 @@ class AndroidLauncherController implements LauncherController {
           ),
           organizationName: organizationName,
         ) {
+    _channel.setMethodCallHandler(_methodCallHandler);
     unawaited(_bootstrap());
   }
 
@@ -40,12 +41,18 @@ class AndroidLauncherController implements LauncherController {
   final StreamController<LauncherState> _controller =
       StreamController<LauncherState>.broadcast();
 
+  final StreamController<String> _ssoAuthRequestsController =
+      StreamController<String>.broadcast();
+
   LauncherState _state;
   Timer? _pollTimer;
   bool _disposed = false;
 
   @override
   LauncherState get state => _state;
+
+  @override
+  Stream<String> get ssoAuthRequests => _ssoAuthRequestsController.stream;
 
   @override
   Stream<LauncherState> watch() async* {
@@ -71,12 +78,21 @@ class AndroidLauncherController implements LauncherController {
   Future<bool> enterKiosk() async {
     if (_disposed) return false;
     try {
-      final bool? ok = await _channel.invokeMethod<bool>('enterKiosk');
-      final bool entered = ok == true;
-      if (entered) _mutate(_state.copyWith(isKiosk: true));
-      return entered;
-    } on Exception {
+      final success = await _channel.invokeMethod<bool>('enterKiosk');
+      return success ?? false;
+    } catch (e) {
       return false;
+    }
+  }
+
+  Future<dynamic> _methodCallHandler(MethodCall call) async {
+    switch (call.method) {
+      case 'showSsoForPackage':
+        final pkg = call.arguments['packageName'] as String?;
+        if (pkg != null) {
+          _ssoAuthRequestsController.add(pkg);
+        }
+        break;
     }
   }
 

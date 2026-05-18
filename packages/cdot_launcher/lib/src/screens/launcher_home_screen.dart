@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:cdot_core/cdot_core.dart';
 import 'package:cdot_design_system/cdot_design_system.dart';
+import 'package:collection/collection.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -40,15 +43,25 @@ class _LauncherHomeScreenState extends ConsumerState<LauncherHomeScreen>
   // process. If they decline, don't keep nagging — the persistent banner
   // already gives them a way back in.
   bool _autoPromptedDefaultHome = false;
+  
+  StreamSubscription<String>? _ssoAuthSubscription;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    
+    // Listen for SSO auth requests from the native side (e.g. when an app is
+    // backgrounded by the KioskOverlayService).
+    _ssoAuthSubscription = ref
+        .read(launcherControllerProvider)
+        .ssoAuthRequests
+        .listen(_onSsoAuthRequest);
   }
 
   @override
   void dispose() {
+    _ssoAuthSubscription?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -138,6 +151,29 @@ class _LauncherHomeScreenState extends ConsumerState<LauncherHomeScreen>
       if (!mounted) return;
       ref.read(launcherControllerProvider).requestDefaultHome();
     });
+  }
+
+  void _onSsoAuthRequest(String packageName) {
+    if (!mounted) return;
+    
+    // Find the app in the managed apps list, or create a dummy one if it's
+    // not managed (e.g., Settings launched via notification shade).
+    ManagedApp? app = ref.read(launcherStateProvider).valueOrNull?.apps.firstWhereOrNull(
+      (a) => a.packageName == packageName,
+    );
+    
+    if (app == null) {
+      app = ManagedApp(
+        id: 'dummy_$packageName',
+        packageName: packageName,
+        name: 'App',
+        publisher: 'System',
+        state: ManagedAppState.installed,
+        iconUrl: '',
+      );
+    }
+    
+    _launchWithSso(context, ref, app);
   }
 
   Future<void> _launchWithSso(

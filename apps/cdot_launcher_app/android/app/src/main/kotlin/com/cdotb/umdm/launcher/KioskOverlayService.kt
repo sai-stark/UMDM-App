@@ -154,8 +154,8 @@ class KioskOverlayService : Service() {
 
                 // Check if there's a valid SSO session right now.
                 if (!isSsoSessionCurrentlyValid()) {
-                    android.util.Log.d("KioskOverlay", "No valid local session — showing auth dialog")
-                    showSsoAuthDialog()
+                    android.util.Log.d("KioskOverlay", "No valid local session — backgrounding app")
+                    backgroundAppAndShowAuth()
                 } else {
                     startSsoSessionTimer()
 
@@ -181,8 +181,8 @@ class KioskOverlayService : Service() {
                                 }
                             }.start()
                         } else {
-                            android.util.Log.d("KioskOverlay", "OIDC config missing — showing auth dialog")
-                            showSsoAuthDialog()
+                            android.util.Log.d("KioskOverlay", "OIDC config missing — backgrounding app")
+                            backgroundAppAndShowAuth()
                         }
                     } else {
                         startPeriodicTokenValidation()
@@ -609,8 +609,9 @@ class KioskOverlayService : Service() {
                             updateStoredTokens(newTokens)
                             startSsoSessionTimer()
                         } else {
-                            // Refresh failed — session revoked. Show auth dialog.
-                            showSsoAuthDialog()
+                            // Refresh failed — session revoked. Background app.
+                            android.util.Log.d("KioskOverlay", "Token refresh failed — backgrounding app")
+                            backgroundAppAndShowAuth()
                         }
                     }
                 }.start()
@@ -618,7 +619,31 @@ class KioskOverlayService : Service() {
             }
         }
 
-        showSsoAuthDialog()
+        backgroundAppAndShowAuth()
+    }
+
+    /**
+     * Backgrounds the target app by bringing the launcher to the foreground,
+     * passing the target package name so Flutter can auto-show the SSO
+     * authentication screen for that specific app.
+     */
+    private fun backgroundAppAndShowAuth() {
+        android.util.Log.d("KioskOverlay", "backgroundAppAndShowAuth: pkg=$targetPackage")
+
+        // Bring the launcher to the foreground with the target package.
+        val launchIntent = Intent(this, MainActivity::class.java).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            putExtra("SHOW_SSO_FOR_PKG", targetPackage ?: "")
+        }
+        startActivity(launchIntent)
+
+        // Clean up timers and overlay views.
+        // Don't call stopSelf() — the launcher's onResume() will stop
+        // the service via stopOverlayService() once it's in the foreground.
+        cancelSsoSessionTimer()
+        stopPeriodicTokenValidation()
+        removeOverlay()
+        removeSsoAuthDialog()
     }
 
     /**

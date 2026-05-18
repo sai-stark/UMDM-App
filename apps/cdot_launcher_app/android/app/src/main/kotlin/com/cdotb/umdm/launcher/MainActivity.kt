@@ -43,11 +43,17 @@ class MainActivity : FlutterActivity() {
     /** Package name of the last app launched from the grid. */
     private var lastLaunchedPackage: String? = null
 
+    /** Pending SSO authentication target when returned from KioskOverlayService. */
+    private var pendingSsoPackage: String? = null
+
     /** Managed configuration helper — reads MDM-pushed restrictions. */
     private var managedConfigManager: ManagedConfigManager? = null
 
     /** EventChannel sink for pushing config changes to Flutter. */
     private var configEventSink: EventChannel.EventSink? = null
+
+    /** MethodChannel for communicating with Flutter. */
+    private var methodChannel: MethodChannel? = null
 
     /** Handler for delayed overlay start — prevents crash during rapid lifecycle transitions. */
     private val lifecycleHandler = android.os.Handler(android.os.Looper.getMainLooper())
@@ -70,6 +76,24 @@ class MainActivity : FlutterActivity() {
         lifecycleHandler.removeCallbacks(overlayStartRunnable)
         // Stop any running overlay.
         if (!isInKiosk()) stopOverlayService()
+
+        // If we were brought here because an app was backgrounded for SSO,
+        // tell Flutter to show the auth screen for that package.
+        val pkg = pendingSsoPackage
+        if (pkg != null && pkg.isNotEmpty()) {
+            pendingSsoPackage = null
+            android.util.Log.d("CdotLauncher", "onResume — requesting SSO for pkg=$pkg")
+            methodChannel?.invokeMethod("showSsoForPackage", mapOf("packageName" to pkg))
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        val ssoPkg = intent.getStringExtra("SHOW_SSO_FOR_PKG")
+        if (ssoPkg != null && ssoPkg.isNotEmpty()) {
+            android.util.Log.d("CdotLauncher", "onNewIntent — SSO requested for pkg=$ssoPkg")
+            pendingSsoPackage = ssoPkg
+        }
     }
 
     override fun onPause() {
@@ -107,8 +131,9 @@ class MainActivity : FlutterActivity() {
             })
 
         // ── MethodChannel ────────────────────────────────────────────
-        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, channelName)
-            .setMethodCallHandler { call, result ->
+        val channel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, channelName)
+        methodChannel = channel
+        channel.setMethodCallHandler { call, result ->
                 when (call.method) {
                     "listLaunchableApps" -> result.success(listLaunchableApps())
                     "launchApp" -> {

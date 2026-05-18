@@ -100,6 +100,10 @@ abstract class LauncherController {
   /// Snapshot of the current state for one-shot reads.
   LauncherState get state;
 
+  /// Stream of package names that require SSO authentication.
+  /// Emitted when the native side backgrounds an app for auth.
+  Stream<String> get ssoAuthRequests;
+
   /// Launch an app by package name. Implementations should no-op if the
   /// package isn't in [LauncherState.apps].
   Future<void> launchApp(String packageName);

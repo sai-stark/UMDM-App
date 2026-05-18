@@ -119,6 +119,9 @@ class MockLauncherController implements LauncherController {
   LauncherState get state => _state;
 
   @override
+  Stream<String> get ssoAuthRequests => const Stream.empty();
+
+  @override
   Stream<LauncherState> watch() async* {
     yield _state;
     yield* _controller.stream;
