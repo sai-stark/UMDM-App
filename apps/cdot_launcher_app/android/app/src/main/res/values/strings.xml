@@ -4,10 +4,12 @@
     <string-array name="sso_auth_method_entries">
         <item>Local Credentials</item>
         <item>OIDC / Active Directory</item>
+        <item>Custom AD (LDAP)</item>
     </string-array>
     <string-array name="sso_auth_method_values">
         <item>local</item>
         <item>oidc</item>
+        <item>ad</item>
     </string-array>
 
     <!-- App restriction titles and descriptions -->
@@ -46,4 +48,14 @@
 
     <string name="restriction_monitored_apps_title">SSO Monitored Apps</string>
     <string name="restriction_monitored_apps_desc">Comma-separated list of package names to monitor for SSO authentication (e.g. com.example.app1,com.example.app2). Leave empty to use Configuration Scope instead.</string>
+
+    <!-- Custom AD / LDAP -->
+    <string name="restriction_ad_server_url_title">AD / LDAP Server URL</string>
+    <string name="restriction_ad_server_url_desc">Server URL for Custom AD (e.g. ldap://ad.company.local:389).</string>
+
+    <string name="restriction_ad_base_dn_title">AD Base DN</string>
+    <string name="restriction_ad_base_dn_desc">Base distinguished name (e.g. DC=company,DC=local).</string>
+
+    <string name="restriction_ad_bind_dn_pattern_title">AD Bind DN Pattern</string>
+    <string name="restriction_ad_bind_dn_pattern_desc">Pattern for user bind (e.g. {username}@company.local).</string>
 </resources>

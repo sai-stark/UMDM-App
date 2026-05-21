@@ -38,6 +38,9 @@ class ManagedConfigManager(private val context: Context) {
         val organizationName: String = "C-DOT",
         val configScope: String = "all",              // "all" | comma-separated pkg names
         val ssoMonitoredApps: String = "",             // comma-separated pkg names to monitor
+        val adServerUrl: String = "ldap://ad.company.local:389",
+        val adBaseDn: String = "DC=company,DC=local",
+        val adBindDnPattern: String = "{username}@company.local",
     ) {
         /** Convert to a Flutter-friendly map for the MethodChannel. */
         fun toMap(): Map<String, Any?> = mapOf(
@@ -53,6 +56,9 @@ class ManagedConfigManager(private val context: Context) {
             "organization_name" to organizationName,
             "config_scope" to configScope,
             "sso_monitored_apps" to ssoMonitoredApps,
+            "ad_server_url" to adServerUrl,
+            "ad_base_dn" to adBaseDn,
+            "ad_bind_dn_pattern" to adBindDnPattern,
         )
     }
 
@@ -104,7 +110,7 @@ class ManagedConfigManager(private val context: Context) {
         if (bundle == null || bundle.isEmpty) return LauncherManagedConfig()
         return LauncherManagedConfig(
             ssoEnabled = bundle.getBoolean("sso_enabled", true),
-            ssoAuthMethod = bundle.getString("sso_auth_method", "local") ?: "local",
+            ssoAuthMethod = bundle.getString("sso_auth_method", "oidc") ?: "oidc",
             ssoSessionTimeoutSeconds = bundle.getInt("sso_session_timeout_seconds", 60),
             oidcDiscoveryUrl = bundle.getString("oidc_discovery_url", "") ?: "",
             oidcClientId = bundle.getString("oidc_client_id", "") ?: "",
@@ -119,6 +125,9 @@ class ManagedConfigManager(private val context: Context) {
             organizationName = bundle.getString("organization_name", "C-DOT") ?: "C-DOT",
             configScope = bundle.getString("config_scope", "all") ?: "all",
             ssoMonitoredApps = bundle.getString("sso_monitored_apps", "") ?: "",
+            adServerUrl = bundle.getString("ad_server_url", "ldap://ad.company.local:389") ?: "ldap://ad.company.local:389",
+            adBaseDn = bundle.getString("ad_base_dn", "DC=company,DC=local") ?: "DC=company,DC=local",
+            adBindDnPattern = bundle.getString("ad_bind_dn_pattern", "{username}@company.local") ?: "{username}@company.local",
         )
     }
 }

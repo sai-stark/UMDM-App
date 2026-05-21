@@ -10,6 +10,9 @@ enum SsoAuthMethod {
 
   /// OpenID Connect / Active Directory federation.
   oidc,
+
+  /// Custom Active Directory (LDAP) without federation.
+  ad,
 }
 
 /// Managed launcher configuration pushed by MDM via Android App Restrictions.
@@ -31,6 +34,9 @@ class ManagedLauncherConfig {
     this.organizationName = 'C-DOT',
     this.configScope = 'all',
     this.ssoMonitoredApps = '',
+    this.adServerUrl = 'ldap://ad.company.local:389',
+    this.adBaseDn = 'DC=company,DC=local',
+    this.adBindDnPattern = '{username}@company.local',
   });
 
   /// Whether the SSO gate is active at all.
@@ -69,6 +75,15 @@ class ManagedLauncherConfig {
   /// Comma-separated list of package names to monitor for SSO.
   /// When non-empty, takes priority over [configScope].
   final String ssoMonitoredApps;
+
+  /// Custom AD / LDAP server URL.
+  final String adServerUrl;
+
+  /// Custom AD Base DN.
+  final String adBaseDn;
+
+  /// Custom AD bind DN pattern.
+  final String adBindDnPattern;
 
   /// Duration helper for the session timeout.
   Duration get sessionDuration => Duration(seconds: ssoSessionTimeoutSeconds);
@@ -120,11 +135,17 @@ class ManagedLauncherConfig {
       organizationName: map['organization_name'] as String? ?? 'C-DOT',
       configScope: map['config_scope'] as String? ?? 'all',
       ssoMonitoredApps: map['sso_monitored_apps'] as String? ?? '',
+      adServerUrl: map['ad_server_url'] as String? ?? 'ldap://ad.company.local:389',
+      adBaseDn: map['ad_base_dn'] as String? ?? 'DC=company,DC=local',
+      adBindDnPattern: map['ad_bind_dn_pattern'] as String? ?? '{username}@company.local',
     );
   }
 
   static SsoAuthMethod _parseAuthMethod(Object? value) {
-    if (value is String && value == 'oidc') return SsoAuthMethod.oidc;
+    if (value is String) {
+      if (value == 'oidc') return SsoAuthMethod.oidc;
+      if (value == 'ad') return SsoAuthMethod.ad;
+    }
     return SsoAuthMethod.local;
   }
 }

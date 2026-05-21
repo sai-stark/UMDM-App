@@ -1,6 +1,6 @@
 name: cdot_launcher_app
 description: CDOT UMDM — standalone launcher binary. Depends only on the launcher package (no companion features).
-version: 1.0.0+1
+version: 2.0.0+1
 publish_to: none
 
 environment:

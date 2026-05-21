@@ -253,7 +253,11 @@ class MainActivity : FlutterActivity() {
         val intent = Intent(this, KioskOverlayService::class.java).apply {
             putExtra(KioskOverlayService.EXTRA_PACKAGE_NAME, pkg)
         }
-        startForegroundService(intent)
+        try {
+            startForegroundService(intent)
+        } catch (e: Exception) {
+            android.util.Log.e("CdotLauncher", "Failed to start overlay service: ${e.message}", e)
+        }
     }
 
     private fun stopOverlayService() {

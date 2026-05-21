@@ -108,4 +108,28 @@
         android:description="@string/restriction_monitored_apps_desc"
         android:defaultValue="" />
 
+    <!-- AD Server URL -->
+    <restriction
+        android:key="ad_server_url"
+        android:title="@string/restriction_ad_server_url_title"
+        android:restrictionType="string"
+        android:description="@string/restriction_ad_server_url_desc"
+        android:defaultValue="ldap://ad.company.local:389" />
+
+    <!-- AD Base DN -->
+    <restriction
+        android:key="ad_base_dn"
+        android:title="@string/restriction_ad_base_dn_title"
+        android:restrictionType="string"
+        android:description="@string/restriction_ad_base_dn_desc"
+        android:defaultValue="DC=company,DC=local" />
+
+    <!-- AD Bind DN Pattern -->
+    <restriction
+        android:key="ad_bind_dn_pattern"
+        android:title="@string/restriction_ad_bind_dn_pattern_title"
+        android:restrictionType="string"
+        android:description="@string/restriction_ad_bind_dn_pattern_desc"
+        android:defaultValue="{username}@company.local" />
+
 </restrictions>

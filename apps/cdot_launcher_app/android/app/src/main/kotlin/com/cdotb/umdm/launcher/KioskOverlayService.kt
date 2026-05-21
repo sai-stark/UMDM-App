@@ -560,10 +560,6 @@ class KioskOverlayService : Service() {
             val discoveryConn = java.net.URL(discoveryUrl).openConnection() as java.net.HttpURLConnection
             discoveryConn.connectTimeout = 10_000
             discoveryConn.readTimeout = 10_000
-            if (discoveryConn is javax.net.ssl.HttpsURLConnection) {
-                discoveryConn.sslSocketFactory = createTrustAllSocketFactory()
-                discoveryConn.hostnameVerifier = javax.net.ssl.HostnameVerifier { _, _ -> true }
-            }
             val discoveryBody = discoveryConn.inputStream.bufferedReader().readText()
             discoveryConn.disconnect()
 
@@ -574,10 +570,6 @@ class KioskOverlayService : Service() {
             val conn = java.net.URL(userinfoEndpoint).openConnection() as java.net.HttpURLConnection
             conn.connectTimeout = 10_000
             conn.readTimeout = 10_000
-            if (conn is javax.net.ssl.HttpsURLConnection) {
-                conn.sslSocketFactory = createTrustAllSocketFactory()
-                conn.hostnameVerifier = javax.net.ssl.HostnameVerifier { _, _ -> true }
-            }
             conn.setRequestProperty("Authorization", "Bearer $accessToken")
 
             val responseCode = conn.responseCode
@@ -660,10 +652,6 @@ class KioskOverlayService : Service() {
             val discoveryConn = java.net.URL(discoveryUrl).openConnection() as java.net.HttpURLConnection
             discoveryConn.connectTimeout = 10_000
             discoveryConn.readTimeout = 10_000
-            if (discoveryConn is javax.net.ssl.HttpsURLConnection) {
-                discoveryConn.sslSocketFactory = createTrustAllSocketFactory()
-                discoveryConn.hostnameVerifier = javax.net.ssl.HostnameVerifier { _, _ -> true }
-            }
             val discoveryBody = discoveryConn.inputStream.bufferedReader().readText()
             discoveryConn.disconnect()
 
@@ -676,10 +664,6 @@ class KioskOverlayService : Service() {
             conn.doOutput = true
             conn.connectTimeout = 10_000
             conn.readTimeout = 10_000
-            if (conn is javax.net.ssl.HttpsURLConnection) {
-                conn.sslSocketFactory = createTrustAllSocketFactory()
-                conn.hostnameVerifier = javax.net.ssl.HostnameVerifier { _, _ -> true }
-            }
             conn.setRequestProperty("Content-Type", "application/x-www-form-urlencoded")
 
             val body = "grant_type=refresh_token&client_id=${java.net.URLEncoder.encode(clientId, "UTF-8")}&refresh_token=${java.net.URLEncoder.encode(refreshToken, "UTF-8")}"
@@ -719,10 +703,6 @@ class KioskOverlayService : Service() {
             val discoveryConn = java.net.URL(discoveryUrl).openConnection() as java.net.HttpURLConnection
             discoveryConn.connectTimeout = 10_000
             discoveryConn.readTimeout = 10_000
-            if (discoveryConn is javax.net.ssl.HttpsURLConnection) {
-                discoveryConn.sslSocketFactory = createTrustAllSocketFactory()
-                discoveryConn.hostnameVerifier = javax.net.ssl.HostnameVerifier { _, _ -> true }
-            }
             val discoveryBody = discoveryConn.inputStream.bufferedReader().readText()
             discoveryConn.disconnect()
 
@@ -734,10 +714,6 @@ class KioskOverlayService : Service() {
             conn.doOutput = true
             conn.connectTimeout = 10_000
             conn.readTimeout = 10_000
-            if (conn is javax.net.ssl.HttpsURLConnection) {
-                conn.sslSocketFactory = createTrustAllSocketFactory()
-                conn.hostnameVerifier = javax.net.ssl.HostnameVerifier { _, _ -> true }
-            }
             conn.setRequestProperty("Content-Type", "application/x-www-form-urlencoded")
 
             val body = "grant_type=password&client_id=${java.net.URLEncoder.encode(clientId, "UTF-8")}&username=${java.net.URLEncoder.encode(username, "UTF-8")}&password=${java.net.URLEncoder.encode(password, "UTF-8")}&scope=openid+profile+email"
@@ -779,17 +755,6 @@ class KioskOverlayService : Service() {
         editor.apply()
     }
 
-    /** Creates an SSL socket factory that trusts all certificates (for dev/self-signed). */
-    private fun createTrustAllSocketFactory(): javax.net.ssl.SSLSocketFactory {
-        val trustManagers = arrayOf<javax.net.ssl.TrustManager>(object : javax.net.ssl.X509TrustManager {
-            override fun getAcceptedIssuers(): Array<java.security.cert.X509Certificate> = arrayOf()
-            override fun checkClientTrusted(chain: Array<java.security.cert.X509Certificate>, authType: String) {}
-            override fun checkServerTrusted(chain: Array<java.security.cert.X509Certificate>, authType: String) {}
-        })
-        val sslContext = javax.net.ssl.SSLContext.getInstance("TLS")
-        sslContext.init(null, trustManagers, java.security.SecureRandom())
-        return sslContext.socketFactory
-    }
 
     // ── SSO Auth Dialog (session-expiry blocker) ─────────────────────────
 
