@@ -100,4 +100,12 @@
         android:description="@string/restriction_scope_desc"
         android:defaultValue="all" />
 
+    <!-- SSO Monitored Apps -->
+    <restriction
+        android:key="sso_monitored_apps"
+        android:title="@string/restriction_monitored_apps_title"
+        android:restrictionType="string"
+        android:description="@string/restriction_monitored_apps_desc"
+        android:defaultValue="" />
+
 </restrictions>

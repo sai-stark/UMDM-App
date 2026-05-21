@@ -37,6 +37,7 @@ class ManagedConfigManager(private val context: Context) {
         val localPassword: String = "mdm123",
         val organizationName: String = "C-DOT",
         val configScope: String = "all",              // "all" | comma-separated pkg names
+        val ssoMonitoredApps: String = "",             // comma-separated pkg names to monitor
     ) {
         /** Convert to a Flutter-friendly map for the MethodChannel. */
         fun toMap(): Map<String, Any?> = mapOf(
@@ -51,6 +52,7 @@ class ManagedConfigManager(private val context: Context) {
             "local_password" to localPassword,
             "organization_name" to organizationName,
             "config_scope" to configScope,
+            "sso_monitored_apps" to ssoMonitoredApps,
         )
     }
 
@@ -116,6 +118,7 @@ class ManagedConfigManager(private val context: Context) {
             localPassword = bundle.getString("local_password", "mdm123") ?: "mdm123",
             organizationName = bundle.getString("organization_name", "C-DOT") ?: "C-DOT",
             configScope = bundle.getString("config_scope", "all") ?: "all",
+            ssoMonitoredApps = bundle.getString("sso_monitored_apps", "") ?: "",
         )
     }
 }

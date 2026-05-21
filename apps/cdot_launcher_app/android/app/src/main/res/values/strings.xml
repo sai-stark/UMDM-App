@@ -43,4 +43,7 @@
 
     <string name="restriction_scope_title">Configuration Scope</string>
     <string name="restriction_scope_desc">Set to all to apply SSO to all apps, or a comma-separated list of package names.</string>
+
+    <string name="restriction_monitored_apps_title">SSO Monitored Apps</string>
+    <string name="restriction_monitored_apps_desc">Comma-separated list of package names to monitor for SSO authentication (e.g. com.example.app1,com.example.app2). Leave empty to use Configuration Scope instead.</string>
 </resources>

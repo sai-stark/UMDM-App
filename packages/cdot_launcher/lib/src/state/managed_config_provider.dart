@@ -30,6 +30,7 @@ class ManagedLauncherConfig {
     this.localPassword = 'mdm123',
     this.organizationName = 'C-DOT',
     this.configScope = 'all',
+    this.ssoMonitoredApps = '',
   });
 
   /// Whether the SSO gate is active at all.
@@ -65,6 +66,10 @@ class ManagedLauncherConfig {
   /// `"all"` to gate every app, or a comma-separated list of package names.
   final String configScope;
 
+  /// Comma-separated list of package names to monitor for SSO.
+  /// When non-empty, takes priority over [configScope].
+  final String ssoMonitoredApps;
+
   /// Duration helper for the session timeout.
   Duration get sessionDuration => Duration(seconds: ssoSessionTimeoutSeconds);
 
@@ -76,6 +81,18 @@ class ManagedLauncherConfig {
   /// based on the current scope configuration.
   bool shouldGateApp(String packageName) {
     if (!ssoEnabled) return false;
+
+    // If ssoMonitoredApps is set, it takes priority.
+    if (ssoMonitoredApps.trim().isNotEmpty) {
+      final monitored = ssoMonitoredApps
+          .split(',')
+          .map((e) => e.trim())
+          .where((e) => e.isNotEmpty)
+          .toSet();
+      return monitored.contains(packageName);
+    }
+
+    // Fallback to configScope.
     if (configScope.trim().toLowerCase() == 'all') return true;
     final allowedPackages = configScope
         .split(',')
@@ -102,6 +119,7 @@ class ManagedLauncherConfig {
       localPassword: map['local_password'] as String? ?? 'mdm123',
       organizationName: map['organization_name'] as String? ?? 'C-DOT',
       configScope: map['config_scope'] as String? ?? 'all',
+      ssoMonitoredApps: map['sso_monitored_apps'] as String? ?? '',
     );
   }
 
