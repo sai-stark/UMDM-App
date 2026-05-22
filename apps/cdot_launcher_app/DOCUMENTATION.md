@@ -39,7 +39,7 @@ The Launcher is configurable remotely by an MDM administrator via Android App Re
 | Configuration Key | Type | Default Value | Purpose |
 | :--- | :--- | :--- | :--- |
 | `sso_enabled` | Boolean | `true` | When enabled, users must authenticate before launching gated applications. |
-| `sso_auth_method` | Choice | `oidc` | Authentication method for the SSO gate. Options: `local`, `oidc`. |
+| `sso_auth_method` | Choice | `oidc` | Authentication method for the SSO gate. Options: `local`, `oidc`, `ad`. |
 | `sso_session_timeout_seconds` | Integer | `60` | Duration (in seconds) an authenticated session remains valid. |
 | `oidc_discovery_url` | String | `.../.well-known/openid-configuration` | OpenID Connect discovery endpoint URL. |
 | `oidc_client_id` | String | `test_client` | Application/Client ID registered with the identity provider. |
@@ -50,3 +50,6 @@ The Launcher is configurable remotely by an MDM administrator via Android App Re
 | `organization_name` | String | `C-DOT` | Organization name shown in the SSO branding header. |
 | `config_scope` | String | `all` | Set to `all` to apply SSO to all apps, or provide a comma-separated list of package names. |
 | `sso_monitored_apps` | String | `""` (Empty) | Comma-separated list of specific package names to strictly monitor for SSO. If provided, this overrides `config_scope`. |
+| `ad_server_url` | String | `ldap://ad.company.local:389` | Server URL for Custom AD (LDAP). |
+| `ad_base_dn` | String | `DC=company,DC=local` | Base Distinguished Name for LDAP queries. |
+| `ad_bind_dn_pattern` | String | `{username}@company.local` | Pattern for binding user credentials (e.g. `{username}@company.local`). |
