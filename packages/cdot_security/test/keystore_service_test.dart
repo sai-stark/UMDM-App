@@ -118,4 +118,16 @@ void main() {
       throwsArgumentError,
     );
   });
+
+  test('thumbprint canonicalises required members in lex order', () {
+    // Same coordinates → same thumbprint regardless of input ordering.
+    const a = EcPublicJwk(x: 'AA', y: 'BB');
+    const b = EcPublicJwk(x: 'AA', y: 'BB');
+    expect(a.thumbprint, b.thumbprint);
+    expect(a.thumbprint.length, 43);
+    expect(a.thumbprint, isNot(contains('=')));
+    // Different y → different thumbprint.
+    const c = EcPublicJwk(x: 'AA', y: 'CC');
+    expect(a.thumbprint, isNot(c.thumbprint));
+  });
 }

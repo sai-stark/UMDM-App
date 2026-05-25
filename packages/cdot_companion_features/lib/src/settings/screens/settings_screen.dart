@@ -6,9 +6,15 @@ import '../../home/state/home_providers.dart';
 import '../state/settings_providers.dart';
 
 class SettingsScreen extends ConsumerWidget {
-  const SettingsScreen({super.key, this.onAboutTap, this.onSignOut});
+  const SettingsScreen({
+    super.key,
+    this.onAboutTap,
+    this.onSecurityDebugTap,
+    this.onSignOut,
+  });
 
   final VoidCallback? onAboutTap;
+  final VoidCallback? onSecurityDebugTap;
   final VoidCallback? onSignOut;
 
   @override
@@ -97,6 +103,13 @@ class SettingsScreen extends ConsumerWidget {
             trailing: const Icon(Icons.chevron_right),
             onTap: onAboutTap,
           ),
+          if (onSecurityDebugTap != null)
+            AppListTile(
+              title: 'Security debug',
+              subtitle: 'Hardware keystore, DPoP, integrity (debug only)',
+              trailing: const Icon(Icons.chevron_right),
+              onTap: onSecurityDebugTap,
+            ),
           const SizedBox(height: AppSpacing.xl),
         ],
       ),

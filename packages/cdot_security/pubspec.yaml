@@ -12,6 +12,8 @@ dependencies:
     sdk: flutter
   crypto: ^3.0.3
   dio: ^5.7.0
+  meta: ^1.10.0
+  uuid: ^4.5.1
 
 dev_dependencies:
   flutter_test:
@@ -22,5 +24,5 @@ flutter:
   plugin:
     platforms:
       android:
-        package: in.cdot.security
+        package: com.cdotb.umdm.security
         pluginClass: CdotSecurityPlugin

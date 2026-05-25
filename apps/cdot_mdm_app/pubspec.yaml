@@ -21,6 +21,8 @@ dependencies:
     path: ../../packages/cdot_launcher
   cdot_companion_features:
     path: ../../packages/cdot_companion_features
+  cdot_security:
+    path: ../../packages/cdot_security
   flutter_riverpod: ^2.5.1
   go_router: ^14.2.0
   intl: ^0.20.2

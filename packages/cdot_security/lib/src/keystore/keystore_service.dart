@@ -11,9 +11,15 @@ class KeystoreService {
   KeystoreService({MethodChannel? channel})
       : _channel = channel ?? const MethodChannel(channelName);
 
-  static const String channelName = 'in.cdot.security/keystore';
+  static const String channelName = 'com.cdotb.umdm.security/keystore';
 
   final MethodChannel _channel;
+
+  /// Whether StrongBox-backed keys are advertised by this device.
+  Future<bool> strongBoxAvailable() async {
+    final res = await _channel.invokeMethod<bool>('strongBoxAvailable');
+    return res ?? false;
+  }
 
   /// Generates an EC P-256 keypair under [alias] in the Android Keystore.
   ///

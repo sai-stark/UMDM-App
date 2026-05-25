@@ -152,6 +152,9 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                 path: RouteNames.settings,
                 builder: (context, _) => SettingsScreen(
                   onAboutTap: () => context.push(RouteNames.about),
+                  onSecurityDebugTap: kSecurityDebugAvailable
+                      ? () => context.push(RouteNames.securityDebug)
+                      : null,
                   onSignOut: () {
                     ref.read(enrollmentCompleteProvider.notifier).state =
                         false;
@@ -162,6 +165,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                   GoRoute(
                     path: 'about',
                     builder: (_, __) => const AboutScreen(),
+                  ),
+                  GoRoute(
+                    path: 'security-debug',
+                    builder: (_, __) => const SecurityDebugScreen(),
                   ),
                 ],
               ),

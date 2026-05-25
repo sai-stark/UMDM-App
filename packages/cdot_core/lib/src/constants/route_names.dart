@@ -27,6 +27,7 @@ abstract final class RouteNames {
 
   // Settings
   static const about = '/settings/about';
+  static const securityDebug = '/settings/security-debug';
 
   // Launcher
   static const launcher = '/launcher';

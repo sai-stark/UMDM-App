@@ -1,4 +1,4 @@
-group 'in.cdot.security'
+group 'com.cdotb.umdm.security'
 version '0.1.0'
 
 buildscript {
@@ -24,7 +24,7 @@ apply plugin: 'com.android.library'
 apply plugin: 'kotlin-android'
 
 android {
-    namespace 'in.cdot.security'
+    namespace 'com.cdotb.umdm.security'
     compileSdk 34
 
     compileOptions {
@@ -39,4 +39,10 @@ android {
     defaultConfig {
         minSdk 29
     }
+}
+
+dependencies {
+    // KeyedAppStatesReporter — pushes app state up to the DPC, which the
+    // backend then surfaces via the EMM Pub/Sub `APPLICATION_REPORT` topic.
+    implementation 'androidx.enterprise:enterprise-feedback:1.1.0'
 }

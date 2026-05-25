@@ -35,3 +35,6 @@ export 'src/support/screens/support_screen.dart';
 export 'src/settings/screens/about_screen.dart';
 export 'src/settings/screens/settings_screen.dart';
 export 'src/settings/state/settings_providers.dart';
+
+// Security (debug-only)
+export 'src/security/screens/security_debug_screen.dart';

@@ -1,5 +1,7 @@
-package `in`.cdot.security
+package com.cdotb.umdm.security
 
+import android.content.Context
+import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -22,7 +24,9 @@ private const val EC_CURVE = "secp256r1"
 private const val SIGNATURE_ALGO = "SHA256withECDSA"
 private const val P256_COORD_BYTES = 32
 
-class KeystoreDpopService : MethodChannel.MethodCallHandler {
+class KeystoreDpopService(
+    private val context: Context,
+) : MethodChannel.MethodCallHandler {
 
     private val executor = Executors.newSingleThreadExecutor { r ->
         Thread(r, "cdot-keystore").apply { isDaemon = true }
@@ -31,6 +35,7 @@ class KeystoreDpopService : MethodChannel.MethodCallHandler {
 
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
+            "strongBoxAvailable" -> dispatch(result) { strongBoxAvailable() }
             "generateKeypair" -> dispatch(result) {
                 generateKeypair(
                     alias = call.arg("alias"),
@@ -66,6 +71,13 @@ class KeystoreDpopService : MethodChannel.MethodCallHandler {
                 )
             }
         }
+    }
+
+    private fun strongBoxAvailable(): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return false
+        return context.packageManager.hasSystemFeature(
+            PackageManager.FEATURE_STRONGBOX_KEYSTORE,
+        )
     }
 
     private fun generateKeypair(alias: String, requireStrongBox: Boolean): Map<String, Any> {
