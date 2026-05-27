@@ -21,7 +21,11 @@ export 'src/app_catalog/state/catalog_providers.dart';
 // Device
 export 'src/device/screens/compliance_screen.dart';
 export 'src/device/screens/device_info_screen.dart';
+export 'src/device/screens/location_details_screen.dart';
+export 'src/device/screens/debug_config_screen.dart';
+export 'src/device/screens/network_log_screen.dart';
 export 'src/device/state/device_providers.dart';
+export 'src/device/services/payload_service.dart';
 
 // Messages
 export 'src/messages/screens/message_detail_screen.dart';

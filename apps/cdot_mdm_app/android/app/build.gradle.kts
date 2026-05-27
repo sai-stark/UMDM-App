@@ -26,6 +26,7 @@ android {
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        manifestPlaceholders["appAuthRedirectScheme"] = "com.cdotb.umdm.companion"
     }
 
     buildTypes {
@@ -44,4 +45,5 @@ flutter {
 dependencies {
     implementation(platform("com.google.firebase:firebase-bom:34.12.0"))
     implementation("com.google.firebase:firebase-analytics")
+    implementation("androidx.enterprise:enterprise-feedback:1.1.0")
 }

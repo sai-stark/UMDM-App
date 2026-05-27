@@ -36,3 +36,4 @@ export 'src/widgets/app_loading_view.dart';
 export 'src/widgets/app_section_header.dart';
 export 'src/widgets/app_status_chip.dart';
 export 'src/widgets/app_text_field.dart';
+export 'src/widgets/spring_scale_tap.dart';

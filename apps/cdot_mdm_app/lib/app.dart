@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'providers/app_providers.dart';
 import 'router/app_router.dart';
 
 class CdotMdmApp extends ConsumerWidget {
@@ -11,9 +12,23 @@ class CdotMdmApp extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final enrolled = ref.watch(enrollmentCompleteProvider);
     final router = ref.watch(appRouterProvider);
     final themeMode = ref.watch(themeModeProvider);
     final locale = ref.watch(localeProvider);
+
+    // Eagerly watch the background geotracking sync loop provider when logged in/enrolled
+    if (enrolled) {
+      ref.watch(trackingSyncProvider);
+    }
+
+    // Configure EMM session expiration handler to log out user automatically
+    PayloadService.onSessionExpired = () {
+      if (ref.read(enrollmentCompleteProvider)) {
+        ref.read(enrollmentCompleteProvider.notifier).state = false;
+        debugPrint('[CdotMdmApp] User session expired! Redirecting to Login screen.');
+      }
+    };
 
     return MaterialApp.router(
       title: 'CDOT UMDM',

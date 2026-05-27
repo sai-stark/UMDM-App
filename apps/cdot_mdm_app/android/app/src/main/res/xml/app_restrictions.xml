@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    MDM / EMM Managed Configurations for cdot_mdm_app.
+    Push these via your EMM console to override the application's runtime defaults.
+-->
+<restrictions xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Backend URL for telemetry POST -->
+    <restriction
+        android:key="backend_url"
+        android:title="Backend URL"
+        android:restrictionType="string"
+        android:defaultValue="http://192.168.75.37:8080/telemetry" />
+
+    <!-- Auto-refresh polling interval in seconds [10–300] -->
+    <restriction
+        android:key="polling_interval_sec"
+        android:title="Polling Interval (seconds)"
+        android:restrictionType="integer"
+        android:defaultValue="30" />
+
+    <!-- Toggle auto-refresh globally -->
+    <restriction
+        android:key="auto_refresh_enabled"
+        android:title="Enable Auto-Refresh"
+        android:restrictionType="bool"
+        android:defaultValue="true" />
+
+    <!-- HTTP request timeout in seconds [5–60] -->
+    <restriction
+        android:key="http_timeout_sec"
+        android:title="HTTP Timeout (seconds)"
+        android:restrictionType="integer"
+        android:defaultValue="15" />
+
+    <!-- Max retry attempts on failed POST [0–5] -->
+    <restriction
+        android:key="retry_count"
+        android:title="Retry Count"
+        android:restrictionType="integer"
+        android:defaultValue="3" />
+
+    <!-- Enable serial number collection -->
+    <restriction
+        android:key="collect_serial"
+        android:title="Collect Serial Number"
+        android:restrictionType="bool"
+        android:defaultValue="false" />
+
+    <!-- Enable reverse geocoding lookups -->
+    <restriction
+        android:key="enable_geocoding"
+        android:title="Enable Reverse Geocoding"
+        android:restrictionType="bool"
+        android:defaultValue="false" />
+
+    <!-- Enable debug mode — unlocks Config Inspector + Network Log screens -->
+    <restriction
+        android:key="debug_mode"
+        android:title="Enable Debug Mode"
+        android:restrictionType="bool"
+        android:defaultValue="false" />
+
+</restrictions>

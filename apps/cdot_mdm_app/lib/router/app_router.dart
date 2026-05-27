@@ -22,11 +22,18 @@ final appRouterProvider = Provider<GoRouter>((ref) {
     navigatorKey: _rootNavigatorKey,
     redirect: (context, state) {
       final String loc = state.matchedLocation;
-      if (loc == RouteNames.splash) {
-        if (!enrolled) return RouteNames.enrollWelcome;
+      final isEnrollRoute = loc.startsWith('/enroll');
+      
+      if (!enrolled) {
+        return isEnrollRoute ? null : RouteNames.enrollWelcome;
+      }
+      
+      // If enrolled but currently visiting enrollment pages, redirect to dashboard or kiosk launcher
+      if (isEnrollRoute || loc == RouteNames.splash) {
         if (kioskMode != DeviceMode.agent) return RouteNames.launcher;
         return RouteNames.home;
       }
+      
       return null;
     },
     routes: [
@@ -86,10 +93,6 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                 ],
               ),
               GoRoute(
-                path: RouteNames.deviceInfo,
-                builder: (_, __) => const DeviceInfoScreen(),
-              ),
-              GoRoute(
                 path: RouteNames.deviceCompliance,
                 builder: (context, _) => ComplianceScreen(
                   onFixTap: (check) {
@@ -138,11 +141,26 @@ final appRouterProvider = Provider<GoRouter>((ref) {
               ),
             ],
           ),
+          // Device Info tab
           StatefulShellBranch(
             routes: [
               GoRoute(
-                path: RouteNames.support,
-                builder: (_, __) => const SupportScreen(),
+                path: RouteNames.deviceInfo,
+                builder: (_, __) => const DeviceInfoScreen(),
+                routes: [
+                  GoRoute(
+                    path: 'tracking',
+                    builder: (_, __) => const LocationDetailsScreen(),
+                  ),
+                  GoRoute(
+                    path: 'debug-config',
+                    builder: (_, __) => const DebugConfigScreen(),
+                  ),
+                  GoRoute(
+                    path: 'network-logs',
+                    builder: (_, __) => const NetworkLogScreen(),
+                  ),
+                ],
               ),
             ],
           ),

@@ -17,8 +17,10 @@ class AppCatalogScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(catalogControllerProvider);
     final controller = ref.read(catalogControllerProvider.notifier);
+    final ThemeData theme = Theme.of(context);
+
     return AppScaffold(
-      appBar: const AppAppBar(title: 'Apps'),
+      appBar: const AppAppBar(title: 'App Catalog'),
       body: state.when(
         loading: () => const AppLoadingView(),
         error: (e, _) => AppErrorView(
@@ -28,6 +30,7 @@ class AppCatalogScreen extends ConsumerWidget {
         ),
         data: (s) => Column(
           children: [
+            // ── Search bar ─────────────────────────────────────────────
             Padding(
               padding: const EdgeInsets.fromLTRB(
                 AppSpacing.md,
@@ -37,31 +40,56 @@ class AppCatalogScreen extends ConsumerWidget {
               ),
               child: AppTextField(
                 label: 'Search',
-                hintText: 'Search apps',
-                prefixIcon: Icons.search,
+                hintText: 'Search apps…',
+                prefixIcon: Icons.search_rounded,
                 enableClearButton: true,
                 onChanged: controller.setQuery,
               ),
             ),
+
+            // ── Filter chips ───────────────────────────────────────────
             _FilterBar(
               current: s.filter,
               onChanged: controller.setFilter,
             ),
+
+            const SizedBox(height: AppSpacing.xs),
+
+            // ── Stats banner ────────────────────────────────────────────
+            if (s.visible.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.md,
+                ),
+                child: Row(
+                  children: [
+                    Text(
+                      '${s.visible.length} app${s.visible.length == 1 ? '' : 's'}',
+                      style: theme.textTheme.labelMedium?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+
+            const SizedBox(height: AppSpacing.xs),
+
+            // ── List ────────────────────────────────────────────────────
             Expanded(
               child: s.visible.isEmpty
                   ? const AppEmptyState(
                       title: 'No apps match',
                       message: 'Try a different filter or search term.',
-                      icon: Icons.search_off,
+                      icon: Icons.search_off_rounded,
                     )
                   : ListView.separated(
                       padding: const EdgeInsets.symmetric(
                         horizontal: AppSpacing.md,
-                        vertical: AppSpacing.sm,
                       ),
                       itemCount: s.visible.length,
                       separatorBuilder: (_, __) =>
-                          const SizedBox(height: AppSpacing.sm),
+                          const SizedBox(height: AppSpacing.xs),
                       itemBuilder: (_, i) {
                         final a = s.visible[i];
                         return AppCatalogTile(
@@ -84,15 +112,16 @@ class _FilterBar extends StatelessWidget {
   final CatalogFilter current;
   final ValueChanged<CatalogFilter> onChanged;
 
-  static const List<(CatalogFilter, String)> _options = [
-    (CatalogFilter.all, 'All'),
-    (CatalogFilter.installed, 'Installed'),
-    (CatalogFilter.available, 'Available'),
-    (CatalogFilter.required, 'Required'),
+  static const List<(CatalogFilter, String, IconData)> _options = [
+    (CatalogFilter.all, 'All', Icons.grid_view_rounded),
+    (CatalogFilter.installed, 'Installed', Icons.check_circle_outline),
+    (CatalogFilter.available, 'Available', Icons.download_outlined),
+    (CatalogFilter.required, 'Required', Icons.push_pin_outlined),
   ];
 
   @override
   Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
     return SizedBox(
       height: 44,
       child: ListView.separated(
@@ -101,12 +130,49 @@ class _FilterBar extends StatelessWidget {
         itemCount: _options.length,
         separatorBuilder: (_, __) => const SizedBox(width: AppSpacing.xs),
         itemBuilder: (_, i) {
-          final (f, label) = _options[i];
+          final (f, label, icon) = _options[i];
           final bool selected = f == current;
-          return ChoiceChip(
-            label: Text(label),
-            selected: selected,
-            onSelected: (_) => onChanged(f),
+          return AnimatedContainer(
+            duration: const Duration(milliseconds: 150),
+            child: GestureDetector(
+              onTap: () => onChanged(f),
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.sm,
+                  vertical: 6,
+                ),
+                decoration: BoxDecoration(
+                  color: selected
+                      ? AppColors.brandPrimary
+                      : theme.colorScheme.surfaceContainerHighest,
+                  borderRadius: AppRadii.mediumAll,
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      icon,
+                      size: 14,
+                      color: selected
+                          ? Colors.white
+                          : theme.colorScheme.onSurfaceVariant,
+                    ),
+                    const SizedBox(width: 5),
+                    Text(
+                      label,
+                      style: theme.textTheme.labelMedium?.copyWith(
+                        color: selected
+                            ? Colors.white
+                            : theme.colorScheme.onSurfaceVariant,
+                        fontWeight: selected
+                            ? FontWeight.w600
+                            : FontWeight.w400,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
           );
         },
       ),

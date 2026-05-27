@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../tokens/app_elevation.dart';
 import '../tokens/app_radii.dart';
 import '../tokens/app_spacing.dart';
+import 'spring_scale_tap.dart';
 
 enum AppCardVariant { elevated, outlined }
 
@@ -40,7 +41,11 @@ class AppCard extends StatelessWidget {
       color: theme.colorScheme.surface,
       borderRadius: AppRadii.cardAll,
       border: variant == AppCardVariant.outlined
-          ? Border.all(color: theme.colorScheme.outline)
+          ? Border.all(
+              color: isDark
+                  ? theme.colorScheme.outline.withValues(alpha: 0.5)
+                  : theme.colorScheme.outline,
+            )
           : null,
       boxShadow: variant == AppCardVariant.elevated
           ? (isDark
@@ -49,29 +54,38 @@ class AppCard extends StatelessWidget {
           : null,
     );
 
-    final Widget container = DecoratedBox(
-      decoration: decoration,
-      child: Padding(padding: padding.value, child: child),
+    final Widget cardContent = Padding(
+      padding: padding.value,
+      child: child,
     );
 
     if (onTap == null) {
       return Semantics(
         container: true,
         label: semanticLabel,
-        child: container,
+        child: DecoratedBox(
+          decoration: decoration,
+          child: cardContent,
+        ),
       );
     }
 
     return Semantics(
       button: true,
       label: semanticLabel,
-      child: Material(
-        color: Colors.transparent,
-        borderRadius: AppRadii.cardAll,
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: AppRadii.cardAll,
-          child: container,
+      child: SpringScaleTap(
+        onTap: onTap,
+        child: DecoratedBox(
+          decoration: decoration,
+          child: Material(
+            color: Colors.transparent,
+            borderRadius: AppRadii.cardAll,
+            child: InkWell(
+              onTap: onTap,
+              borderRadius: AppRadii.cardAll,
+              child: cardContent,
+            ),
+          ),
         ),
       ),
     );

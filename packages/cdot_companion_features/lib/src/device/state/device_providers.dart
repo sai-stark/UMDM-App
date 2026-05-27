@@ -1,5 +1,16 @@
+import 'dart:async';
+
 import 'package:cdot_core/cdot_core.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../config/app_config.dart';
+import '../models/device_payload.dart';
+import '../services/battery_service.dart';
+import '../services/device_service.dart';
+import '../services/location_service.dart';
+import '../services/mdm_config_service.dart';
+import '../services/payload_service.dart';
 
 final mockComplianceChecksProvider =
     FutureProvider<List<ComplianceCheck>>((ref) async {
@@ -39,3 +50,104 @@ final mockComplianceChecksProvider =
     ),
   ];
 });
+
+/// MDM Managed App Configuration Provider
+final mdmConfigProvider = FutureProvider<AppConfig>((ref) async {
+  final service = MdmConfigService();
+  return service.load();
+});
+
+/// Controls the active background tracking loop and posting telemetry payloads.
+final trackingSyncProvider = Provider<TrackingSyncController>((ref) {
+  final configAsync = ref.watch(mdmConfigProvider);
+  final controller = TrackingSyncController(configAsync.value ?? AppConfig.defaults());
+  
+  ref.onDispose(() {
+    controller.dispose();
+  });
+  
+  return controller;
+});
+
+class TrackingSyncController {
+  final AppConfig config;
+  Timer? _timer;
+  Timer? _watchdogTimer;
+  bool _isRunning = false;
+
+  final _deviceService = DeviceService();
+  final _batteryService = BatteryService();
+  final _locationService = LocationService();
+
+  TrackingSyncController(this.config) {
+    if (config.autoRefreshEnabled) {
+      start();
+    }
+  }
+
+  void start() {
+    if (_isRunning) return;
+    _isRunning = true;
+    _syncNow();
+    _timer = Timer.periodic(config.pollingInterval, (_) => _syncNow());
+    
+    // Periodically verify if the session has expired due to 120 seconds inactivity
+    _watchdogTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+      final lastTime = PayloadService.lastRequestTime;
+      if (lastTime != null) {
+        final elapsed = DateTime.now().difference(lastTime).inSeconds;
+        if (elapsed >= 120) {
+          debugPrint('[TrackingSyncController] 120s Inactivity reached! Expiring session.');
+          stop();
+          PayloadService.resetSession();
+          PayloadService.onSessionExpired?.call();
+        }
+      }
+    });
+  }
+
+  void stop() {
+    _timer?.cancel();
+    _timer = null;
+    _watchdogTimer?.cancel();
+    _watchdogTimer = null;
+    _isRunning = false;
+  }
+
+  void dispose() {
+    stop();
+  }
+
+  Future<void> _syncNow() async {
+    try {
+      final status = await _locationService.checkStatus();
+      if (status != LocationPermissionStatus.granted) return;
+
+      final geo = await _locationService.getCurrentPosition(
+        enableGeocoding: config.enableGeocoding,
+      );
+
+      final deviceSnapshot = await _deviceService.collect(
+        collectSerial: config.collectSerial,
+      );
+      final battery = await _batteryService.collect();
+      
+      final mergedSnapshot = DeviceSnapshot(
+        isAndroid: deviceSnapshot.isAndroid,
+        deviceInfo: deviceSnapshot.deviceInfo,
+        osInfo: deviceSnapshot.osInfo,
+        batteryInfo: battery,
+        storageInfo: deviceSnapshot.storageInfo,
+        appInfo: deviceSnapshot.appInfo,
+        displayInfo: deviceSnapshot.displayInfo,
+      );
+
+      final payloadService = PayloadService(config);
+      final payload = payloadService.buildPayload(device: mergedSnapshot, geo: geo);
+      
+      await payloadService.post(payload);
+    } catch (e) {
+      debugPrint('[TrackingSync] telemetry sync failed: $e');
+    }
+  }
+}

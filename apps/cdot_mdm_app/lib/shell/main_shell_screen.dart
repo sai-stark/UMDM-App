@@ -36,10 +36,10 @@ class MainShellScreen extends ConsumerWidget {
       iconFilled: Icons.mail,
     ),
     _TabSpec(
-      route: '/support',
-      label: 'Support',
-      iconOutlined: Icons.support_agent_outlined,
-      iconFilled: Icons.support_agent,
+      route: '/device/info',
+      label: 'Device',
+      iconOutlined: Icons.devices_outlined,
+      iconFilled: Icons.devices,
     ),
     _TabSpec(
       route: '/settings',

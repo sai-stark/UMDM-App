@@ -82,9 +82,12 @@ abstract final class AppTheme {
         backgroundColor: surface,
         foregroundColor: textPrimary,
         elevation: 0,
-        scrolledUnderElevation: 1,
+        scrolledUnderElevation: 0.5,
         centerTitle: false,
-        titleTextStyle: textTheme.titleLarge,
+        titleTextStyle: textTheme.titleLarge?.copyWith(
+          fontWeight: FontWeight.w700,
+          letterSpacing: -0.3,
+        ),
         iconTheme: IconThemeData(color: textPrimary),
       ),
       cardTheme: CardThemeData(
@@ -143,14 +146,32 @@ abstract final class AppTheme {
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: surface,
         surfaceTintColor: Colors.transparent,
-        indicatorColor:
-            isDark ? AppColors.surfaceDarkMuted : AppColors.surfaceLightMuted,
-        labelTextStyle: WidgetStatePropertyAll(textTheme.labelLarge),
+        shadowColor: Colors.transparent,
+        elevation: 0,
+        height: 68,
+        indicatorColor: AppColors.brandPrimary.withValues(alpha: 0.10),
+        indicatorShape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.all(Radius.circular(12)),
+        ),
+        labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+        labelTextStyle: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) {
+            return textTheme.labelSmall?.copyWith(
+              color: AppColors.brandPrimary,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 0.1,
+            );
+          }
+          return textTheme.labelSmall?.copyWith(
+            color: textSecondary,
+            fontWeight: FontWeight.w400,
+          );
+        }),
         iconTheme: WidgetStateProperty.resolveWith((states) {
           if (states.contains(WidgetState.selected)) {
-            return const IconThemeData(color: AppColors.brandPrimary);
+            return const IconThemeData(color: AppColors.brandPrimary, size: 22);
           }
-          return IconThemeData(color: textSecondary);
+          return IconThemeData(color: textSecondary, size: 22);
         }),
       ),
       dialogTheme: DialogThemeData(

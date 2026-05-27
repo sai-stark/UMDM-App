@@ -23,19 +23,7 @@ class AppCatalogTile extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
-            width: 48,
-            height: 48,
-            decoration: BoxDecoration(
-              color: theme.colorScheme.surfaceContainerHighest,
-              borderRadius: AppRadii.mediumAll,
-            ),
-            alignment: Alignment.center,
-            child: Text(
-              app.name.characters.first.toUpperCase(),
-              style: theme.textTheme.titleLarge,
-            ),
-          ),
+          _AppIconPlaceholder(name: app.name),
           const SizedBox(width: AppSpacing.md),
           Expanded(
             child: Column(
@@ -195,5 +183,47 @@ class _ActionButton extends StatelessWidget {
           size: AppButtonSize.small,
         );
     }
+  }
+}
+
+class _AppIconPlaceholder extends StatelessWidget {
+  const _AppIconPlaceholder({required this.name});
+  final String name;
+
+  @override
+  Widget build(BuildContext context) {
+    // Elegant, muted visual palettes (grounded, executive feel, zero high-contrast neon slop)
+    final List<Color> colors = switch (name.toLowerCase()) {
+      final s when s.contains('time') => [const Color(0xFF6366F1), const Color(0xFF4F46E5)], // Slate Indigo
+      final s when s.contains('safe') => [const Color(0xFF10B981), const Color(0xFF059669)], // Soft Emerald Green
+      final s when s.contains('fleet') => [const Color(0xFFF59E0B), const Color(0xFFD97706)], // Soft Muted Amber
+      _ => [const Color(0xFF3B82F6), const Color(0xFF1D4ED8)], // Refined Azure Blue
+    };
+
+    final IconData icon = switch (name.toLowerCase()) {
+      final s when s.contains('time') => Icons.today_outlined,
+      final s when s.contains('safe') => Icons.shield_outlined,
+      final s when s.contains('fleet') => Icons.local_shipping_outlined,
+      _ => Icons.widgets_outlined,
+    };
+
+    return Container(
+      width: 48,
+      height: 48,
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          colors: colors,
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: AppRadii.mediumAll,
+      ),
+      alignment: Alignment.center,
+      child: Icon(
+        icon,
+        color: Colors.white,
+        size: 22,
+      ),
+    );
   }
 }

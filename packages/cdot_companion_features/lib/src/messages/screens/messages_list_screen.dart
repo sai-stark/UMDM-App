@@ -15,43 +15,119 @@ class MessagesListScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final messages = ref.watch(mockMessagesProvider);
     final notifier = ref.read(mockMessagesProvider.notifier);
+    final unreadCount = messages.where((m) => !m.read).length;
+    final ThemeData theme = Theme.of(context);
+
     return AppScaffold(
-      appBar: const AppAppBar(title: 'Messages'),
+      appBar: AppAppBar(
+        title: 'Messages',
+        actions: [
+          if (unreadCount > 0)
+            Padding(
+              padding: const EdgeInsets.only(right: AppSpacing.md),
+              child: AppStatusChip(
+                label: '$unreadCount new',
+                tone: AppStatusTone.info,
+                icon: Icons.mark_email_unread_outlined,
+                compact: true,
+              ),
+            ),
+        ],
+      ),
       body: messages.isEmpty
           ? const AppEmptyState(
               title: 'No messages yet',
               message: 'Announcements from IT will appear here.',
               icon: Icons.mail_outline,
             )
-          : ListView.separated(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.md,
-                vertical: AppSpacing.sm,
-              ),
-              itemCount: messages.length,
-              separatorBuilder: (_, __) =>
-                  const SizedBox(height: AppSpacing.sm),
-              itemBuilder: (_, i) {
-                final m = messages[i];
-                return Dismissible(
-                  key: ValueKey(m.id),
-                  direction: m.read
-                      ? DismissDirection.none
-                      : DismissDirection.startToEnd,
-                  background: ColoredBox(
-                    color: AppColors.brandAccent.withValues(alpha: 0.15),
-                    child: const Align(
-                      alignment: Alignment.centerLeft,
-                      child: Padding(
-                        padding: EdgeInsets.all(AppSpacing.md),
-                        child: Icon(Icons.mark_email_read_outlined),
-                      ),
+          : CustomScrollView(
+              slivers: [
+                // ── Unread section ──────────────────────────────────
+                if (messages.any((m) => !m.read)) ...[
+                  const SliverToBoxAdapter(
+                    child: AppSectionHeader(label: 'Unread'),
+                  ),
+                  SliverPadding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.md,
+                    ),
+                    sliver: SliverList.separated(
+                      itemCount: messages.where((m) => !m.read).length,
+                      separatorBuilder: (_, __) =>
+                          const SizedBox(height: AppSpacing.xs),
+                      itemBuilder: (_, i) {
+                        final m = messages.where((m) => !m.read).toList()[i];
+                        return Dismissible(
+                          key: ValueKey(m.id),
+                          direction: DismissDirection.startToEnd,
+                          background: Container(
+                            decoration: BoxDecoration(
+                              color: AppColors.brandPrimary.withValues(alpha: 0.1),
+                              borderRadius: AppRadii.mediumAll,
+                            ),
+                            alignment: Alignment.centerLeft,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: AppSpacing.md,
+                            ),
+                            child: Row(
+                              children: [
+                                Icon(
+                                  Icons.mark_email_read_outlined,
+                                  color: AppColors.brandPrimary,
+                                ),
+                                const SizedBox(width: AppSpacing.xs),
+                                Text(
+                                  'Mark read',
+                                  style: theme.textTheme.labelMedium?.copyWith(
+                                    color: AppColors.brandPrimary,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          onDismissed: (_) => notifier.markRead(m.id),
+                          child: _MessageTile(
+                            message: m,
+                            onTap: () => onOpen(m.id),
+                          ),
+                        );
+                      },
                     ),
                   ),
-                  onDismissed: (_) => notifier.markRead(m.id),
-                  child: _MessageTile(message: m, onTap: () => onOpen(m.id)),
-                );
-              },
+                  const SliverToBoxAdapter(
+                    child: SizedBox(height: AppSpacing.sm),
+                  ),
+                ],
+
+                // ── Read section ─────────────────────────────────────
+                if (messages.any((m) => m.read)) ...[
+                  const SliverToBoxAdapter(
+                    child: AppSectionHeader(label: 'Earlier'),
+                  ),
+                  SliverPadding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.md,
+                    ),
+                    sliver: SliverList.separated(
+                      itemCount: messages.where((m) => m.read).length,
+                      separatorBuilder: (_, __) =>
+                          const SizedBox(height: AppSpacing.xs),
+                      itemBuilder: (_, i) {
+                        final m = messages.where((m) => m.read).toList()[i];
+                        return _MessageTile(
+                          message: m,
+                          onTap: () => onOpen(m.id),
+                        );
+                      },
+                    ),
+                  ),
+                ],
+
+                const SliverToBoxAdapter(
+                  child: SizedBox(height: AppSpacing.xl),
+                ),
+              ],
             ),
     );
   }
@@ -66,36 +142,57 @@ class _MessageTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
     final String when = DateFormat.MMMd().add_jm().format(message.sentAt);
+    final bool unread = !message.read;
+
     return AppCard(
       onTap: onTap,
-      padding: AppCardPadding.standard,
       semanticLabel:
-          '${message.read ? 'Read' : 'Unread'} message from ${message.sender}: ${message.subject}',
+          '${unread ? 'Unread' : 'Read'} message from ${message.sender}: ${message.subject}',
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          // ── Avatar-style sender icon ──────────────────────────────
           Container(
-            width: 4,
-            height: 44,
-            margin: const EdgeInsets.only(right: AppSpacing.sm),
-            color: message.read ? Colors.transparent : AppColors.brandPrimary,
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(
+              color: AppColors.brandPrimary.withValues(alpha: unread ? 0.12 : 0.06),
+              shape: BoxShape.circle,
+            ),
+            child: Center(
+              child: Text(
+                message.sender.isNotEmpty
+                    ? message.sender[0].toUpperCase()
+                    : 'I',
+                style: theme.textTheme.labelLarge?.copyWith(
+                  color: AppColors.brandPrimary.withValues(alpha: unread ? 1.0 : 0.5),
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
           ),
+          const SizedBox(width: AppSpacing.sm),
+
+          // ── Content ───────────────────────────────────────────────
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Expanded(
                       child: Text(
                         message.subject,
-                        style: theme.textTheme.titleMedium?.copyWith(
-                          fontWeight: message.read
-                              ? FontWeight.w400
-                              : FontWeight.w600,
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          fontWeight:
+                              unread ? FontWeight.w600 : FontWeight.w400,
                         ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                       ),
                     ),
+                    const SizedBox(width: AppSpacing.xs),
                     if (message.priority == MessagePriority.urgent)
                       const AppStatusChip(
                         label: 'Urgent',
@@ -113,20 +210,42 @@ class _MessageTile extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: 2),
-                Text(
-                  message.sender,
-                  style: theme.textTheme.labelMedium,
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  when,
-                  style: theme.textTheme.labelMedium?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        message.sender,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
+                    Text(
+                      when,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                        fontSize: 11,
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),
           ),
+
+          // ── Unread dot ────────────────────────────────────────────
+          if (unread)
+            Padding(
+              padding: const EdgeInsets.only(left: AppSpacing.xs, top: 4),
+              child: Container(
+                width: 8,
+                height: 8,
+                decoration: BoxDecoration(
+                  color: AppColors.brandPrimary,
+                  shape: BoxShape.circle,
+                ),
+              ),
+            ),
         ],
       ),
     );
