@@ -13,8 +13,31 @@ class AppConfig {
   final bool debugMode;
   final String dummyString;
 
+  // ── Silent enrollment identity ────────────────────────────────────────
+  // Populated by the DPC at enrollment time via app_restrictions.xml.
+  // When non-empty the app skips the login screen entirely.
+
+  /// Corporate email of the enrolled user (e.g. john@company.com).
+  final String? userEmail;
+
+  /// Short-lived session token issued by the UEM backend at enrollment.
+  final String? authToken;
+
+  /// Login/user ID of the enrolled user.
+  final String? userId;
+
+  /// How this device was enrolled: "managed_config" (silent) or "manual".
+  final String enrollmentSource;
+
   /// True when no managed config was found and defaults are active.
   final bool isUsingDefaults;
+
+  /// True when the device was enrolled via managed config (silent enrollment).
+  /// When true the login screen must be bypassed.
+  bool get isEnrolledViaProfile =>
+      enrollmentSource == 'managed_config' &&
+      (userEmail?.isNotEmpty ?? false) &&
+      (authToken?.isNotEmpty ?? false);
 
   const AppConfig({
     required this.backendUrl,
@@ -26,6 +49,10 @@ class AppConfig {
     required this.enableGeocoding,
     required this.debugMode,
     required this.dummyString,
+    this.userEmail,
+    this.authToken,
+    this.userId,
+    this.enrollmentSource = 'manual',
     this.isUsingDefaults = false,
   });
 
@@ -39,6 +66,10 @@ class AppConfig {
         enableGeocoding: AppConstants.defaultEnableGeocoding,
         debugMode: AppConstants.defaultDebugMode,
         dummyString: AppConstants.defaultDummyString,
+        userEmail: null,
+        authToken: null,
+        userId: null,
+        enrollmentSource: 'manual',
         isUsingDefaults: true,
       );
 
@@ -72,9 +103,19 @@ class AppConfig {
       debugMode: map['debug_mode'] as bool? ?? AppConstants.defaultDebugMode,
       dummyString:
           map['dummy_string'] as String? ?? AppConstants.defaultDummyString,
+      // ── Silent enrollment identity ──────────────────────────────────
+      userEmail: _nonEmpty(map['user_email'] as String?),
+      authToken: _nonEmpty(map['auth_token'] as String?),
+      userId: _nonEmpty(map['user_id'] as String?),
+      enrollmentSource:
+          map['enrollment_source'] as String? ?? 'manual',
       isUsingDefaults: false,
     );
   }
+
+  /// Returns null for empty/whitespace-only strings so callers can use ?? cleanly.
+  static String? _nonEmpty(String? v) =>
+      (v == null || v.trim().isEmpty) ? null : v.trim();
 
   Duration get httpTimeout => Duration(seconds: httpTimeoutSec);
   Duration get pollingInterval => Duration(seconds: pollingIntervalSec);
@@ -91,5 +132,10 @@ class AppConfig {
         MapEntry('debug_mode', debugMode.toString()),
         MapEntry('dummy_string', dummyString),
         MapEntry('source', isUsingDefaults ? 'defaults' : 'MDM managed config'),
+        MapEntry('enrollment_source', enrollmentSource),
+        MapEntry('user_email', userEmail ?? '(not set)'),
+        MapEntry('user_id', userId ?? '(not set)'),
+        MapEntry('auth_token', authToken != null ? '****** (present)' : '(not set)'),
+        MapEntry('enrolled_via_profile', isEnrolledViaProfile.toString()),
       ];
 }

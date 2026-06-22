@@ -7,6 +7,7 @@ export 'src/enrollment/screens/enroll_method_screen.dart';
 export 'src/enrollment/screens/enroll_progress_screen.dart';
 export 'src/enrollment/screens/enroll_success_screen.dart';
 export 'src/enrollment/screens/welcome_screen.dart';
+export 'src/enrollment/services/silent_enrollment_service.dart';
 export 'src/enrollment/state/enrollment_providers.dart';
 
 // Home
@@ -42,3 +43,6 @@ export 'src/settings/state/settings_providers.dart';
 
 // Security (debug-only)
 export 'src/security/screens/security_debug_screen.dart';
+
+// Managed Scope Delegation
+export 'src/managed_config/managed_config.dart';

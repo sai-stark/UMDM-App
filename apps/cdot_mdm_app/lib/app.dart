@@ -20,6 +20,9 @@ class CdotMdmApp extends ConsumerWidget {
     // Eagerly watch the background geotracking sync loop provider when logged in/enrolled
     if (enrolled) {
       ref.watch(trackingSyncProvider);
+      // Activate the managed-config delegation pipeline. Subscribes to
+      // ACTION_APPLICATION_RESTRICTIONS_CHANGED and auto-resolves wildcards.
+      ref.watch(managedConfigProvider);
     }
 
     // Configure EMM session expiration handler to log out user automatically

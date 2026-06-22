@@ -15,6 +15,17 @@ import '../shell/main_shell_screen.dart';
 final appRouterProvider = Provider<GoRouter>((ref) {
   final enrolled = ref.watch(enrollmentCompleteProvider);
   final kioskMode = ref.watch(kioskModeProvider);
+  final silentCheck = ref.watch(silentEnrollmentCheckProvider);
+
+  // Auto-complete enrollment when device was provisioned by IT via managed config.
+  // This runs once when silentCheck resolves to silentEnrollment.
+  silentCheck.whenData((result) {
+    if (result == EnrollmentCheckResult.silentEnrollment &&
+        !ref.read(enrollmentCompleteProvider)) {
+      debugPrint('[Router] Silent enrollment detected — bypassing login screen.');
+      ref.read(enrollmentCompleteProvider.notifier).state = true;
+    }
+  });
 
   return GoRouter(
     initialLocation: RouteNames.splash,
@@ -23,17 +34,22 @@ final appRouterProvider = Provider<GoRouter>((ref) {
     redirect: (context, state) {
       final String loc = state.matchedLocation;
       final isEnrollRoute = loc.startsWith('/enroll');
-      
+
+      // While the silent enrollment check is still loading, stay on splash.
+      if (silentCheck.isLoading) {
+        return loc == RouteNames.splash ? null : RouteNames.splash;
+      }
+
       if (!enrolled) {
         return isEnrollRoute ? null : RouteNames.enrollWelcome;
       }
-      
+
       // If enrolled but currently visiting enrollment pages, redirect to dashboard or kiosk launcher
       if (isEnrollRoute || loc == RouteNames.splash) {
         if (kioskMode != DeviceMode.agent) return RouteNames.launcher;
         return RouteNames.home;
       }
-      
+
       return null;
     },
     routes: [

@@ -61,4 +61,38 @@
         android:restrictionType="bool"
         android:defaultValue="false" />
 
+    <!-- ═══════════════════════════════════════════════════════════════════ -->
+    <!-- Silent Enrollment Identity                                          -->
+    <!-- Injected by the UEM backend at enrollment time.                    -->
+    <!-- When present, the app skips the login screen entirely.             -->
+    <!-- ═══════════════════════════════════════════════════════════════════ -->
+
+    <!-- Enrolled user's corporate email address -->
+    <restriction
+        android:key="user_email"
+        android:title="User Email"
+        android:restrictionType="string"
+        android:defaultValue="" />
+
+    <!-- Short-lived session token from the UEM backend -->
+    <restriction
+        android:key="auth_token"
+        android:title="Auth Token"
+        android:restrictionType="string"
+        android:defaultValue="" />
+
+    <!-- Enrolled user's login/user ID -->
+    <restriction
+        android:key="user_id"
+        android:title="User ID"
+        android:restrictionType="string"
+        android:defaultValue="" />
+
+    <!-- How the device was enrolled: "managed_config" | "manual" -->
+    <restriction
+        android:key="enrollment_source"
+        android:title="Enrollment Source"
+        android:restrictionType="string"
+        android:defaultValue="manual" />
+
 </restrictions>
