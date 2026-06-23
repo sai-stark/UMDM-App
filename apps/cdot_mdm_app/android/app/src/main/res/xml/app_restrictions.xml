@@ -8,9 +8,23 @@
     <!-- Backend URL for telemetry POST -->
     <restriction
         android:key="backend_url"
-        android:title="Backend URL"
+        android:title="Telemetry Backend URL"
         android:restrictionType="string"
         android:defaultValue="http://192.168.75.37:8080/telemetry" />
+
+    <!-- Endpoint for the Phase 5 hardened agent handoff (DPoP token binding) -->
+    <restriction
+        android:key="agent_handoff_url"
+        android:title="Agent Handoff Backend URL"
+        android:restrictionType="string"
+        android:defaultValue="http://192.168.75.37:8080/api/v1/agent/handoff" />
+
+    <!-- Endpoint that returns the enrolled user's details (queried post Phase 4) -->
+    <restriction
+        android:key="user_details_url"
+        android:title="User Details Backend URL"
+        android:restrictionType="string"
+        android:defaultValue="http://192.168.75.37:8080/api/v1/agent/user-details" />
 
     <!-- Auto-refresh polling interval in seconds [10–300] -->
     <restriction

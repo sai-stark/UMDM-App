@@ -11,6 +11,7 @@ import android.os.Bundle
 import android.os.Environment
 import android.os.Parcelable
 import android.os.StatFs
+import android.util.Log
 import androidx.enterprise.feedback.KeyedAppState
 import androidx.enterprise.feedback.KeyedAppStatesReporter
 import io.flutter.embedding.android.FlutterActivity
@@ -25,6 +26,7 @@ class MainActivity : FlutterActivity() {
     private val MDM_FEEDBACK_CHANNEL = "com.cdot.guard_device_track/mdm_feedback"
     private val DELEGATE_CONFIG_CHANNEL = "com.cdot.guard_device_track/delegate_config"
     private val RESTRICTIONS_EVENT_CHANNEL = "com.cdot.guard_device_track/restrictions_changed"
+    private val PROVISIONING_TAG = "Provisioning"
 
     // EventChannel sink — kept so the BroadcastReceiver can push events to Dart.
     private var restrictionsSink: EventChannel.EventSink? = null
@@ -112,19 +114,57 @@ class MainActivity : FlutterActivity() {
             flutterEngine.dartExecutor.binaryMessenger,
             MDM_CHANNEL
         ).setMethodCallHandler { call, result ->
-            if (call.method == "getManagedConfig") {
-                try {
-                    val rm = getSystemService(Context.RESTRICTIONS_SERVICE)
-                            as RestrictionsManager
-                    val bundle = rm.applicationRestrictions
-                    val map = mutableMapOf<String, Any?>()
-                    bundle?.keySet()?.forEach { key -> map[key] = bundle.get(key) }
-                    result.success(map)
-                } catch (e: Exception) {
-                    result.error("MDM_ERROR", e.message, null)
+            when (call.method) {
+                "getManagedConfig" -> {
+                    try {
+                        val rm = getSystemService(Context.RESTRICTIONS_SERVICE)
+                                as RestrictionsManager
+                        val bundle = rm.applicationRestrictions
+                        val map = mutableMapOf<String, Any?>()
+                        bundle?.keySet()?.forEach { key -> map[key] = bundle.get(key) }
+                        result.success(map)
+                    } catch (e: Exception) {
+                        result.error("MDM_ERROR", e.message, null)
+                    }
                 }
-            } else {
-                result.notImplemented()
+
+                // Detects whether this app is running inside a DPC-managed work
+                // profile (profile owner) or on a fully-managed device (device
+                // owner). This is the ground truth for "already enrolled" — it
+                // holds even before managed-config credentials have propagated,
+                // so the enrollment flow can be skipped entirely.
+                "getProvisioningState" -> {
+                    try {
+                        val dpm = getSystemService(Context.DEVICE_POLICY_SERVICE)
+                                as DevicePolicyManager
+                        val admins = dpm.activeAdmins ?: emptyList()
+                        var profileOwner = false
+                        var deviceOwner = false
+                        for (admin in admins) {
+                            val pkg = admin.packageName
+                            val po = dpm.isProfileOwnerApp(pkg)
+                            val dvo = dpm.isDeviceOwnerApp(pkg)
+                            if (po) profileOwner = true
+                            if (dvo) deviceOwner = true
+                            Log.d(PROVISIONING_TAG, "activeAdmin pkg=$pkg profileOwner=$po deviceOwner=$dvo")
+                        }
+                        Log.d(
+                            PROVISIONING_TAG,
+                            "result adminCount=${admins.size} profileOwner=$profileOwner deviceOwner=$deviceOwner"
+                        )
+                        result.success(
+                            mapOf(
+                                "profileOwner" to profileOwner,
+                                "deviceOwner" to deviceOwner
+                            )
+                        )
+                    } catch (e: Exception) {
+                        Log.e(PROVISIONING_TAG, "getProvisioningState failed", e)
+                        result.error("PROVISIONING_ERROR", e.message, null)
+                    }
+                }
+
+                else -> result.notImplemented()
             }
         }
 

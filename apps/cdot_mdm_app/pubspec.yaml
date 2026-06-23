@@ -1,6 +1,6 @@
 name: cdot_mdm_app
 description: CDOT UMDM — end-user companion app. Binary.
-version: 1.0.0+1
+version: 1.0.3+4
 publish_to: none
 
 environment:

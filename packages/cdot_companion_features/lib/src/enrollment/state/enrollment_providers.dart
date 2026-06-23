@@ -47,14 +47,45 @@ class EnrollProgressState {
 class EnrollProgressNotifier extends StateNotifier<EnrollProgressState> {
   EnrollProgressNotifier() : super(const EnrollProgressState.initial());
 
-  Future<void> start() async {
+  /// Runs the enrollment steps. When [payload] is supplied (e.g. the decoded
+  /// text of a scanned QR code) it is validated during the verifying step —
+  /// an empty or malformed payload fails enrollment rather than silently
+  /// completing.
+  Future<void> start({String? payload}) async {
     for (final step in EnrollStep.values) {
       state = state.copyWith(currentStep: step);
       await Future<void>.delayed(const Duration(milliseconds: 800));
+
+      if (step == EnrollStep.verifying && payload != null) {
+        if (!_isValidPayload(payload)) {
+          state = state.copyWith(
+            failure: const EnrollmentFailure(
+              step: 'verifying',
+              message:
+                  'The scanned QR code is not a valid enrollment code. '
+                  'Ask IT for a new code and try again.',
+            ),
+          );
+          return;
+        }
+      }
+
       state = state.copyWith(
         completed: {...state.completed, step},
       );
     }
+  }
+
+  /// A valid enrollment payload is a non-empty enrollment URL or token.
+  bool _isValidPayload(String payload) {
+    final value = payload.trim();
+    if (value.isEmpty) return false;
+    final uri = Uri.tryParse(value);
+    // Accept either an http(s) enrollment URL or a bare alphanumeric token.
+    if (uri != null && (uri.scheme == 'http' || uri.scheme == 'https')) {
+      return uri.host.isNotEmpty;
+    }
+    return RegExp(r'^[A-Za-z0-9._-]{6,}$').hasMatch(value);
   }
 
   void reset() => state = const EnrollProgressState.initial();
@@ -78,3 +109,8 @@ final enrollProgressProvider =
 /// Currently selected enrollment method. Drives copy on the success screen.
 final selectedEnrollmentMethodProvider =
     StateProvider<EnrollmentType?>((ref) => null);
+
+/// Raw enrollment payload captured from the source the user chose — the
+/// decoded text of a scanned QR code, or the URL/token typed in manually.
+/// Consumed by the progress flow to drive the real enrollment handshake.
+final enrollmentPayloadProvider = StateProvider<String?>((ref) => null);

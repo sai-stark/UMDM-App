@@ -6,6 +6,10 @@ class AppConstants {
 
   // ── Backend defaults ─────────────────────────────────────────────────────
   static const String defaultBackendUrl = 'http://192.168.75.37:8080/telemetry';
+  static const String defaultAgentHandoffUrl =
+      'http://192.168.75.37:8080/api/v1/agent/handoff';
+  static const String defaultUserDetailsBackendUrl =
+      'http://192.168.75.37:8080/api/v1/agent/user-details';
   static const int defaultPollingIntervalSec = 30;
   static const int minPollingIntervalSec = 10;
   static const int maxPollingIntervalSec = 300;

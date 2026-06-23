@@ -19,6 +19,9 @@ class CdotMdmApp extends ConsumerWidget {
 
     // Eagerly watch the background geotracking sync loop provider when logged in/enrolled
     if (enrolled) {
+      // Run the post-enrollment agent handshake once (Phases 3–5: DPoP key +
+      // agent_uuid event → integrity assembly → hardened handoff).
+      ref.watch(agentHandshakeProvider);
       ref.watch(trackingSyncProvider);
       // Activate the managed-config delegation pipeline. Subscribes to
       // ACTION_APPLICATION_RESTRICTIONS_CHANGED and auto-resolves wildcards.

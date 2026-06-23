@@ -106,24 +106,13 @@ class EnrollMethodScreen extends ConsumerWidget {
                 ),
                 const SizedBox(height: AppSpacing.md),
                 _MethodCard(
-                  icon: Icons.vpn_key_rounded,
-                  title: 'Enter enrollment token',
-                  body: 'Type the 8-character token sent to you by IT.',
+                  icon: Icons.link_rounded,
+                  title: 'Enter enrollment URL',
+                  body: 'Type the enrollment URL sent to you by IT.',
                   onTap: () {
                     ref.read(selectedEnrollmentMethodProvider.notifier).state =
                         EnrollmentType.enrollmentToken;
                     onMethodChosen(EnrollmentType.enrollmentToken);
-                  },
-                ),
-                const SizedBox(height: AppSpacing.md),
-                _MethodCard(
-                  icon: Icons.business_rounded,
-                  title: 'Sign in with SSO',
-                  body: 'Use your organization account to enroll automatically.',
-                  onTap: () {
-                    ref.read(selectedEnrollmentMethodProvider.notifier).state =
-                        EnrollmentType.sso;
-                    onMethodChosen(EnrollmentType.sso);
                   },
                 ),
               ],

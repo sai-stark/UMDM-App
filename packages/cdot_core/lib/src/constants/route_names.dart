@@ -5,8 +5,9 @@ abstract final class RouteNames {
   static const splash = '/';
 
   // Enrollment
-  static const enrollWelcome = '/enroll';
   static const enrollMethod = '/enroll/method';
+  static const enrollScan = '/enroll/scan';
+  static const enrollHandoff = '/enroll/handoff';
   static const enrollProgress = '/enroll/progress';
   static const enrollSuccess = '/enroll/success';
 

@@ -13,19 +13,29 @@ import '../shell/main_shell_screen.dart';
 /// The redirect logic sends unenrolled users into `/enroll`, enrolled users
 /// in kiosk mode straight into `/launcher`, and everyone else to `/home`.
 final appRouterProvider = Provider<GoRouter>((ref) {
-  final enrolled = ref.watch(enrollmentCompleteProvider);
+  final enrolledState = ref.watch(enrollmentCompleteProvider);
   final kioskMode = ref.watch(kioskModeProvider);
   final silentCheck = ref.watch(silentEnrollmentCheckProvider);
 
-  // Auto-complete enrollment when device was provisioned by IT via managed config.
-  // This runs once when silentCheck resolves to silentEnrollment.
-  silentCheck.whenData((result) {
-    if (result == EnrollmentCheckResult.silentEnrollment &&
-        !ref.read(enrollmentCompleteProvider)) {
-      debugPrint('[Router] Silent enrollment detected — bypassing login screen.');
-      ref.read(enrollmentCompleteProvider.notifier).state = true;
-    }
-  });
+  // A device provisioned by IT (work profile / managed config) is implicitly
+  // enrolled even before any manual flow — so the redirect below can route it
+  // straight to the main app.
+  final silentlyEnrolled =
+      silentCheck.valueOrNull == EnrollmentCheckResult.silentEnrollment;
+
+  // Mirror that into the shared enrollment flag so the rest of the app
+  // (agent handshake, telemetry sync) activates. Deferred via microtask:
+  // Riverpod forbids mutating another provider during this provider's build.
+  if (silentlyEnrolled && !enrolledState) {
+    debugPrint('[Router] Silent enrollment detected — bypassing login screen.');
+    Future.microtask(() {
+      if (!ref.read(enrollmentCompleteProvider)) {
+        ref.read(enrollmentCompleteProvider.notifier).state = true;
+      }
+    });
+  }
+
+  final enrolled = enrolledState || silentlyEnrolled;
 
   return GoRouter(
     initialLocation: RouteNames.splash,
@@ -41,7 +51,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       }
 
       if (!enrolled) {
-        return isEnrollRoute ? null : RouteNames.enrollWelcome;
+        return isEnrollRoute ? null : RouteNames.enrollMethod;
       }
 
       // If enrolled but currently visiting enrollment pages, redirect to dashboard or kiosk launcher
@@ -55,16 +65,37 @@ final appRouterProvider = Provider<GoRouter>((ref) {
     routes: [
       // Enrollment
       GoRoute(
-        path: RouteNames.enrollWelcome,
-        builder: (context, _) => WelcomeScreen(
-          onGetStarted: () => context.go(RouteNames.enrollMethod),
-          onSignIn: () => context.go(RouteNames.enrollMethod),
+        path: RouteNames.enrollMethod,
+        builder: (context, _) => EnrollMethodScreen(
+          onMethodChosen: (type) {
+            // QR enrollment opens the live camera scanner first; other
+            // methods go straight to the progress flow.
+            if (type == EnrollmentType.qrCode) {
+              context.go(RouteNames.enrollScan);
+            } else {
+              context.go(RouteNames.enrollProgress);
+            }
+          },
         ),
       ),
       GoRoute(
-        path: RouteNames.enrollMethod,
-        builder: (context, _) => EnrollMethodScreen(
-          onMethodChosen: (_) => context.go(RouteNames.enrollProgress),
+        path: RouteNames.enrollScan,
+        builder: (context, _) => QrScanScreen(
+          onScanned: (payload) {
+            ref.read(enrollmentPayloadProvider.notifier).state = payload;
+            // The scanned QR is an Android Management API enrollment URL. An
+            // app can't enroll the device itself — hand the URL to Android
+            // Device Policy for real work-profile provisioning.
+            context.go(RouteNames.enrollHandoff);
+          },
+          onCancel: () => context.go(RouteNames.enrollMethod),
+        ),
+      ),
+      GoRoute(
+        path: RouteNames.enrollHandoff,
+        builder: (context, _) => EnrollHandoffScreen(
+          payload: ref.read(enrollmentPayloadProvider) ?? '',
+          onCancel: () => context.go(RouteNames.enrollMethod),
         ),
       ),
       GoRoute(
@@ -192,7 +223,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                   onSignOut: () {
                     ref.read(enrollmentCompleteProvider.notifier).state =
                         false;
-                    context.go(RouteNames.enrollWelcome);
+                    context.go(RouteNames.enrollMethod);
                   },
                 ),
                 routes: [

@@ -25,6 +25,10 @@ class PayloadService {
   static DateTime? _lastRequestTime;
   static VoidCallback? onSessionExpired;
 
+  // Guards against overlapping handshake runs (e.g. startup bootstrap racing
+  // with a lazy telemetry post that also needs a token).
+  static bool _handoffInFlight = false;
+
   static String? get accessToken => _accessToken;
   static String? get refreshToken => _refreshToken;
   static bool get isSessionExpired => _sessionExpired;
@@ -41,73 +45,120 @@ class PayloadService {
     _lastRequestTime = null;
   }
 
-  String get _baseUrl {
-    final uri = Uri.parse(config.backendUrl);
-    final portPart = uri.hasPort ? ':${uri.port}' : '';
-    return '${uri.scheme}://${uri.host}$portPart';
-  }
-
-  /// Phase 5: Handoff & Token Binding (returns true if handoff succeeded)
+  /// Runs the post-enrollment agent handshake — Phases 3 → 4 → 5 of the
+  /// zero-trust enrollment sequence — and stores the resulting DPoP-bound
+  /// session tokens. Returns true when the handoff succeeds.
+  ///
+  ///   Phase 3  Hardware key generation & state publishing
+  ///            (DPoP keypair, agent_uuid, Keyed App State event → step 11)
+  ///   Phase 4  Cryptographic payload assembly (nonce + Play Integrity token)
+  ///   Phase 5  Hardened handoff & DPoP token binding (POST /agent/handoff)
+  ///
+  /// Each step is logged with a `[Handshake]` prefix so the whole sequence can
+  /// be followed in `flutter logs` / logcat.
   Future<bool> performHandoff() async {
+    if (_handoffInFlight) {
+      debugPrint('[Handshake] Handoff already in progress — skipping duplicate run.');
+      return _accessToken != null;
+    }
+    _handoffInFlight = true;
     try {
-      debugPrint('[PayloadService] Starting DPoP Hardened Handoff...');
+      debugPrint('[Handshake] ════════════════════════════════════════════');
+      debugPrint('[Handshake] 🚀 Post-enrollment agent handshake started');
+
+      // ── Phase 3: Hardware Key Generation & State Publishing ─────────────
+      debugPrint('[Handshake] ── Phase 3: Hardware Key Generation & State Publishing ──');
       final keystore = KeystoreService();
       const keyAlias = 'cdot_dpop_key_2026';
-      
-      // 1. Generate ES256 Keystore key pair if not exists
+
+      // 3.1  Hardware-backed DPoP keypair (Android Keystore).
       final exists = await keystore.keyExists(keyAlias);
       if (!exists) {
         await keystore.generateKeypair(alias: keyAlias);
+        debugPrint('[Handshake] [Phase 3] ✔ Generated DPoP keypair in hardware keystore (alias=$keyAlias).');
+      } else {
+        debugPrint('[Handshake] [Phase 3] ✔ Reusing existing DPoP keypair (alias=$keyAlias).');
       }
       final jwk = await keystore.getPublicJwk(keyAlias);
-      
-      // 2. Mint Agent UUID (Phase 3)
-      final agentFactory = AgentUuidFactory();
-      final agentUuid = agentFactory.issue();
-      
-      // 3. Build Nonce (Phase 4)
-      final nonceBuilder = NonceBuilder();
-      final integrityNonce = nonceBuilder.build(agentUuid);
-      
-      // 4. Fetch App Check Play Integrity Token
+      debugPrint('[Handshake] [Phase 3] ✔ DPoP public JWK ready: ${jwk.toJson()}');
+
+      // 3.2  Mint the agent_uuid.
+      final agentUuid = AgentUuidFactory().issue();
+      debugPrint('[Handshake] [Phase 3] ✔ Minted agent_uuid=${agentUuid.id} (ttl=${agentUuid.ttl.inMinutes}m).');
+
+      // 3.3  Publish the Keyed App State event (diagram step 11). Best-effort:
+      //      surfaces the uuid to the DPC → APPLICATION_REPORT → starts the
+      //      backend's 3-minute handoff TTL. Never blocks the handoff.
+      try {
+        final published = await AppStateReporter().publishAgentUuid(agentUuid.id);
+        debugPrint('[Handshake] [Phase 3] ✔ Published Keyed App State event (agent_uuid) → shipped=$published.');
+      } catch (e) {
+        debugPrint('[Handshake] [Phase 3] ⚠ Keyed App State publish skipped (no DPC?): $e');
+      }
+
+      // ── Phase 4: Cryptographic Payload Assembly ─────────────────────────
+      debugPrint('[Handshake] ── Phase 4: Cryptographic Payload Assembly ──');
+
+      // 4.1  Derive the nonce = base64url(sha256(agent_uuid || timestamp)).
+      final integrityNonce = NonceBuilder().build(agentUuid);
+      debugPrint('[Handshake] [Phase 4] ✔ Derived nonce=${integrityNonce.value} from "${integrityNonce.derivationInput}".');
+
+      // 4.2  Request the Play Integrity token (App Check).
       String? integrityToken;
       try {
         integrityToken = await FirebaseAppCheck.instance.getToken(false);
+        debugPrint('[Handshake] [Phase 4] ✔ Received Play Integrity token (len=${integrityToken?.length ?? 0}).');
       } catch (e) {
-        debugPrint('[PayloadService] FirebaseAppCheck warning: $e');
-        // fallback placeholder for local offline emulator testing
+        debugPrint('[Handshake] [Phase 4] ⚠ Integrity token unavailable, using debug placeholder: $e');
         integrityToken = 'debug_attestation_placeholder';
       }
-      
-      // 5. POST to EMM backend handoff endpoint
+
+      // ── User details lookup (post Phase 4) ──────────────────────────────
+      // Best-effort: query the configured User Details backend and log what it
+      // returns. Informational only for now — not consumed by the handoff.
+      try {
+        debugPrint('[Handshake] [User Details] → GET ${config.userDetailsBackendUrl}');
+        final userResp = await Dio().get<dynamic>(config.userDetailsBackendUrl);
+        debugPrint('[Handshake] [User Details] ✔ HTTP ${userResp.statusCode} → ${userResp.data}');
+      } catch (e) {
+        debugPrint('[Handshake] [User Details] ⚠ lookup failed: $e');
+      }
+
+      // ── Phase 5: Hardened Handoff & Token Binding ───────────────────────
+      debugPrint('[Handshake] ── Phase 5: Hardened Handoff & Token Binding ──');
       final dio = Dio();
-      final handoffUrl = '$_baseUrl/api/v1/agent/handoff';
-      
+      final handoffUrl = config.agentHandoffUrl;
       final payload = {
         'agent_uuid': agentUuid.id,
         'nonce': integrityNonce.value,
         'integrity_token': integrityToken ?? 'debug_attestation_placeholder',
         'dpop_public_key_jwk': jwk.toJson(),
       };
-      
-      debugPrint('[PayloadService] Posting to handoff: $handoffUrl');
+
+      // 5.1  POST the hardened handoff payload.
+      debugPrint('[Handshake] [Phase 5] → POST $handoffUrl  body={agent_uuid, nonce, integrity_token, dpop_public_key_jwk}');
       final response = await dio.post(handoffUrl, data: payload);
-      
+
       if (response.statusCode == 200 || response.statusCode == 201) {
         final data = response.data as Map<String, dynamic>;
         _accessToken = data['access_token'] as String?;
         _refreshToken = data['refresh_token'] as String?;
         _sessionExpired = false;
         updateLastRequestTime();
-        debugPrint('[PayloadService] ✅ Handoff Successful! DPoP Bound Access Token acquired.');
+        // 5.2  DPoP-bound session tokens received — handshake complete.
+        debugPrint('[Handshake] [Phase 5] ✔ Received DPoP-bound session tokens (access+refresh).');
+        debugPrint('[Handshake] 🎉 Handshake complete.');
+        debugPrint('[Handshake] ════════════════════════════════════════════');
         return true;
       }
-      
-      debugPrint('[PayloadService] ❌ Handoff returned: ${response.statusCode}');
+
+      debugPrint('[Handshake] [Phase 5] ❌ Handoff returned HTTP ${response.statusCode}.');
       return false;
     } catch (e) {
-      debugPrint('[PayloadService] ❌ Handoff failed: $e');
+      debugPrint('[Handshake] ❌ Handshake failed: $e');
       return false;
+    } finally {
+      _handoffInFlight = false;
     }
   }
 

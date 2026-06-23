@@ -57,6 +57,18 @@ final mdmConfigProvider = FutureProvider<AppConfig>((ref) async {
   return service.load();
 });
 
+/// One-shot post-enrollment agent handshake (Phases 3–5). Watched once the
+/// device is enrolled — it generates the hardware DPoP key, mints and publishes
+/// the `agent_uuid` Keyed App State event, assembles the integrity payload and
+/// performs the hardened handoff, logging each phase under `[Handshake]`.
+///
+/// Idempotent: [PayloadService.performHandoff] reuses the existing keypair and
+/// no-ops while a handshake is already in flight.
+final agentHandshakeProvider = FutureProvider<bool>((ref) async {
+  final config = await ref.watch(mdmConfigProvider.future);
+  return PayloadService(config).performHandoff();
+});
+
 /// Controls the active background tracking loop and posting telemetry payloads.
 final trackingSyncProvider = Provider<TrackingSyncController>((ref) {
   final configAsync = ref.watch(mdmConfigProvider);

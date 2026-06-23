@@ -15,30 +15,13 @@ Widget _wrap(Widget child) {
 }
 
 void main() {
-  testWidgets('WelcomeScreen renders actions', (tester) async {
-    var started = false;
-    var signedIn = false;
-    await tester.pumpWidget(
-      _wrap(
-        WelcomeScreen(
-          onGetStarted: () => started = true,
-          onSignIn: () => signedIn = true,
-        ),
-      ),
-    );
-    await tester.tap(find.text('Get started'));
-    expect(started, isTrue);
-    await tester.tap(find.text('Already enrolled? Sign in'));
-    expect(signedIn, isTrue);
-  });
-
-  testWidgets('EnrollMethodScreen shows three options', (tester) async {
+  testWidgets('EnrollMethodScreen shows two options', (tester) async {
     await tester.pumpWidget(
       _wrap(EnrollMethodScreen(onMethodChosen: (_) {})),
     );
     expect(find.text('Scan QR code'), findsOneWidget);
-    expect(find.text('Enter enrollment token'), findsOneWidget);
-    expect(find.text('Sign in with SSO'), findsOneWidget);
+    expect(find.text('Enter enrollment URL'), findsOneWidget);
+    expect(find.text('Sign in with SSO'), findsNothing);
   });
 
   testWidgets('HomeScreen renders after data loads', (tester) async {

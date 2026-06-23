@@ -34,7 +34,8 @@ class _EnrollProgressScreenState extends ConsumerState<EnrollProgressScreen>
   }
 
   Future<void> _run() async {
-    await ref.read(enrollProgressProvider.notifier).start();
+    final payload = ref.read(enrollmentPayloadProvider);
+    await ref.read(enrollProgressProvider.notifier).start(payload: payload);
     if (!mounted) return;
     if (ref.read(enrollProgressProvider).failure == null) {
       widget.onCompleted();

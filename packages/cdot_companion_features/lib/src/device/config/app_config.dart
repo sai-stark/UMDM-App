@@ -3,7 +3,15 @@ import 'constants.dart';
 /// Runtime configuration, optionally sourced from MDM managed app config.
 /// When MDM config is unavailable, all fields fall back to [AppConstants] defaults.
 class AppConfig {
+  /// Endpoint the periodic telemetry payloads are POSTed to.
   final String backendUrl;
+
+  /// Endpoint for the Phase 5 hardened agent handoff (DPoP token binding).
+  final String agentHandoffUrl;
+
+  /// Endpoint that returns the enrolled user's details (queried post Phase 4).
+  final String userDetailsBackendUrl;
+
   final int pollingIntervalSec;
   final bool autoRefreshEnabled;
   final int httpTimeoutSec;
@@ -41,6 +49,8 @@ class AppConfig {
 
   const AppConfig({
     required this.backendUrl,
+    required this.agentHandoffUrl,
+    required this.userDetailsBackendUrl,
     required this.pollingIntervalSec,
     required this.autoRefreshEnabled,
     required this.httpTimeoutSec,
@@ -58,6 +68,8 @@ class AppConfig {
 
   factory AppConfig.defaults() => const AppConfig(
         backendUrl: AppConstants.defaultBackendUrl,
+        agentHandoffUrl: AppConstants.defaultAgentHandoffUrl,
+        userDetailsBackendUrl: AppConstants.defaultUserDetailsBackendUrl,
         pollingIntervalSec: AppConstants.defaultPollingIntervalSec,
         autoRefreshEnabled: AppConstants.defaultAutoRefreshEnabled,
         httpTimeoutSec: AppConstants.defaultHttpTimeoutSec,
@@ -91,6 +103,10 @@ class AppConfig {
     return AppConfig(
       backendUrl:
           map['backend_url'] as String? ?? AppConstants.defaultBackendUrl,
+      agentHandoffUrl: map['agent_handoff_url'] as String? ??
+          AppConstants.defaultAgentHandoffUrl,
+      userDetailsBackendUrl: map['user_details_url'] as String? ??
+          AppConstants.defaultUserDetailsBackendUrl,
       pollingIntervalSec: clampedInterval,
       autoRefreshEnabled: map['auto_refresh_enabled'] as bool? ??
           AppConstants.defaultAutoRefreshEnabled,
@@ -122,7 +138,9 @@ class AppConfig {
 
   /// Ordered key/value view used by the Debug Config screen.
   List<MapEntry<String, String>> toDebugEntries() => [
-        MapEntry('backend_url', backendUrl),
+        MapEntry('telemetry_backend_url', backendUrl),
+        MapEntry('agent_handoff_url', agentHandoffUrl),
+        MapEntry('user_details_url', userDetailsBackendUrl),
         MapEntry('polling_interval_sec', pollingIntervalSec.toString()),
         MapEntry('auto_refresh_enabled', autoRefreshEnabled.toString()),
         MapEntry('http_timeout_sec', httpTimeoutSec.toString()),
