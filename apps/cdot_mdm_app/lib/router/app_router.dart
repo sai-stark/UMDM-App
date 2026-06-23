@@ -68,14 +68,26 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         path: RouteNames.enrollMethod,
         builder: (context, _) => EnrollMethodScreen(
           onMethodChosen: (type) {
-            // QR enrollment opens the live camera scanner first; other
-            // methods go straight to the progress flow.
+            // Both methods feed the real Android Device Policy handoff: QR
+            // opens the live scanner; URL opens a text-entry screen. Neither
+            // reaches the dashboard — only the OS can create the work profile.
             if (type == EnrollmentType.qrCode) {
               context.go(RouteNames.enrollScan);
             } else {
-              context.go(RouteNames.enrollProgress);
+              context.go(RouteNames.enrollUrl);
             }
           },
+        ),
+      ),
+      GoRoute(
+        path: RouteNames.enrollUrl,
+        builder: (context, _) => EnrollUrlScreen(
+          onSubmit: (url) {
+            ref.read(enrollmentPayloadProvider.notifier).state = url;
+            // Hand the typed URL to Android Device Policy, same as a scanned QR.
+            context.go(RouteNames.enrollHandoff);
+          },
+          onCancel: () => context.go(RouteNames.enrollMethod),
         ),
       ),
       GoRoute(
@@ -96,21 +108,6 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         builder: (context, _) => EnrollHandoffScreen(
           payload: ref.read(enrollmentPayloadProvider) ?? '',
           onCancel: () => context.go(RouteNames.enrollMethod),
-        ),
-      ),
-      GoRoute(
-        path: RouteNames.enrollProgress,
-        builder: (context, _) => EnrollProgressScreen(
-          onCompleted: () => context.go(RouteNames.enrollSuccess),
-        ),
-      ),
-      GoRoute(
-        path: RouteNames.enrollSuccess,
-        builder: (context, _) => EnrollSuccessScreen(
-          onContinue: () {
-            ref.read(enrollmentCompleteProvider.notifier).state = true;
-            context.go(RouteNames.home);
-          },
         ),
       ),
 

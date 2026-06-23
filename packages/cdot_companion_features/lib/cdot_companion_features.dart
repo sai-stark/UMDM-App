@@ -4,10 +4,9 @@ library cdot_companion_features;
 
 // Enrollment
 export 'src/enrollment/screens/qr_scan_screen.dart';
+export 'src/enrollment/screens/enroll_url_screen.dart';
 export 'src/enrollment/screens/enroll_handoff_screen.dart';
 export 'src/enrollment/screens/enroll_method_screen.dart';
-export 'src/enrollment/screens/enroll_progress_screen.dart';
-export 'src/enrollment/screens/enroll_success_screen.dart';
 export 'src/enrollment/services/silent_enrollment_service.dart';
 export 'src/enrollment/state/enrollment_providers.dart';
 

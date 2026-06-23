@@ -7,9 +7,8 @@ abstract final class RouteNames {
   // Enrollment
   static const enrollMethod = '/enroll/method';
   static const enrollScan = '/enroll/scan';
+  static const enrollUrl = '/enroll/url';
   static const enrollHandoff = '/enroll/handoff';
-  static const enrollProgress = '/enroll/progress';
-  static const enrollSuccess = '/enroll/success';
 
   // Main shell tabs
   static const home = '/home';
