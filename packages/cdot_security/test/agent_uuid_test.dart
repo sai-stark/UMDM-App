@@ -53,6 +53,24 @@ void main() {
       expect(b.issuedAt, now);
     });
 
+    test('deviceId yields a stable agent-<deviceId> id across mints', () {
+      final factory = AgentUuidFactory(clock: () => DateTime.utc(2026, 1, 1));
+      const ssaid = '9774d56d682e549c';
+      final a = factory.issue(deviceId: ssaid);
+      final b = factory.issue(deviceId: ssaid);
+      expect(a.id, 'agent-$ssaid');
+      expect(a.id, b.id); // stable — does not re-randomize
+    });
+
+    test('blank deviceId falls back to a random agent-<uuid4>', () {
+      final factory = AgentUuidFactory(clock: () => DateTime.utc(2026, 1, 1));
+      final a = factory.issue(deviceId: '');
+      final b = factory.issue(deviceId: null);
+      expect(a.id, startsWith('agent-'));
+      expect(a.id.length, 'agent-'.length + 36);
+      expect(a.id, isNot(b.id));
+    });
+
     test('honours injected Uuid for determinism', () {
       // Use a fresh Uuid() seeded indirectly: deterministic via override
       // would be a larger surface; here we just check format invariants.

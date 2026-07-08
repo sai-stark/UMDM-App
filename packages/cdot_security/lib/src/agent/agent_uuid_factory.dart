@@ -14,12 +14,19 @@ class AgentUuidFactory {
   final DateTime Function() _clock;
   final Uuid _uuid;
 
-  /// Format: `agent-<uuid4>` (39 chars). The `agent-` prefix matches the
-  /// diagram's `agent-789` notation and makes the id grep-friendly across
-  /// the wire. Backend may pin a different format later — change here only.
-  AgentUuid issue({Duration ttl = AgentUuid.defaultTtl}) {
+  /// Mints an [AgentUuid]. The `agent-` prefix matches the diagram's
+  /// `agent-789` notation and makes the id grep-friendly across the wire.
+  /// Backend may pin a different format later — change here only.
+  ///
+  /// When [deviceId] is supplied (e.g. the Android SSAID) the id is stable and
+  /// device-scoped — `agent-<deviceId>` — so it survives uninstall/reinstall.
+  /// Otherwise it falls back to `agent-<uuid4>`, a fresh random id per call.
+  /// Either way [issuedAt] is refreshed so the 3-minute handoff TTL still holds.
+  AgentUuid issue({String? deviceId, Duration ttl = AgentUuid.defaultTtl}) {
+    final suffix =
+        (deviceId != null && deviceId.isNotEmpty) ? deviceId : _uuid.v4();
     return AgentUuid(
-      id: 'agent-${_uuid.v4()}',
+      id: 'agent-$suffix',
       issuedAt: _clock(),
       ttl: ttl,
     );

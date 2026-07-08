@@ -7,6 +7,7 @@ import '../config/app_config.dart';
 import '../config/constants.dart';
 import '../models/device_payload.dart';
 import '../models/geo_payload.dart';
+import 'device_service.dart';
 import 'network_log_service.dart';
 
 enum PostResult { success, retryExhausted, configError, unauthorized }
@@ -82,8 +83,11 @@ class PayloadService {
       final jwk = await keystore.getPublicJwk(keyAlias);
       debugPrint('[Handshake] [Phase 3] ✔ DPoP public JWK ready: ${jwk.toJson()}');
 
-      // 3.2  Mint the agent_uuid.
-      final agentUuid = AgentUuidFactory().issue();
+      // 3.2  Mint the agent_uuid. Seed it with the device SSAID so the id is
+      //      stable across uninstall/reinstall (same signing key); falls back
+      //      to a random uuid4 if the platform id is unavailable.
+      final deviceId = await DeviceService().androidId();
+      final agentUuid = AgentUuidFactory().issue(deviceId: deviceId);
       debugPrint('[Handshake] [Phase 3] ✔ Minted agent_uuid=${agentUuid.id} (ttl=${agentUuid.ttl.inMinutes}m).');
 
       // 3.3  Publish the Keyed App State event (diagram step 11). Best-effort:
@@ -136,7 +140,7 @@ class PayloadService {
       };
 
       // 5.1  POST the hardened handoff payload.
-      debugPrint('[Handshake] [Phase 5] → POST $handoffUrl  body={agent_uuid, nonce, integrity_token, dpop_public_key_jwk}');
+      debugPrint('[Handshake] [Phase 5] → POST $handoffUrl  body=${jsonEncode(payload)}');
       final response = await dio.post(handoffUrl, data: payload);
 
       if (response.statusCode == 200 || response.statusCode == 201) {

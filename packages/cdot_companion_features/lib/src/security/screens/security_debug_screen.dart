@@ -7,6 +7,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../device/services/device_service.dart';
+
 /// Debug-only screen that exercises the cdot_security platform plugin so the
 /// dev can verify each step of the Phase 3 + 4 lifecycle in logcat.
 ///
@@ -137,11 +139,13 @@ class _SecurityDebugScreenState extends ConsumerState<SecurityDebugScreen> {
     });
   }
 
-  void _issueAgent() {
-    final agent = _agentFactory.issue();
+  Future<void> _issueAgent() async {
+    final deviceId = await DeviceService().androidId();
+    final agent = _agentFactory.issue(deviceId: deviceId);
     debugPrint(
       '[SEC] agent_uuid issued: ${agent.id} (ttl=${agent.ttl.inSeconds}s)',
     );
+    if (!mounted) return;
     setState(() {
       _agent = agent;
       _nonce = null; // any prior nonce is no longer valid for this agent

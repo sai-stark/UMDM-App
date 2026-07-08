@@ -24,6 +24,23 @@ class DeviceService {
     return _fallback();
   }
 
+  /// Per-device, per-signing-key stable identifier (Android SSAID /
+  /// `Settings.Secure.ANDROID_ID`). Survives uninstall + reinstall as long as
+  /// the app is signed with the same key; only changes on factory reset, a new
+  /// user profile, or a different signing certificate. Returns null on iOS or
+  /// if the platform call fails, so callers can fall back to a random id.
+  Future<String?> androidId() async {
+    if (!Platform.isAndroid) return null;
+    try {
+      final id = await _storageChannel.invokeMethod<String>('getAndroidId');
+      return (id == null || id.isEmpty) ? null : id;
+    } on PlatformException {
+      return null;
+    } on MissingPluginException {
+      return null;
+    }
+  }
+
   // ── Android ────────────────────────────────────────────────────────────────
 
   Future<DeviceSnapshot> _collectAndroid({required bool collectSerial}) async {

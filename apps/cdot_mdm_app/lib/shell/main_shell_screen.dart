@@ -1,3 +1,4 @@
+import 'package:cdot_companion_features/cdot_companion_features.dart';
 import 'package:cdot_core/cdot_core.dart';
 import 'package:cdot_design_system/cdot_design_system.dart';
 import 'package:cdot_launcher/cdot_launcher.dart';
@@ -61,35 +62,44 @@ class MainShellScreen extends ConsumerWidget {
     // Eagerly initialize talker so it starts capturing logs immediately
     ref.watch(talkerProvider);
 
+    // Show the debug-logs viewer in debug builds, OR in any build once the EMM
+    // pushes the `debug_mode` managed-config restriction as true.
+    final emmDebugMode = ref.watch(mdmConfigProvider).value?.debugMode ?? false;
+    final showDebugLogs = kDebugMode || emmDebugMode;
+
     return Scaffold(
       body: navigationShell,
-      floatingActionButton: kDebugMode
+      floatingActionButton: showDebugLogs
           ? Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                FloatingActionButton.small(
-                  heroTag: 'debug-device-mode',
-                  tooltip: 'Cycle DeviceMode (debug)',
-                  onPressed: () {
-                    final current = ref.read(kioskModeProvider);
-                    final next = DeviceMode.values[
-                        (current.index + 1) % DeviceMode.values.length];
-                    ref.read(kioskModeProvider.notifier).state = next;
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text('DeviceMode → ${next.name}'),
-                        duration: const Duration(seconds: 1),
-                      ),
-                    );
-                    context.go(
-                      next == DeviceMode.agent ? '/home' : '/launcher',
-                    );
-                  },
-                  child: const Icon(Icons.swap_horiz),
-                ),
-                const SizedBox(height: AppSpacing.xs),
+                // DeviceMode cycler stays a dev-only (debug build) affordance.
+                if (kDebugMode) ...[
+                  FloatingActionButton.small(
+                    heroTag: 'debug-device-mode',
+                    tooltip: 'Cycle DeviceMode (debug)',
+                    onPressed: () {
+                      final current = ref.read(kioskModeProvider);
+                      final next = DeviceMode.values[
+                          (current.index + 1) % DeviceMode.values.length];
+                      ref.read(kioskModeProvider.notifier).state = next;
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text('DeviceMode → ${next.name}'),
+                          duration: const Duration(seconds: 1),
+                        ),
+                      );
+                      context.go(
+                        next == DeviceMode.agent ? '/home' : '/launcher',
+                      );
+                    },
+                    child: const Icon(Icons.swap_horiz),
+                  ),
+                  const SizedBox(height: AppSpacing.xs),
+                ],
                 FloatingActionButton(
                   heroTag: 'debug-talker',
+                  tooltip: 'Debug logs',
                   onPressed: () {
                     Navigator.of(context).push(
                       MaterialPageRoute<void>(

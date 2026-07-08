@@ -11,6 +11,7 @@ import android.os.Bundle
 import android.os.Environment
 import android.os.Parcelable
 import android.os.StatFs
+import android.provider.Settings
 import android.util.Log
 import androidx.enterprise.feedback.KeyedAppState
 import androidx.enterprise.feedback.KeyedAppStatesReporter
@@ -173,20 +174,37 @@ class MainActivity : FlutterActivity() {
             flutterEngine.dartExecutor.binaryMessenger,
             STORAGE_CHANNEL
         ).setMethodCallHandler { call, result ->
-            if (call.method == "getStorageInfo") {
-                try {
-                    val stat = StatFs(Environment.getDataDirectory().path)
-                    result.success(
-                        mapOf(
-                            "total"     to stat.blockCountLong * stat.blockSizeLong,
-                            "available" to stat.availableBlocksLong * stat.blockSizeLong
+            when (call.method) {
+                "getStorageInfo" -> {
+                    try {
+                        val stat = StatFs(Environment.getDataDirectory().path)
+                        result.success(
+                            mapOf(
+                                "total"     to stat.blockCountLong * stat.blockSizeLong,
+                                "available" to stat.availableBlocksLong * stat.blockSizeLong
+                            )
                         )
-                    )
-                } catch (e: Exception) {
-                    result.error("STORAGE_ERROR", e.message, null)
+                    } catch (e: Exception) {
+                        result.error("STORAGE_ERROR", e.message, null)
+                    }
                 }
-            } else {
-                result.notImplemented()
+
+                // SSAID — a per-app-signing-key, per-device stable id. Survives
+                // uninstall/reinstall (same signing key); only changes on factory
+                // reset or a new user profile. Used to derive a stable agent_uuid.
+                "getAndroidId" -> {
+                    try {
+                        val ssaid = Settings.Secure.getString(
+                            contentResolver,
+                            Settings.Secure.ANDROID_ID
+                        )
+                        result.success(ssaid)
+                    } catch (e: Exception) {
+                        result.error("ANDROID_ID_ERROR", e.message, null)
+                    }
+                }
+
+                else -> result.notImplemented()
             }
         }
 

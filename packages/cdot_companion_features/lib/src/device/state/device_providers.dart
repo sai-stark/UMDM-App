@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:cdot_core/cdot_core.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../config/app_config.dart';
@@ -51,8 +52,21 @@ final mockComplianceChecksProvider =
   ];
 });
 
+/// Emits each time Android broadcasts ACTION_APPLICATION_RESTRICTIONS_CHANGED,
+/// i.e. the EMM pushed a new managed configuration. Drives the live refresh of
+/// [mdmConfigProvider] so restriction changes apply without an app restart.
+const _restrictionsChangedChannel =
+    EventChannel('com.cdot.guard_device_track/restrictions_changed');
+
+final restrictionsChangedProvider = StreamProvider<Object?>((ref) {
+  return _restrictionsChangedChannel.receiveBroadcastStream();
+});
+
 /// MDM Managed App Configuration Provider
 final mdmConfigProvider = FutureProvider<AppConfig>((ref) async {
+  // Re-read whenever the platform reports a managed-config change, so newly
+  // pushed restrictions (e.g. debug_mode) take effect live — no restart.
+  ref.watch(restrictionsChangedProvider);
   final service = MdmConfigService();
   return service.load();
 });
