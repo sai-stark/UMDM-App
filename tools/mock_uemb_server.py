@@ -1,0 +1,154 @@
+#!/usr/bin/env python3
+"""Mock UEM console API for the CDOT UMDM app.
+
+Serves the two read-only endpoints the app needs while the real backend
+(https://cmdm.cdot.in/uemb) is returning 502:
+
+    GET /uemb/android/profiles/{id}
+    GET /uemb/android/detailed-device-summary?pageNumber=&pageSize=&ids=
+
+Zero dependencies — Python 3.8+ standard library only.
+
+Run:
+    python3 tools/mock_uemb_server.py                 # binds 0.0.0.0:8090
+    python3 tools/mock_uemb_server.py --port 9000
+
+Point the app at it by overriding the base URL (no trailing slash), either:
+  • managed config key  uemb_base_url  = http://<host>:8090/uemb
+  • or AppConstants.defaultUembBaseUrl in
+    packages/cdot_companion_features/lib/src/device/config/constants.dart
+
+Host to use:
+  • Android emulator            -> http://10.0.2.2:8090/uemb
+  • iOS simulator              -> http://127.0.0.1:8090/uemb
+  • Physical device (same Wi-Fi) -> http://<your-LAN-ip>:8090/uemb
+
+The app sends no auth right now, so this server ignores Authorization.
+Whatever profile_id / device_id the app requests is echoed back into the
+response body, so it always matches what the app asked for.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import socket
+from datetime import datetime, timezone
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import urlparse, parse_qs
+
+# ── Canned payloads (verbatim from the real backend) ─────────────────────────
+
+PROFILE = json.loads(r'''
+{"profileType":"AndroidFullProfile","creationTime":"2026-03-10T14:31:22.022861+05:30","modificationTime":"2026-07-09T11:44:04.616074+05:30","createdBy":"72afb815-5da6-47a0-8f4a-6472b237b3ee","lastModifiedBy":"b7a474b8-af23-4336-b1b3-16dd2b90dfc5","id":"471edf02-dd53-4616-8df9-a77eceba41ed","name":"test FMD","description":"fully managed device","status":"PUBLISHED","version":105,"deviceCount":0,"managementMode":"COBO","shortSupportMessage":"Some functionalities blocked","longSupportMessage":"contact your IT Administrator","commonSettingsPolicy":{"devicePolicyType":"AndroidCommonSettingsPolicy","defaultAppPerms":"ASKALL","disableScreenCapture":true,"systemUpdatePolicy":{"systemUpdate":"SCHEDULED","systemUpdateScheduleFrom":"02:00","systemUpdateScheduleTo":"05:00","freezePeriods":[{"startDate":{"day":20,"month":3},"endDate":{"day":10,"month":4}}]}},"deviceThemePolicy":{"devicePolicyType":"AndroidDeviceThemePolicy","appNamesColor":"#ffffff","iconSize":"MEDIUM","screenSignature":"property of C-DoT","screenOrientation":"LANDSCAPE"},"applicationPolicies":[{"devicePolicyType":"AndroidApplicationPolicy","creationTime":"2026-04-13T11:32:53.694228Z","modificationTime":"2026-04-13T11:38:05.749781Z","createdBy":"72afb815-5da6-47a0-8f4a-6472b237b3ee","lastModifiedBy":"72afb815-5da6-47a0-8f4a-6472b237b3ee","id":"cf3087b5-4ade-46e1-9853-ba2e07dc0743","applicationVersionId":"53d68df4-95cd-40d1-8dcc-5dbb7331413b","installType":"AVAILABLE","applicationName":"Paytm for Business","applicationVersion":"9.33.5","packageName":"com.paytm.business","config":{},"accessibleTrackIds":[],"disabled":false,"defaultPermission":"PROMPT","permissionGrants":[]},{"devicePolicyType":"AndroidApplicationPolicy","creationTime":"2026-07-08T11:20:43.339355088Z","modificationTime":"2026-07-08T11:20:43.339355088Z","createdBy":"72afb815-5da6-47a0-8f4a-6472b237b3ee","lastModifiedBy":"72afb815-5da6-47a0-8f4a-6472b237b3ee","id":"af12d6f7-5862-45c1-b72d-9722a3b713aa","applicationVersionId":"285281fd-1e1e-4d3d-9687-bfbff295b5f2","installType":"INSTALL_REMOVABLE","applicationName":"PhonePe Business: Merchant App","applicationVersion":"26.01.12.0","packageName":"com.phonepe.app.business","config":{},"accessibleTrackIds":[],"disabled":false,"defaultPermission":"PROMPT","permissionGrants":[]},{"devicePolicyType":"AndroidApplicationPolicy","creationTime":"2026-04-13T11:10:42.246946Z","modificationTime":"2026-04-13T11:38:05.750187Z","createdBy":"72afb815-5da6-47a0-8f4a-6472b237b3ee","lastModifiedBy":"72afb815-5da6-47a0-8f4a-6472b237b3ee","id":"7acb6ac9-79f6-455c-80a4-5b7d1f4de9fa","applicationVersionId":"01c21798-8229-4d60-a763-dbe1b5ff539d","installType":"AVAILABLE","applicationName":"Scientific calculator plus 991","applicationVersion":"7.4.7.69","packageName":"advanced.scientific.calculator.calc991.plus","config":{},"accessibleTrackIds":[],"disabled":false,"defaultPermission":"PROMPT","permissionGrants":[]},{"devicePolicyType":"AndroidApplicationPolicy","creationTime":"2026-04-01T09:37:30.924874Z","modificationTime":"2026-04-17T06:09:32.452235Z","createdBy":"72afb815-5da6-47a0-8f4a-6472b237b3ee","lastModifiedBy":"72afb815-5da6-47a0-8f4a-6472b237b3ee","id":"7b3f8f77-081f-4ea6-a8c1-4849917f39a0","applicationVersionId":"1d776a72-5220-41c6-a43c-26e4f5ff8424","installType":"AVAILABLE","applicationName":"Microsoft Outlook","applicationVersion":"5.2610.1","packageName":"com.microsoft.office.outlook","config":{},"accessibleTrackIds":[],"disabled":false,"defaultPermission":"PROMPT","permissionGrants":[]}],"webApplicationPolicies":[],"passcodePolicy":{"devicePolicyType":"AndroidDedicatedDevicePasscodePolicy","creationTime":"2026-04-13T16:42:11.193416+05:30","modificationTime":"2026-04-13T16:42:11.193416+05:30","createdBy":"72afb815-5da6-47a0-8f4a-6472b237b3ee","lastModifiedBy":"72afb815-5da6-47a0-8f4a-6472b237b3ee","id":"f751b0b8-f60b-420a-8a6c-9fa462c0a391","complexity":"LOW","strongAuthRequiredTimeout":"DEVICE_DEFAULT"},"restrictions":{"miscellaneous":{"devicePolicyType":"AndroidMiscellaneousRestriction","disableAddUser":true,"disableModifyAccounts":false,"disableFactoryReset":false},"network":{"devicePolicyType":"AndroidNetworkRestriction","disableAirplaneMode":true,"disableRoamingData":false,"disableVpnConfig":true,"disableWifiDirect":true,"wifi":"USER_CONTROLLED"}}}
+''')
+
+DEVICE = json.loads(r'''
+{"platform":"Android","id":"c94d22c5-3da0-4c9e-9a2c-42380d913892","name":"enterprises/LC0123rq7u/devices/30c36749dc467d69","serialNo":"35091FDH2001V3","deviceUser":"enterprises/LC0123rq7u/users/113126822327673872752","enrollmentTime":"2026-07-16T13:41:13.893Z","status":"ONLINE","androidVersion":"16","apiLevel":36,"ownership":"COMPANY_OWNED","managementMode":"DEVICE_OWNER","policyCompliant":true,"aerProfileName":"enterprises/LC0123rq7u/policies/fmd1","securityPosture":"SECURE","modelInfo":{"deviceType":"SMART_PHONE","productName":"panther","manufacturer":"google","modelName":"Pixel 7"},"opSysInfo":{"osType":"ANDROID","name":"Android","version":"16","fullVersion":"CP1A.260405.005"},"hardwareInfo":{"brand":"google","model":"Pixel 7","hardware":"panther","manufacturer":"Google","serialNumber":"35091FDH2001V3","deviceBasebandVersion":"g5300q-251202-260127-B-14784800,g5300q-251202-260127-B-14784800","euiccChipInfo":[{"eid":"89033023427100000000009965254504"}]},"memoryInfo":{"totalRam":7826784256,"totalInternalStorage":1060671488,"ramUsed":3653132288,"ramUsedPercent":46,"externalStorageTotal":118015217664,"externalStorageFree":109734612992},"powerManagementInfo":{"batteryLevel":53,"isCharging":false,"isBatteryLow":false},"softwareInfo":{"androidVersion":"16","androidBuildNumber":"CP1A.260405.005","androidBuildTime":"2026-03-10T07:24:40Z","securityPatchLevel":"2026-04-05","bootloaderVersion":"cloudripper-16.4-14540572","deviceKernelVersion":"6.1.145-android14-11-gfa1d6308d1fe-ab14691759","primaryLanguageCode":"en-IN","androidDevicePolicyVersionName":"161.45.0 (10772060)","androidDevicePolicyVersionCode":10772060,"systemUpdateInfo":{"updateStatus":"UNKNOWN_UPDATE_AVAILABLE","updateReceivedTime":"2026-07-16T21:28:10.063Z"},"deviceBuildSignature":"f76b29d3728db38bf9368ebdaf6d3c3065e1f15019cf952d85d5fa0bfc4a0b24"},"networkInfo":{"imei":"358287587279028","wifiMacAddress":"24:95:2f:62:14:4f","networkOperatorName":"AirTel","telephonyInfos":[{"iccId":"8991000908565760291","carrierName":"airtel","activationState":"ACTIVATED","configMode":"USER_CONFIGURED"}]},"nonComplianceDetails":[{"packageName":"com.cdotb.umdm.launcher","settingName":"applications","fieldPath":"applications[1].permissionGrants","nonComplianceReason":"API_LEVEL"},{"packageName":"com.cdotb.umdm.launcher","settingName":"applications","fieldPath":"applications[1].permissionGrants","nonComplianceReason":"API_LEVEL"},{"packageName":"com.cdotb.umdm.launcher","settingName":"applications","fieldPath":"applications[1].permissionGrants","nonComplianceReason":"API_LEVEL"},{"packageName":"com.cdotb.umdm.launcher","settingName":"applications","fieldPath":"applications[1].permissionGrants","nonComplianceReason":"API_LEVEL"},{"settingName":"bluetoothContactSharingDisabled","nonComplianceReason":"MANAGEMENT_MODE"}],"displays":[{"name":"Built-in Screen","refreshRate":90,"state":"OFF","width":1080,"height":2400,"density":420}],"defaultApplicationInfo":[]}
+''')
+
+
+def _now() -> str:
+    return datetime.now(timezone.utc).strftime("%H:%M:%S")
+
+
+def _lan_ip() -> str:
+    """Best-effort primary LAN IP, for the startup hint."""
+    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    try:
+        s.connect(("8.8.8.8", 80))
+        return s.getsockname()[0]
+    except OSError:
+        return "127.0.0.1"
+    finally:
+        s.close()
+
+
+class Handler(BaseHTTPRequestHandler):
+    server_version = "mock-uemb/1.0"
+
+    # ── routing ──────────────────────────────────────────────────────────────
+    def do_GET(self) -> None:  # noqa: N802 (stdlib naming)
+        parsed = urlparse(self.path)
+        path = parsed.path.rstrip("/")
+        query = parse_qs(parsed.query)
+
+        if "/android/profiles/" in path:
+            profile_id = path.rsplit("/", 1)[-1]
+            body = dict(PROFILE)
+            if profile_id:
+                body["id"] = profile_id  # echo requested id back
+            return self._json(200, body)
+
+        if path.endswith("/android/detailed-device-summary"):
+            return self._device_summary(query)
+
+        if path in ("", "/health", "/uemb"):
+            return self._json(200, {"status": "ok", "service": "mock-uemb"})
+
+        return self._json(404, {"error": "not found", "path": self.path})
+
+    # ── responses ────────────────────────────────────────────────────────────
+    def _device_summary(self, query: dict) -> None:
+        ids = query.get("ids", [""])[0]
+        try:
+            size = int(query.get("pageSize", ["1"])[0])
+            number = int(query.get("pageNumber", ["0"])[0])
+        except ValueError:
+            size, number = 1, 0
+
+        device = dict(DEVICE)
+        if ids:
+            device["id"] = ids.split(",")[0]  # echo requested id back
+
+        envelope = {
+            "page": {
+                "size": size,
+                "number": number,
+                "totalElements": 1,
+                "totalPages": 1,
+            },
+            "content": [device],
+        }
+        self._json(200, envelope)
+
+    def _json(self, status: int, payload: dict) -> None:
+        body = json.dumps(payload).encode("utf-8")
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Access-Control-Allow-Origin", "*")
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(body)
+
+    # quieter, tagged logging
+    def log_message(self, fmt: str, *args) -> None:
+        print(f"[{_now()}] {self.address_string()} {fmt % args}")
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description="Mock UEM console API")
+    ap.add_argument("--host", default="0.0.0.0", help="bind address")
+    ap.add_argument("--port", type=int, default=8090, help="port (default 8090)")
+    args = ap.parse_args()
+
+    httpd = ThreadingHTTPServer((args.host, args.port), Handler)
+    ip = _lan_ip()
+    print("Mock UEM API listening — point the app's uemb_base_url at:")
+    print(f"    Android emulator : http://10.0.2.2:{args.port}/uemb")
+    print(f"    iOS simulator    : http://127.0.0.1:{args.port}/uemb")
+    print(f"    Physical device  : http://{ip}:{args.port}/uemb")
+    print("Endpoints:")
+    print("    GET /uemb/android/profiles/{id}")
+    print("    GET /uemb/android/detailed-device-summary?ids={id}")
+    print("Ctrl-C to stop.\n")
+    try:
+        httpd.serve_forever()
+    except KeyboardInterrupt:
+        print("\nStopped.")
+        httpd.shutdown()
+
+
+if __name__ == "__main__":
+    main()

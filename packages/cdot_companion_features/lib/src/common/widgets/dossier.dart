@@ -275,20 +275,23 @@ class MetricStrip extends StatelessWidget {
           color: theme.colorScheme.outline.withValues(alpha: 0.18),
         ),
       ),
-      child: IntrinsicHeight(
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            for (int i = 0; i < metrics.length; i++) ...[
-              if (i > 0)
-                VerticalDivider(
-                  width: 1,
-                  thickness: 1,
-                  color: theme.colorScheme.outline.withValues(alpha: 0.14),
-                ),
-              Expanded(child: _Readout(metric: metrics[i])),
+      child: ClipRRect(
+        borderRadius: AppRadii.cardAll,
+        child: IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (int i = 0; i < metrics.length; i++) ...[
+                if (i > 0)
+                  VerticalDivider(
+                    width: 1,
+                    thickness: 1,
+                    color: theme.colorScheme.outline.withValues(alpha: 0.14),
+                  ),
+                Expanded(child: _Readout(metric: metrics[i])),
+              ],
             ],
-          ],
+          ),
         ),
       ),
     );
@@ -303,65 +306,96 @@ class _Readout extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final p = _palette(context, metric.tone);
+    final bool dark = theme.brightness == Brightness.dark;
 
-    return Padding(
-      padding: const EdgeInsets.all(AppSpacing.md),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Row(
-            children: [
-              Icon(metric.icon, size: 15, color: p.fg),
-              const SizedBox(width: 5),
-              Flexible(
-                child: Text(
-                  metric.label.toUpperCase(),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 0.6,
-                    fontSize: 10,
+    return ColoredBox(
+      color: p.fg.withValues(alpha: dark ? 0.14 : 0.05),
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.md),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Row(
+              children: [
+                Icon(metric.icon, size: 15, color: p.fg),
+                const SizedBox(width: 5),
+                Flexible(
+                  child: Text(
+                    metric.label.toUpperCase(),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 0.6,
+                      fontSize: 10,
+                    ),
                   ),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            Text(
+              metric.value,
+              style: theme.textTheme.headlineSmall?.copyWith(
+                fontWeight: FontWeight.w800,
+                fontFeatures: _tabular,
+                letterSpacing: -0.5,
+              ),
+            ),
+            if (metric.caption != null) ...[
+              const SizedBox(height: 1),
+              Text(
+                metric.caption!,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                  fontSize: 10,
                 ),
               ),
             ],
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          Text(
-            metric.value,
-            style: theme.textTheme.headlineSmall?.copyWith(
-              fontWeight: FontWeight.w800,
-              fontFeatures: _tabular,
-              letterSpacing: -0.5,
-            ),
-          ),
-          if (metric.caption != null) ...[
-            const SizedBox(height: 1),
-            Text(
-              metric.caption!,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-                fontSize: 10,
-              ),
-            ),
+            const SizedBox(height: AppSpacing.sm),
+            _MeterBar(fraction: metric.fraction, color: p.fg),
           ],
-          const SizedBox(height: AppSpacing.sm),
-          ClipRRect(
-            borderRadius: AppRadii.smallAll,
-            child: LinearProgressIndicator(
-              minHeight: 5,
-              value: metric.fraction,
-              backgroundColor: theme.colorScheme.surfaceContainerHighest,
-              valueColor: AlwaysStoppedAnimation<Color>(p.fg),
-            ),
-          ),
-        ],
+        ),
       ),
+    );
+  }
+}
+
+/// A meter that fills from empty to [fraction] once on entry — the strip's
+/// signature motion — or renders instantly under reduce-motion. Indeterminate
+/// when [fraction] is null.
+class _MeterBar extends StatelessWidget {
+  const _MeterBar({required this.fraction, required this.color});
+  final double? fraction;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final bg = theme.colorScheme.surfaceContainerHighest;
+    final reduce = MediaQuery.maybeOf(context)?.disableAnimations ?? false;
+
+    Widget bar(double? value) => ClipRRect(
+          borderRadius: AppRadii.smallAll,
+          child: LinearProgressIndicator(
+            minHeight: 5,
+            value: value,
+            backgroundColor: bg,
+            valueColor: AlwaysStoppedAnimation<Color>(color),
+          ),
+        );
+
+    if (fraction == null) return bar(null);
+    if (reduce) return bar(fraction);
+    return TweenAnimationBuilder<double>(
+      tween: Tween<double>(begin: 0, end: fraction),
+      duration: const Duration(milliseconds: 720),
+      curve: Curves.easeOutCubic,
+      builder: (_, value, __) => bar(value),
     );
   }
 }
@@ -371,25 +405,37 @@ class _Readout extends StatelessWidget {
 /// `01 · IDENTITY ─────────────` — an editorial section marker that gives each
 /// block its own presence instead of one flat wall of rows.
 class SectionRule extends StatelessWidget {
-  const SectionRule({required this.index, required this.label, super.key});
+  const SectionRule({
+    required this.label,
+    super.key,
+    this.index,
+    this.trailing,
+  });
 
-  final int index;
+  /// Optional editorial section number (`01`). Omit for a plain rule.
+  final int? index;
   final String label;
+
+  /// Optional action shown at the right end of the rule (e.g. a "See all"
+  /// text button).
+  final Widget? trailing;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Row(
       children: [
-        Text(
-          index.toString().padLeft(2, '0'),
-          style: theme.textTheme.labelMedium?.copyWith(
-            color: AppColors.brandPrimary,
-            fontWeight: FontWeight.w800,
-            fontFeatures: _tabular,
+        if (index != null) ...[
+          Text(
+            index!.toString().padLeft(2, '0'),
+            style: theme.textTheme.labelMedium?.copyWith(
+              color: AppColors.brandPrimary,
+              fontWeight: FontWeight.w800,
+              fontFeatures: _tabular,
+            ),
           ),
-        ),
-        const SizedBox(width: AppSpacing.xs),
+          const SizedBox(width: AppSpacing.xs),
+        ],
         Text(
           label.toUpperCase(),
           style: theme.textTheme.labelLarge?.copyWith(
@@ -404,6 +450,10 @@ class SectionRule extends StatelessWidget {
             color: theme.colorScheme.outline.withValues(alpha: 0.28),
           ),
         ),
+        if (trailing != null) ...[
+          const SizedBox(width: AppSpacing.xs),
+          trailing!,
+        ],
       ],
     );
   }
@@ -521,6 +571,140 @@ class DossierTag extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+// ── Navigable option row + group ─────────────────────────────────────────────
+
+/// A refined, thumb-sized navigable option — a tinted icon tile, title,
+/// optional subtitle, and a trailing chevron (or custom [trailing], e.g. a
+/// [DossierTag] or a `Switch`). The single row type for every list-of-options
+/// surface in the app, replacing the older bespoke `_NavRow` variants.
+class DossierNavRow extends StatelessWidget {
+  const DossierNavRow({
+    required this.icon,
+    required this.title,
+    super.key,
+    this.subtitle,
+    this.onTap,
+    this.tone = DossierTone.brand,
+    this.trailing,
+  });
+
+  final IconData icon;
+  final String title;
+  final String? subtitle;
+  final VoidCallback? onTap;
+  final DossierTone tone;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final p = _palette(context, tone);
+    return Semantics(
+      button: true,
+      label: title,
+      child: SpringScaleTap(
+        onTap: onTap,
+        scaleBound: 0.985,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 60),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.md,
+              vertical: AppSpacing.sm,
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: 38,
+                  height: 38,
+                  decoration: BoxDecoration(
+                    color: p.tint,
+                    borderRadius: AppRadii.mediumAll,
+                  ),
+                  child: Icon(icon, size: 19, color: p.fg),
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        style: theme.textTheme.bodyLarge?.copyWith(
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      if (subtitle != null && subtitle!.isNotEmpty) ...[
+                        const SizedBox(height: 1),
+                        Text(
+                          subtitle!,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                trailing ??
+                    Icon(
+                      Icons.chevron_right_rounded,
+                      size: 20,
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Rounded, hairline-divided container for a set of rows (typically
+/// [DossierNavRow]s). Replaces the app's older `_InfoGroup` / `_SettingsGroup`.
+class DossierGroup extends StatelessWidget {
+  const DossierGroup({required this.children, super.key, this.dividerIndent});
+
+  final List<Widget> children;
+
+  /// Left inset of the inter-row hairline. Defaults to align under a
+  /// [DossierNavRow]'s title (past its 38px icon tile).
+  final double? dividerIndent;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final indent = dividerIndent ?? (AppSpacing.md + 38 + AppSpacing.sm);
+    return ClipRRect(
+      borderRadius: AppRadii.cardAll,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: theme.colorScheme.surface,
+          borderRadius: AppRadii.cardAll,
+          border: Border.all(
+            color: theme.colorScheme.outline.withValues(alpha: 0.18),
+          ),
+        ),
+        child: Column(
+          children: [
+            for (int i = 0; i < children.length; i++) ...[
+              children[i],
+              if (i < children.length - 1)
+                Divider(
+                  height: 1,
+                  indent: indent,
+                  color: theme.colorScheme.outline.withValues(alpha: 0.12),
+                ),
+            ],
+          ],
+        ),
       ),
     );
   }

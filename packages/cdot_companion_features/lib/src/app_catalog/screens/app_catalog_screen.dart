@@ -2,180 +2,155 @@ import 'package:cdot_design_system/cdot_design_system.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../state/catalog_providers.dart';
-import '../widgets/app_catalog_tile.dart';
+import '../../common/widgets/dossier.dart';
+import '../../profile/models/android_profile.dart';
+import '../../profile/state/profile_providers.dart';
 
+/// Work apps managed for this device — sourced from the live management
+/// profile's application policies. No local catalog / mock data.
 class AppCatalogScreen extends ConsumerWidget {
-  const AppCatalogScreen({
-    super.key,
-    required this.onOpenApp,
-  });
+  const AppCatalogScreen({super.key, this.onOpenApp});
 
-  final ValueChanged<String> onOpenApp;
+  /// Retained for router compatibility; managed apps have no standalone detail
+  /// page here, so rows are informational.
+  final ValueChanged<String>? onOpenApp;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final state = ref.watch(catalogControllerProvider);
-    final controller = ref.read(catalogControllerProvider.notifier);
-    final ThemeData theme = Theme.of(context);
+    final profileAsync = ref.watch(deviceProfileProvider);
 
     return AppScaffold(
-      appBar: const AppAppBar(title: 'App Catalog'),
-      body: state.when(
+      appBar: const AppAppBar(title: 'Apps'),
+      body: profileAsync.when(
         loading: () => const AppLoadingView(),
         error: (e, _) => AppErrorView(
           title: 'Could not load apps',
           message: e.toString(),
-          onRetry: controller.load,
+          onRetry: () => ref.invalidate(deviceProfileProvider),
         ),
-        data: (s) => Column(
-          children: [
-            // ── Search bar ─────────────────────────────────────────────
-            Padding(
+        data: (profile) {
+          final apps = profile.applications;
+          if (apps.isEmpty) {
+            return const AppEmptyState(
+              title: 'No managed apps',
+              message: 'Apps assigned to this device by IT will appear here.',
+              icon: Icons.apps_outlined,
+            );
+          }
+          return RefreshIndicator(
+            onRefresh: () async => ref.invalidate(deviceProfileProvider),
+            child: ListView(
               padding: const EdgeInsets.fromLTRB(
-                AppSpacing.md,
-                AppSpacing.sm,
-                AppSpacing.md,
-                AppSpacing.xs,
+                AppSpacing.lg,
+                AppSpacing.lg,
+                AppSpacing.lg,
+                AppSpacing.xxl,
               ),
-              child: AppTextField(
-                label: 'Search',
-                hintText: 'Search apps…',
-                prefixIcon: Icons.search_rounded,
-                enableClearButton: true,
-                onChanged: controller.setQuery,
-              ),
-            ),
-
-            // ── Filter chips ───────────────────────────────────────────
-            _FilterBar(
-              current: s.filter,
-              onChanged: controller.setFilter,
-            ),
-
-            const SizedBox(height: AppSpacing.xs),
-
-            // ── Stats banner ────────────────────────────────────────────
-            if (s.visible.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.md,
+              children: [
+                Reveal(
+                  child: DossierMasthead(
+                    eyebrow: 'Work apps',
+                    title: '${apps.length} managed app'
+                        '${apps.length == 1 ? '' : 's'}',
+                    subtitle: 'Assigned by your organization',
+                  ),
                 ),
-                child: Row(
-                  children: [
-                    Text(
-                      '${s.visible.length} app${s.visible.length == 1 ? '' : 's'}',
-                      style: theme.textTheme.labelMedium?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ],
+                const SizedBox(height: AppSpacing.lg),
+                Reveal(
+                  delay: const Duration(milliseconds: 55),
+                  child: DossierGroup(
+                    dividerIndent: AppSpacing.md + 40 + AppSpacing.sm,
+                    children: [for (final a in apps) _AppRow(app: a)],
+                  ),
                 ),
-              ),
-
-            const SizedBox(height: AppSpacing.xs),
-
-            // ── List ────────────────────────────────────────────────────
-            Expanded(
-              child: s.visible.isEmpty
-                  ? const AppEmptyState(
-                      title: 'No apps match',
-                      message: 'Try a different filter or search term.',
-                      icon: Icons.search_off_rounded,
-                    )
-                  : ListView.separated(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: AppSpacing.md,
-                      ),
-                      itemCount: s.visible.length,
-                      separatorBuilder: (_, __) =>
-                          const SizedBox(height: AppSpacing.xs),
-                      itemBuilder: (_, i) {
-                        final a = s.visible[i];
-                        return AppCatalogTile(
-                          app: a,
-                          onTap: () => onOpenApp(a.id),
-                          onAction: () => controller.install(a.id),
-                        );
-                      },
-                    ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _FilterBar extends StatelessWidget {
-  const _FilterBar({required this.current, required this.onChanged});
-  final CatalogFilter current;
-  final ValueChanged<CatalogFilter> onChanged;
-
-  static const List<(CatalogFilter, String, IconData)> _options = [
-    (CatalogFilter.all, 'All', Icons.grid_view_rounded),
-    (CatalogFilter.installed, 'Installed', Icons.check_circle_outline),
-    (CatalogFilter.available, 'Available', Icons.download_outlined),
-    (CatalogFilter.required, 'Required', Icons.push_pin_outlined),
-  ];
-
-  @override
-  Widget build(BuildContext context) {
-    final ThemeData theme = Theme.of(context);
-    return SizedBox(
-      height: 44,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-        itemCount: _options.length,
-        separatorBuilder: (_, __) => const SizedBox(width: AppSpacing.xs),
-        itemBuilder: (_, i) {
-          final (f, label, icon) = _options[i];
-          final bool selected = f == current;
-          return AnimatedContainer(
-            duration: const Duration(milliseconds: 150),
-            child: GestureDetector(
-              onTap: () => onChanged(f),
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.sm,
-                  vertical: 6,
-                ),
-                decoration: BoxDecoration(
-                  color: selected
-                      ? AppColors.brandPrimary
-                      : theme.colorScheme.surfaceContainerHighest,
-                  borderRadius: AppRadii.mediumAll,
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      icon,
-                      size: 14,
-                      color: selected
-                          ? Colors.white
-                          : theme.colorScheme.onSurfaceVariant,
-                    ),
-                    const SizedBox(width: 5),
-                    Text(
-                      label,
-                      style: theme.textTheme.labelMedium?.copyWith(
-                        color: selected
-                            ? Colors.white
-                            : theme.colorScheme.onSurfaceVariant,
-                        fontWeight: selected
-                            ? FontWeight.w600
-                            : FontWeight.w400,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
+              ],
             ),
           );
         },
       ),
     );
+  }
+}
+
+class _AppRow extends StatelessWidget {
+  const _AppRow({required this.app});
+  final ApplicationPolicy app;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final (label, tone) = _install(app.installType);
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.md,
+        vertical: AppSpacing.sm + 2,
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(
+              color: AppColors.brandPrimary.withValues(alpha: 0.1),
+              borderRadius: AppRadii.mediumAll,
+            ),
+            child: const Icon(
+              Icons.android_rounded,
+              color: AppColors.brandPrimary,
+              size: 21,
+            ),
+          ),
+          const SizedBox(width: AppSpacing.sm),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  app.applicationName ?? app.packageName ?? 'App',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodyLarge?.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  [
+                    if (app.applicationVersion != null)
+                      'v${app.applicationVersion}',
+                    if (app.packageName != null) app.packageName!,
+                  ].join('  ·  '),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                    fontFamily: 'monospace',
+                    fontSize: 11,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: AppSpacing.sm),
+          DossierTag(label: label, tone: tone),
+        ],
+      ),
+    );
+  }
+
+  (String, DossierTone) _install(String? type) {
+    switch (type) {
+      case 'FORCE_INSTALLED':
+        return ('Required', DossierTone.info);
+      case 'INSTALL_REMOVABLE':
+        return ('Installed', DossierTone.success);
+      case 'AVAILABLE':
+        return ('Available', DossierTone.neutral);
+      case 'BLOCKED':
+        return ('Blocked', DossierTone.danger);
+      default:
+        return (prettyToken(type ?? 'Unknown'), DossierTone.neutral);
+    }
   }
 }

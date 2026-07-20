@@ -12,41 +12,41 @@ import '../providers/app_providers.dart';
 
 /// Main tabbed shell. The inner navigator preserves per-tab state via the
 /// [StatefulNavigationShell] instance from `go_router`.
+///
+/// The bottom bar is a bespoke dossier component — a pill-highlighted,
+/// thumb-reachable rail — rather than a stock [NavigationBar], so the shell
+/// matches the reports' visual language.
 class MainShellScreen extends ConsumerWidget {
   const MainShellScreen({required this.navigationShell, super.key});
 
   final StatefulNavigationShell navigationShell;
 
+  // Order MUST match the router's StatefulShellBranch order.
   static const _tabs = <_TabSpec>[
     _TabSpec(
-      route: '/home',
       label: 'Home',
       iconOutlined: Icons.home_outlined,
-      iconFilled: Icons.home,
+      iconFilled: Icons.home_rounded,
     ),
     _TabSpec(
-      route: '/apps',
       label: 'Apps',
-      iconOutlined: Icons.apps_outlined,
-      iconFilled: Icons.apps,
+      iconOutlined: Icons.grid_view_outlined,
+      iconFilled: Icons.grid_view_rounded,
     ),
     _TabSpec(
-      route: '/messages',
-      label: 'Messages',
-      iconOutlined: Icons.mail_outline,
-      iconFilled: Icons.mail,
+      label: 'Inbox',
+      iconOutlined: Icons.mail_outline_rounded,
+      iconFilled: Icons.mail_rounded,
     ),
     _TabSpec(
-      route: '/device/info',
       label: 'Device',
-      iconOutlined: Icons.devices_outlined,
-      iconFilled: Icons.devices,
+      iconOutlined: Icons.smartphone_outlined,
+      iconFilled: Icons.smartphone_rounded,
     ),
     _TabSpec(
-      route: '/settings',
       label: 'Settings',
-      iconOutlined: Icons.settings_outlined,
-      iconFilled: Icons.settings,
+      iconOutlined: Icons.tune_outlined,
+      iconFilled: Icons.tune_rounded,
     ),
   ];
 
@@ -59,7 +59,7 @@ class MainShellScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    // Eagerly initialize talker so it starts capturing logs immediately
+    // Eagerly initialize talker so it starts capturing logs immediately.
     ref.watch(talkerProvider);
 
     // Show the debug-logs viewer in debug builds, OR in any build once the EMM
@@ -73,7 +73,6 @@ class MainShellScreen extends ConsumerWidget {
           ? Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                // DeviceMode cycler stays a dev-only (debug build) affordance.
                 if (kDebugMode) ...[
                   FloatingActionButton.small(
                     heroTag: 'debug-device-mode',
@@ -114,23 +113,129 @@ class MainShellScreen extends ConsumerWidget {
               ],
             )
           : null,
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: navigationShell.currentIndex,
-        onDestinationSelected: _onTap,
-        destinations: [
-          for (final t in _tabs)
-            NavigationDestination(
-              icon: Padding(
-                padding: const EdgeInsets.only(top: AppSpacing.xxs),
-                child: Icon(t.iconOutlined),
+      bottomNavigationBar: _DossierNavBar(
+        tabs: _tabs,
+        currentIndex: navigationShell.currentIndex,
+        onTap: _onTap,
+      ),
+    );
+  }
+}
+
+// ── Bespoke bottom rail ──────────────────────────────────────────────────────
+
+class _DossierNavBar extends StatelessWidget {
+  const _DossierNavBar({
+    required this.tabs,
+    required this.currentIndex,
+    required this.onTap,
+  });
+
+  final List<_TabSpec> tabs;
+  final int currentIndex;
+  final ValueChanged<int> onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final bottom = MediaQuery.of(context).padding.bottom;
+
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surface,
+        border: Border(
+          top: BorderSide(
+            color: theme.colorScheme.outline.withValues(alpha: 0.18),
+          ),
+        ),
+      ),
+      child: Padding(
+        padding: EdgeInsets.only(
+          left: AppSpacing.xs,
+          right: AppSpacing.xs,
+          top: AppSpacing.xs,
+          bottom: bottom + AppSpacing.xs,
+        ),
+        child: Row(
+          children: [
+            for (int i = 0; i < tabs.length; i++)
+              Expanded(
+                child: _NavItem(
+                  tab: tabs[i],
+                  active: i == currentIndex,
+                  onTap: () => onTap(i),
+                ),
               ),
-              selectedIcon: Padding(
-                padding: const EdgeInsets.only(top: AppSpacing.xxs),
-                child: Icon(t.iconFilled),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _NavItem extends StatelessWidget {
+  const _NavItem({
+    required this.tab,
+    required this.active,
+    required this.onTap,
+  });
+
+  final _TabSpec tab;
+  final bool active;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final Color color =
+        active ? AppColors.brandPrimary : theme.colorScheme.onSurfaceVariant;
+
+    return Semantics(
+      button: true,
+      selected: active,
+      label: tab.label,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: AppRadii.cardAll,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 6),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 220),
+                curve: Curves.easeOutCubic,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.md,
+                  vertical: 5,
+                ),
+                decoration: BoxDecoration(
+                  color: active
+                      ? AppColors.brandPrimary.withValues(alpha: 0.12)
+                      : Colors.transparent,
+                  borderRadius: AppRadii.largeAll,
+                ),
+                child: Icon(
+                  active ? tab.iconFilled : tab.iconOutlined,
+                  size: 22,
+                  color: color,
+                ),
               ),
-              label: t.label,
-            ),
-        ],
+              const SizedBox(height: 4),
+              Text(
+                tab.label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: color,
+                  fontWeight: active ? FontWeight.w700 : FontWeight.w500,
+                  fontSize: 11,
+                  letterSpacing: 0.2,
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -138,12 +243,10 @@ class MainShellScreen extends ConsumerWidget {
 
 class _TabSpec {
   const _TabSpec({
-    required this.route,
     required this.label,
     required this.iconOutlined,
     required this.iconFilled,
   });
-  final String route;
   final String label;
   final IconData iconOutlined;
   final IconData iconFilled;

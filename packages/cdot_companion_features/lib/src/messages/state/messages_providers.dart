@@ -6,7 +6,8 @@ class MessagesNotifier extends StateNotifier<List<Message>> {
 
   void markRead(String id) {
     state = [
-      for (final m in state) if (m.id == id) m.copyWith(read: true) else m,
+      for (final m in state)
+        if (m.id == id) m.copyWith(read: true) else m,
     ];
   }
 
@@ -24,37 +25,9 @@ class MessagesNotifier extends StateNotifier<List<Message>> {
     return null;
   }
 
-  static final List<Message> _seed = [
-    Message(
-      id: 'm_1',
-      subject: 'Quarterly security training due',
-      body:
-          'Please complete the Q2 compliance training before the end of the week. Tap to launch the Training app.',
-      sender: 'IT — Compliance Team',
-      sentAt: DateTime.now().subtract(const Duration(hours: 3)),
-      priority: MessagePriority.important,
-      requiresAcknowledgement: true,
-    ),
-    Message(
-      id: 'm_2',
-      subject: 'New fleet app rolling out',
-      body:
-          'We will push the Fleet app to all field devices on Thursday. No action needed on your part.',
-      sender: 'IT — Apps Team',
-      sentAt: DateTime.now().subtract(const Duration(days: 1)),
-      priority: MessagePriority.info,
-    ),
-    Message(
-      id: 'm_3',
-      subject: 'Wi-Fi maintenance this weekend',
-      body:
-          'CDOT-Secure will be unavailable Sunday 02:00–05:00. Use cellular during this window.',
-      sender: 'IT — Networks',
-      sentAt: DateTime.now().subtract(const Duration(days: 2)),
-      priority: MessagePriority.normal,
-      read: true,
-    ),
-  ];
+  // No messages API yet — start empty so the UI shows its "no messages"
+  // state instead of fabricated announcements.
+  static const List<Message> _seed = [];
 }
 
 final mockMessagesProvider =

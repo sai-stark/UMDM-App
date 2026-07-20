@@ -13,7 +13,7 @@ class AppConstants {
   // ── UEM console API (profile + detailed device summary) ──────────────────
   /// Base URL of the UEM backend REST API. Endpoint paths are appended to this
   /// (e.g. `/android/profiles/{id}`, `/android/detailed-device-summary`).
-  static const String defaultUembBaseUrl = 'https://cmdm.cdot.in/uemb';
+  static const String defaultUembBaseUrl = 'http://192.168.75.37:8090/uemb';
 
   /// Backend UUID of the management profile applied to this device. Injected by
   /// the DPC via managed config (`profile_id`); the sample value here lets the

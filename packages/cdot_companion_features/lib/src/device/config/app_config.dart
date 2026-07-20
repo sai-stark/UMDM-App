@@ -104,8 +104,10 @@ class AppConfig {
   factory AppConfig.fromMdmMap(Map<String, dynamic> map) {
     int clampedInterval = (map['polling_interval_sec'] as int? ??
             AppConstants.defaultPollingIntervalSec)
-        .clamp(AppConstants.minPollingIntervalSec,
-            AppConstants.maxPollingIntervalSec,);
+        .clamp(
+      AppConstants.minPollingIntervalSec,
+      AppConstants.maxPollingIntervalSec,
+    );
 
     int clampedTimeout = (map['http_timeout_sec'] as int? ??
             AppConstants.defaultHttpTimeoutSec)
@@ -175,7 +177,9 @@ class AppConfig {
         MapEntry('user_email', userEmail ?? '(not set)'),
         MapEntry('user_id', userId ?? '(not set)'),
         MapEntry(
-            'auth_token', authToken != null ? '****** (present)' : '(not set)',),
+          'auth_token',
+          authToken != null ? '****** (present)' : '(not set)',
+        ),
         MapEntry('enrolled_via_profile', isEnrolledViaProfile.toString()),
       ];
 }

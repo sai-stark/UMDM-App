@@ -1,280 +1,177 @@
-import 'package:cdot_core/cdot_core.dart';
 import 'package:cdot_design_system/cdot_design_system.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../state/device_providers.dart';
+import '../../common/device_presentation.dart';
+import '../../common/widgets/dossier.dart';
+import '../models/device_summary.dart';
+import '../state/device_summary_providers.dart';
 
+/// Compliance verdict for this device, derived from the live UEM summary —
+/// the overall posture plus any non-compliance details the backend reported.
 class ComplianceScreen extends ConsumerWidget {
-  const ComplianceScreen({super.key, this.onFixTap});
-
-  final ValueChanged<ComplianceCheck>? onFixTap;
+  const ComplianceScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final asyncChecks = ref.watch(mockComplianceChecksProvider);
+    final summaryAsync = ref.watch(deviceSummaryProvider);
     return AppScaffold(
       appBar: const AppAppBar(title: 'Compliance'),
-      body: asyncChecks.when(
+      body: summaryAsync.when(
         loading: () => const AppLoadingView(),
         error: (e, _) => AppErrorView(
           title: 'Could not load compliance',
           message: e.toString(),
-          onRetry: () => ref.invalidate(mockComplianceChecksProvider),
+          onRetry: () => ref.invalidate(deviceSummaryProvider),
         ),
-        data: (checks) => _Body(checks: checks, onFixTap: onFixTap),
+        data: (summary) => RefreshIndicator(
+          onRefresh: () async => ref.invalidate(deviceSummaryProvider),
+          child: _Body(summary: summary),
+        ),
       ),
     );
   }
 }
 
 class _Body extends StatelessWidget {
-  const _Body({required this.checks, this.onFixTap});
-  final List<ComplianceCheck> checks;
-  final ValueChanged<ComplianceCheck>? onFixTap;
+  const _Body({required this.summary});
+  final DeviceSummary summary;
 
   @override
   Widget build(BuildContext context) {
-    final bool allPassing = checks.every((c) => c.passing);
-    final int passing = checks.where((c) => c.passing).length;
-    final int failing = checks.where((c) => !c.passing).length;
-    final int total = checks.length;
+    final posture = summaryPosture(summary);
+    final issues = summary.nonCompliance;
+
+    int step = 0;
+    Widget reveal(Widget child) => Reveal(
+          delay: Duration(milliseconds: 55 * step++),
+          child: child,
+        );
 
     return ListView(
-      padding: EdgeInsets.zero,
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.lg,
+        AppSpacing.lg,
+        AppSpacing.lg,
+        AppSpacing.xxl,
+      ),
       children: [
-        // ── Summary banner ──────────────────────────────────────────────
-        _SummaryBanner(
-          allPassing: allPassing,
-          passing: passing,
-          failing: failing,
-          total: total,
+        reveal(
+          PostureBanner(
+            tone: posture.tone,
+            icon: posture.icon,
+            title: posture.title,
+            detail: posture.detail,
+          ),
         ),
-
-        const SizedBox(height: AppSpacing.sm),
-
-        // ── Failing items first ─────────────────────────────────────────
-        if (failing > 0) ...[
-          const AppSectionHeader(label: 'Needs attention'),
-          for (final c in checks.where((c) => !c.passing))
+        if (issues.isEmpty)
+          reveal(
             Padding(
-              padding: const EdgeInsets.fromLTRB(
-                AppSpacing.md, 0, AppSpacing.md, AppSpacing.xs,
-              ),
-              child: _ComplianceCard(
-                check: c,
-                onFixTap: onFixTap,
-              ),
+              padding: const EdgeInsets.only(top: AppSpacing.xl),
+              child: _AllClear(),
             ),
-          const SizedBox(height: AppSpacing.sm),
+          )
+        else ...[
+          const SizedBox(height: AppSpacing.xl),
+          reveal(SectionRule(label: 'Details · ${issues.length}')),
+          const SizedBox(height: AppSpacing.xs),
+          reveal(_IssueList(details: issues)),
         ],
-
-        // ── Passing items ───────────────────────────────────────────────
-        if (passing > 0) ...[
-          const AppSectionHeader(label: 'Passing'),
-          for (final c in checks.where((c) => c.passing))
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                AppSpacing.md, 0, AppSpacing.md, AppSpacing.xs,
-              ),
-              child: _ComplianceCard(
-                check: c,
-                onFixTap: onFixTap,
-              ),
-            ),
-        ],
-
-        const SizedBox(height: AppSpacing.xl),
       ],
     );
   }
 }
 
-// ── Summary banner ─────────────────────────────────────────────────────────────
-
-class _SummaryBanner extends StatelessWidget {
-  const _SummaryBanner({
-    required this.allPassing,
-    required this.passing,
-    required this.failing,
-    required this.total,
-  });
-
-  final bool allPassing;
-  final int passing;
-  final int failing;
-  final int total;
-
+class _AllClear extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
-    final ThemeData theme = Theme.of(context);
-
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(AppSpacing.lg),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: allPassing
-              ? [const Color(0xFF065F46), const Color(0xFF064E3B)]
-              : [const Color(0xFF78350F), const Color(0xFF451A03)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
+    final theme = Theme.of(context);
+    return Column(
+      children: [
+        const Icon(
+          Icons.verified_user_rounded,
+          size: 44,
+          color: AppColors.success,
         ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // ── Icon + label row ──────────────────────────────────────────
-          Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(AppSpacing.sm),
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.15),
-                  borderRadius: AppRadii.mediumAll,
-                ),
-                child: Icon(
-                  allPassing
-                      ? Icons.verified_rounded
-                      : Icons.warning_rounded,
-                  color: allPassing
-                      ? const Color(0xFF6EE7B7)
-                      : const Color(0xFFFBBF24),
-                  size: 24,
-                ),
-              ),
-              const SizedBox(width: AppSpacing.sm),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    allPassing ? "You're compliant" : 'Action required',
-                    style: theme.textTheme.titleLarge?.copyWith(
-                      color: Colors.white,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  Text(
-                    allPassing
-                        ? 'All policy checks pass.'
-                        : '$failing item${failing == 1 ? '' : 's'} need${failing == 1 ? 's' : ''} attention.',
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: Colors.white70,
-                    ),
-                  ),
-                ],
-              ),
-            ],
+        const SizedBox(height: AppSpacing.sm),
+        Text(
+          'No compliance issues',
+          style: theme.textTheme.titleMedium?.copyWith(
+            fontWeight: FontWeight.w700,
           ),
-
-          const SizedBox(height: AppSpacing.md),
-
-          // ── Progress bar ──────────────────────────────────────────────
-          ClipRRect(
-            borderRadius: AppRadii.smallAll,
-            child: LinearProgressIndicator(
-              value: total == 0 ? 1.0 : passing / total,
-              minHeight: 6,
-              backgroundColor: Colors.white.withValues(alpha: 0.2),
-              valueColor: AlwaysStoppedAnimation<Color>(
-                allPassing
-                    ? const Color(0xFF6EE7B7)
-                    : const Color(0xFFFBBF24),
-              ),
-            ),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          'This device meets every policy requirement.',
+          textAlign: TextAlign.center,
+          style: theme.textTheme.bodyMedium?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
           ),
-          const SizedBox(height: AppSpacing.xs),
-
-          // ── Stats row ─────────────────────────────────────────────────
-          Text(
-            '$passing / $total passed',
-            style: theme.textTheme.labelSmall?.copyWith(
-              color: Colors.white70,
-              fontWeight: FontWeight.w500,
-            ),
-          ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
 
-// ── Compliance check card ──────────────────────────────────────────────────────
-
-class _ComplianceCard extends StatelessWidget {
-  const _ComplianceCard({required this.check, this.onFixTap});
-  final ComplianceCheck check;
-  final ValueChanged<ComplianceCheck>? onFixTap;
+class _IssueList extends StatelessWidget {
+  const _IssueList({required this.details});
+  final List<NonComplianceDetail> details;
 
   @override
   Widget build(BuildContext context) {
-    final ThemeData theme = Theme.of(context);
-    final Color indicatorColor =
-        check.passing ? AppColors.success : AppColors.danger;
-
-    return AppCard(
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // ── Left accent + icon ───────────────────────────────────────
-          Container(
-            width: 36,
-            height: 36,
-            decoration: BoxDecoration(
-              color: indicatorColor.withValues(alpha: 0.1),
-              borderRadius: AppRadii.mediumAll,
+    final theme = Theme.of(context);
+    return Column(
+      children: [
+        for (int i = 0; i < details.length; i++) ...[
+          if (i > 0)
+            Divider(
+              height: 1,
+              color: theme.colorScheme.outline.withValues(alpha: 0.12),
             ),
-            child: Icon(
-              check.passing
-                  ? Icons.check_circle_outline
-                  : Icons.error_outline,
-              color: indicatorColor,
-              size: 18,
-            ),
-          ),
-          const SizedBox(width: AppSpacing.sm),
-
-          // ── Content ──────────────────────────────────────────────────
-          Expanded(
-            child: Column(
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+            child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  check.title,
-                  style: theme.textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.w600,
+                const Padding(
+                  padding: EdgeInsets.only(top: 2),
+                  child: Icon(
+                    Icons.error_outline_rounded,
+                    size: 18,
+                    color: AppColors.warning,
                   ),
                 ),
-                const SizedBox(height: 2),
-                Text(
-                  check.description,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        details[i].settingName ?? 'Setting',
+                        style: theme.textTheme.bodyLarge?.copyWith(
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const SizedBox(height: 1),
+                      Text(
+                        [
+                          if (details[i].nonComplianceReason != null)
+                            prettyToken(details[i].nonComplianceReason!),
+                          if (details[i].packageName != null)
+                            details[i].packageName!,
+                        ].join(' · '),
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-                if (!check.passing && check.hasFixAction) ...[
-                  const SizedBox(height: AppSpacing.sm),
-                  AppButton(
-                    label: check.fixActionLabel!,
-                    onPressed:
-                        onFixTap == null ? null : () => onFixTap!(check),
-                    variant: AppButtonVariant.secondary,
-                    size: AppButtonSize.small,
-                  ),
-                ],
               ],
             ),
           ),
-
-          // ── Pass indicator ───────────────────────────────────────────
-          if (check.passing)
-            Icon(
-              Icons.check,
-              size: 16,
-              color: AppColors.success,
-            ),
         ],
-      ),
+      ],
     );
   }
 }

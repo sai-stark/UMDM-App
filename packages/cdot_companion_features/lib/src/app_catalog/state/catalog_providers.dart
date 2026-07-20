@@ -28,7 +28,8 @@ class CatalogState {
         out = out.where((a) => a.isInstalled);
       case CatalogFilter.available:
         out = out.where(
-          (a) => a.state == ManagedAppState.available ||
+          (a) =>
+              a.state == ManagedAppState.available ||
               a.state == ManagedAppState.updateAvailable,
         );
       case CatalogFilter.required:
@@ -88,7 +89,10 @@ class CatalogController extends StateNotifier<AsyncValue<CatalogState>> {
       current.copyWith(
         apps: [
           for (final a in current.apps)
-            if (a.id == id) a.copyWith(state: ManagedAppState.installing) else a,
+            if (a.id == id)
+              a.copyWith(state: ManagedAppState.installing)
+            else
+              a,
         ],
       ),
     );
@@ -120,69 +124,5 @@ ManagedApp? findAppById(WidgetRef ref, String id) {
   return null;
 }
 
-const _seedApps = <ManagedApp>[
-  ManagedApp(
-    id: '1',
-    packageName: 'in.cdot.timesheet',
-    name: 'Timesheet',
-    publisher: 'C-DOT',
-    state: ManagedAppState.required,
-    iconUrl: '',
-    shortDescription: 'Log your daily work hours.',
-    longDescription:
-        'Record hours, pick cost centres, and sync approvals with your manager automatically.',
-    version: '2.3.1',
-    sizeBytes: 18 * 1024 * 1024,
-    permissions: ['Location', 'Calendar'],
-    category: 'Work',
-  ),
-  ManagedApp(
-    id: '2',
-    packageName: 'in.cdot.inventory',
-    name: 'Inventory',
-    publisher: 'C-DOT',
-    state: ManagedAppState.available,
-    iconUrl: '',
-    shortDescription: 'Track equipment across field sites.',
-    version: '1.0.9',
-    sizeBytes: 24 * 1024 * 1024,
-    permissions: ['Camera', 'Storage'],
-    category: 'Work',
-  ),
-  ManagedApp(
-    id: '3',
-    packageName: 'in.cdot.safety',
-    name: 'Safety',
-    publisher: 'C-DOT',
-    state: ManagedAppState.installed,
-    iconUrl: '',
-    shortDescription: 'Report hazards and check safety briefings.',
-    version: '1.4.2',
-    sizeBytes: 12 * 1024 * 1024,
-    category: 'Compliance',
-  ),
-  ManagedApp(
-    id: '4',
-    packageName: 'in.cdot.training',
-    name: 'Training',
-    publisher: 'C-DOT',
-    state: ManagedAppState.updateAvailable,
-    iconUrl: '',
-    shortDescription: 'Complete your compliance training modules.',
-    version: '3.1.0',
-    sizeBytes: 30 * 1024 * 1024,
-    category: 'Learning',
-  ),
-  ManagedApp(
-    id: '5',
-    packageName: 'in.cdot.fleet',
-    name: 'Fleet',
-    publisher: 'C-DOT',
-    state: ManagedAppState.available,
-    iconUrl: '',
-    shortDescription: 'Inspect and assign fleet vehicles.',
-    version: '0.9.4',
-    sizeBytes: 40 * 1024 * 1024,
-    category: 'Work',
-  ),
-];
+// No app catalog API — managed apps are read from the profile instead.
+const _seedApps = <ManagedApp>[];

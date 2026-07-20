@@ -127,12 +127,12 @@ final appRouterProvider = Provider<GoRouter>((ref) {
               GoRoute(
                 path: RouteNames.home,
                 builder: (context, _) => HomeScreen(
-                  onSeeAllMessages: () => context.go(RouteNames.messages),
                   onSeeAllApps: () => context.go(RouteNames.apps),
                   onComplianceTap: () =>
                       context.push(RouteNames.deviceCompliance),
-                  onLockDevice: () {},
-                  onSyncNow: () {},
+                  onOpenDevice: () => context.push(RouteNames.deviceSummary),
+                  onOpenPolicy: () => context.push(RouteNames.deviceProfile),
+                  onOpenLocation: () => context.push('/device/info/tracking'),
                   onReportIssue: () => context.go(RouteNames.support),
                 ),
                 routes: [
@@ -144,12 +144,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
               ),
               GoRoute(
                 path: RouteNames.deviceCompliance,
-                builder: (context, _) => ComplianceScreen(
-                  onFixTap: (check) {
-                    final route = check.fixActionRoute;
-                    if (route != null) context.push(route);
-                  },
-                ),
+                builder: (context, _) => const ComplianceScreen(),
               ),
             ],
           ),
