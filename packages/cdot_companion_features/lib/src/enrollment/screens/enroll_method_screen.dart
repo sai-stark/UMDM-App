@@ -1,14 +1,24 @@
 import 'package:cdot_core/cdot_core.dart';
 import 'package:cdot_design_system/cdot_design_system.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../state/enrollment_providers.dart';
 
 class EnrollMethodScreen extends ConsumerWidget {
-  const EnrollMethodScreen({super.key, required this.onMethodChosen});
+  const EnrollMethodScreen({
+    super.key,
+    required this.onMethodChosen,
+    this.onSkip,
+  });
 
   final ValueChanged<EnrollmentType> onMethodChosen;
+
+  /// Debug-only shortcut that marks the device as enrolled without the real
+  /// Android Device Policy handoff, so the dashboard can be inspected on a
+  /// simulator or unmanaged device. Never shown in release builds.
+  final VoidCallback? onSkip;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -22,7 +32,10 @@ class EnrollMethodScreen extends ConsumerWidget {
           Container(
             width: double.infinity,
             padding: EdgeInsets.fromLTRB(
-              AppSpacing.lg, top + AppSpacing.lg, AppSpacing.lg, AppSpacing.xl,
+              AppSpacing.lg,
+              top + AppSpacing.lg,
+              AppSpacing.lg,
+              AppSpacing.xl,
             ),
             decoration: const BoxDecoration(
               gradient: LinearGradient(
@@ -115,6 +128,12 @@ class EnrollMethodScreen extends ConsumerWidget {
                     onMethodChosen(EnrollmentType.enrollmentToken);
                   },
                 ),
+
+                // ── Debug-only: bypass the real enrollment handoff ─────────
+                if (kDebugMode && onSkip != null) ...[
+                  const SizedBox(height: AppSpacing.xl),
+                  _SkipEnrollmentButton(onTap: onSkip!),
+                ],
               ],
             ),
           ),
@@ -216,6 +235,61 @@ class _MethodCard extends StatelessWidget {
             color: theme.colorScheme.onSurfaceVariant,
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Dashed, unmistakably "developer" affordance that skips enrollment. Only
+/// rendered under [kDebugMode].
+class _SkipEnrollmentButton extends StatelessWidget {
+  const _SkipEnrollmentButton({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    return Semantics(
+      button: true,
+      label: 'Skip enrollment, debug only',
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: AppRadii.mediumAll,
+        child: Container(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.md,
+            vertical: AppSpacing.md,
+          ),
+          decoration: BoxDecoration(
+            color: AppColors.warning.withValues(alpha: 0.06),
+            borderRadius: AppRadii.mediumAll,
+            border: Border.all(
+              color: AppColors.warning.withValues(alpha: 0.5),
+            ),
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const Icon(
+                Icons.bolt_rounded,
+                size: 18,
+                color: AppColors.warning,
+              ),
+              const SizedBox(width: AppSpacing.xs),
+              Flexible(
+                child: Text(
+                  'Skip enrollment (debug)',
+                  style: theme.textTheme.labelLarge?.copyWith(
+                    color: AppColors.warning,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

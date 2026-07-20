@@ -2,6 +2,9 @@
 /// launcher). The app assembles these into a navigator via its router.
 library cdot_companion_features;
 
+// Shared presentation
+export 'src/common/widgets/dossier.dart';
+
 // Enrollment
 export 'src/enrollment/screens/qr_scan_screen.dart';
 export 'src/enrollment/screens/enroll_url_screen.dart';
@@ -22,11 +25,20 @@ export 'src/app_catalog/state/catalog_providers.dart';
 // Device
 export 'src/device/screens/compliance_screen.dart';
 export 'src/device/screens/device_info_screen.dart';
+export 'src/device/screens/device_summary_screen.dart';
 export 'src/device/screens/location_details_screen.dart';
 export 'src/device/screens/debug_config_screen.dart';
 export 'src/device/screens/network_log_screen.dart';
+export 'src/device/models/device_summary.dart';
 export 'src/device/state/device_providers.dart';
+export 'src/device/state/device_summary_providers.dart';
 export 'src/device/services/payload_service.dart';
+export 'src/device/services/uemb_api_client.dart';
+
+// Profile
+export 'src/profile/screens/profile_detail_screen.dart';
+export 'src/profile/models/android_profile.dart';
+export 'src/profile/state/profile_providers.dart';
 
 // Messages
 export 'src/messages/screens/message_detail_screen.dart';

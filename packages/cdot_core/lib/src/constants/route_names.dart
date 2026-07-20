@@ -24,6 +24,8 @@ abstract final class RouteNames {
   // Device
   static const deviceInfo = '/device/info';
   static const deviceCompliance = '/device/compliance';
+  static const deviceSummary = '/device/info/summary';
+  static const deviceProfile = '/device/info/profile';
 
   // Settings
   static const about = '/settings/about';

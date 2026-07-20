@@ -12,6 +12,15 @@ class AppConfig {
   /// Endpoint that returns the enrolled user's details (queried post Phase 4).
   final String userDetailsBackendUrl;
 
+  /// Base URL of the UEM console REST API (profile + detailed device summary).
+  final String uembBaseUrl;
+
+  /// Backend UUID of the management profile applied to this device.
+  final String profileId;
+
+  /// Backend UUID of this device in the UEM console.
+  final String deviceId;
+
   final int pollingIntervalSec;
   final bool autoRefreshEnabled;
   final int httpTimeoutSec;
@@ -51,6 +60,9 @@ class AppConfig {
     required this.backendUrl,
     required this.agentHandoffUrl,
     required this.userDetailsBackendUrl,
+    required this.uembBaseUrl,
+    required this.profileId,
+    required this.deviceId,
     required this.pollingIntervalSec,
     required this.autoRefreshEnabled,
     required this.httpTimeoutSec,
@@ -70,6 +82,9 @@ class AppConfig {
         backendUrl: AppConstants.defaultBackendUrl,
         agentHandoffUrl: AppConstants.defaultAgentHandoffUrl,
         userDetailsBackendUrl: AppConstants.defaultUserDetailsBackendUrl,
+        uembBaseUrl: AppConstants.defaultUembBaseUrl,
+        profileId: AppConstants.defaultProfileId,
+        deviceId: AppConstants.defaultDeviceId,
         pollingIntervalSec: AppConstants.defaultPollingIntervalSec,
         autoRefreshEnabled: AppConstants.defaultAutoRefreshEnabled,
         httpTimeoutSec: AppConstants.defaultHttpTimeoutSec,
@@ -90,11 +105,11 @@ class AppConfig {
     int clampedInterval = (map['polling_interval_sec'] as int? ??
             AppConstants.defaultPollingIntervalSec)
         .clamp(AppConstants.minPollingIntervalSec,
-            AppConstants.maxPollingIntervalSec);
+            AppConstants.maxPollingIntervalSec,);
 
-    int clampedTimeout =
-        (map['http_timeout_sec'] as int? ?? AppConstants.defaultHttpTimeoutSec)
-            .clamp(AppConstants.minHttpTimeoutSec, AppConstants.maxHttpTimeoutSec);
+    int clampedTimeout = (map['http_timeout_sec'] as int? ??
+            AppConstants.defaultHttpTimeoutSec)
+        .clamp(AppConstants.minHttpTimeoutSec, AppConstants.maxHttpTimeoutSec);
 
     int clampedRetry =
         (map['retry_count'] as int? ?? AppConstants.defaultRetryCount)
@@ -107,6 +122,10 @@ class AppConfig {
           AppConstants.defaultAgentHandoffUrl,
       userDetailsBackendUrl: map['user_details_url'] as String? ??
           AppConstants.defaultUserDetailsBackendUrl,
+      uembBaseUrl:
+          map['uemb_base_url'] as String? ?? AppConstants.defaultUembBaseUrl,
+      profileId: map['profile_id'] as String? ?? AppConstants.defaultProfileId,
+      deviceId: map['device_id'] as String? ?? AppConstants.defaultDeviceId,
       pollingIntervalSec: clampedInterval,
       autoRefreshEnabled: map['auto_refresh_enabled'] as bool? ??
           AppConstants.defaultAutoRefreshEnabled,
@@ -114,8 +133,8 @@ class AppConfig {
       retryCount: clampedRetry,
       collectSerial:
           map['collect_serial'] as bool? ?? AppConstants.defaultCollectSerial,
-      enableGeocoding:
-          map['enable_geocoding'] as bool? ?? AppConstants.defaultEnableGeocoding,
+      enableGeocoding: map['enable_geocoding'] as bool? ??
+          AppConstants.defaultEnableGeocoding,
       debugMode: map['debug_mode'] as bool? ?? AppConstants.defaultDebugMode,
       dummyString:
           map['dummy_string'] as String? ?? AppConstants.defaultDummyString,
@@ -123,8 +142,7 @@ class AppConfig {
       userEmail: _nonEmpty(map['user_email'] as String?),
       authToken: _nonEmpty(map['auth_token'] as String?),
       userId: _nonEmpty(map['user_id'] as String?),
-      enrollmentSource:
-          map['enrollment_source'] as String? ?? 'manual',
+      enrollmentSource: map['enrollment_source'] as String? ?? 'manual',
       isUsingDefaults: false,
     );
   }
@@ -141,6 +159,9 @@ class AppConfig {
         MapEntry('telemetry_backend_url', backendUrl),
         MapEntry('agent_handoff_url', agentHandoffUrl),
         MapEntry('user_details_url', userDetailsBackendUrl),
+        MapEntry('uemb_base_url', uembBaseUrl),
+        MapEntry('profile_id', profileId),
+        MapEntry('device_id', deviceId),
         MapEntry('polling_interval_sec', pollingIntervalSec.toString()),
         MapEntry('auto_refresh_enabled', autoRefreshEnabled.toString()),
         MapEntry('http_timeout_sec', httpTimeoutSec.toString()),
@@ -153,7 +174,8 @@ class AppConfig {
         MapEntry('enrollment_source', enrollmentSource),
         MapEntry('user_email', userEmail ?? '(not set)'),
         MapEntry('user_id', userId ?? '(not set)'),
-        MapEntry('auth_token', authToken != null ? '****** (present)' : '(not set)'),
+        MapEntry(
+            'auth_token', authToken != null ? '****** (present)' : '(not set)',),
         MapEntry('enrolled_via_profile', isEnrolledViaProfile.toString()),
       ];
 }

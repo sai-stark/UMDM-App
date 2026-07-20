@@ -170,8 +170,7 @@ class _Body extends StatelessWidget {
                   child: LinearProgressIndicator(
                     minHeight: 8,
                     value: storageFraction,
-                    backgroundColor:
-                        theme.colorScheme.surfaceContainerHighest,
+                    backgroundColor: theme.colorScheme.surfaceContainerHighest,
                     valueColor: AlwaysStoppedAnimation<Color>(
                       storageFraction != null && storageFraction > 0.85
                           ? AppColors.danger
@@ -249,6 +248,20 @@ class _Body extends StatelessWidget {
           child: _InfoGroup(
             items: [
               _InfoRow(
+                icon: Icons.devices_rounded,
+                label: 'Device summary',
+                value: 'Full hardware, OS and compliance report',
+                onTap: () => context.push('/device/info/summary'),
+                isNav: true,
+              ),
+              _InfoRow(
+                icon: Icons.shield_outlined,
+                label: 'Management profile',
+                value: 'Policies, apps and restrictions applied by IT',
+                onTap: () => context.push('/device/info/profile'),
+                isNav: true,
+              ),
+              _InfoRow(
                 icon: Icons.location_on_outlined,
                 label: 'Geotracking',
                 value: 'Verify real-time coordinates',
@@ -299,8 +312,14 @@ class _StatusPill extends StatelessWidget {
   Widget build(BuildContext context) {
     final (label, color) = switch (state) {
       ComplianceState.compliant => ('Compliant', const Color(0xFF6EE7B7)),
-      ComplianceState.actionRequired => ('Action needed', const Color(0xFFFBBF24)),
-      ComplianceState.nonCompliant => ('Not compliant', const Color(0xFFF87171)),
+      ComplianceState.actionRequired => (
+          'Action needed',
+          const Color(0xFFFBBF24)
+        ),
+      ComplianceState.nonCompliant => (
+          'Not compliant',
+          const Color(0xFFF87171)
+        ),
       ComplianceState.unknown => ('Unknown', Colors.white54),
     };
 

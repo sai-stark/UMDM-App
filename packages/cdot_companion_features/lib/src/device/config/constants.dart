@@ -10,6 +10,20 @@ class AppConstants {
       'http://192.168.75.37:8080/api/v1/agent/handoff';
   static const String defaultUserDetailsBackendUrl =
       'http://192.168.75.37:8080/api/v1/agent/user-details';
+  // ── UEM console API (profile + detailed device summary) ──────────────────
+  /// Base URL of the UEM backend REST API. Endpoint paths are appended to this
+  /// (e.g. `/android/profiles/{id}`, `/android/detailed-device-summary`).
+  static const String defaultUembBaseUrl = 'https://cmdm.cdot.in/uemb';
+
+  /// Backend UUID of the management profile applied to this device. Injected by
+  /// the DPC via managed config (`profile_id`); the sample value here lets the
+  /// screen resolve before that key is provisioned.
+  static const String defaultProfileId = '471edf02-dd53-4616-8df9-a77eceba41ed';
+
+  /// Backend UUID of this device in the UEM console. Injected by the DPC via
+  /// managed config (`device_id`); the sample value is a stand-in until then.
+  static const String defaultDeviceId = 'c94d22c5-3da0-4c9e-9a2c-42380d913892';
+
   static const int defaultPollingIntervalSec = 30;
   static const int minPollingIntervalSec = 10;
   static const int maxPollingIntervalSec = 300;

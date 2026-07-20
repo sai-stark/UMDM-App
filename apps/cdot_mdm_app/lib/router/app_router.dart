@@ -77,6 +77,12 @@ final appRouterProvider = Provider<GoRouter>((ref) {
               context.go(RouteNames.enrollUrl);
             }
           },
+          // Debug builds only (the screen hides this in release): flip the
+          // enrollment flag so the redirect drops straight into the dashboard.
+          onSkip: () {
+            ref.read(enrollmentCompleteProvider.notifier).state = true;
+            context.go(RouteNames.home);
+          },
         ),
       ),
       GoRoute(
@@ -152,8 +158,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
               GoRoute(
                 path: RouteNames.apps,
                 builder: (context, _) => AppCatalogScreen(
-                  onOpenApp: (id) =>
-                      context.push(RouteNames.appDetailFor(id)),
+                  onOpenApp: (id) => context.push(RouteNames.appDetailFor(id)),
                 ),
                 routes: [
                   GoRoute(
@@ -171,8 +176,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
               GoRoute(
                 path: RouteNames.messages,
                 builder: (context, _) => MessagesListScreen(
-                  onOpen: (id) =>
-                      context.push(RouteNames.messageDetailFor(id)),
+                  onOpen: (id) => context.push(RouteNames.messageDetailFor(id)),
                 ),
                 routes: [
                   GoRoute(
@@ -192,6 +196,14 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                 path: RouteNames.deviceInfo,
                 builder: (_, __) => const DeviceInfoScreen(),
                 routes: [
+                  GoRoute(
+                    path: 'summary',
+                    builder: (_, __) => const DeviceSummaryScreen(),
+                  ),
+                  GoRoute(
+                    path: 'profile',
+                    builder: (_, __) => const ProfileDetailScreen(),
+                  ),
                   GoRoute(
                     path: 'tracking',
                     builder: (_, __) => const LocationDetailsScreen(),
@@ -218,8 +230,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                       ? () => context.push(RouteNames.securityDebug)
                       : null,
                   onSignOut: () {
-                    ref.read(enrollmentCompleteProvider.notifier).state =
-                        false;
+                    ref.read(enrollmentCompleteProvider.notifier).state = false;
                     context.go(RouteNames.enrollMethod);
                   },
                 ),
@@ -265,5 +276,4 @@ final appRouterProvider = Provider<GoRouter>((ref) {
   );
 });
 
-final GlobalKey<NavigatorState> _rootNavigatorKey =
-    GlobalKey<NavigatorState>();
+final GlobalKey<NavigatorState> _rootNavigatorKey = GlobalKey<NavigatorState>();
