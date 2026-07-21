@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../common/widgets/dossier.dart';
+import '../../device/services/uemb_api_client.dart';
 import '../models/android_profile.dart';
 import '../state/profile_providers.dart';
 
@@ -21,7 +22,7 @@ class ProfileDetailScreen extends ConsumerWidget {
       body: profileAsync.when(
         loading: () => const AppLoadingView(),
         error: (e, _) => AppErrorView(
-          title: 'Could not load profile',
+          title: DeviceIdentityException.titleFor(e, 'Could not load profile'),
           message: e.toString(),
           onRetry: () => ref.invalidate(deviceProfileProvider),
         ),

@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 
 import '../../common/widgets/dossier.dart';
 import '../models/device_summary.dart';
+import '../services/uemb_api_client.dart';
 import '../state/device_summary_providers.dart';
 
 /// The device, as the UEM backend sees it — rendered as an editorial "device
@@ -22,7 +23,7 @@ class DeviceSummaryScreen extends ConsumerWidget {
       body: summaryAsync.when(
         loading: () => const AppLoadingView(),
         error: (e, _) => AppErrorView(
-          title: 'Could not load device summary',
+          title: DeviceIdentityException.titleFor(e, 'Could not load device summary'),
           message: e.toString(),
           onRetry: () => ref.invalidate(deviceSummaryProvider),
         ),

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../common/widgets/dossier.dart';
+import '../../device/services/uemb_api_client.dart';
 import '../../profile/models/android_profile.dart';
 import '../../profile/state/profile_providers.dart';
 
@@ -24,7 +25,7 @@ class AppCatalogScreen extends ConsumerWidget {
       body: profileAsync.when(
         loading: () => const AppLoadingView(),
         error: (e, _) => AppErrorView(
-          title: 'Could not load apps',
+          title: DeviceIdentityException.titleFor(e, 'Could not load apps'),
           message: e.toString(),
           onRetry: () => ref.invalidate(deviceProfileProvider),
         ),

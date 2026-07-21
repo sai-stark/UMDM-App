@@ -4,25 +4,31 @@ import 'package:flutter/foundation.dart';
 class AppConstants {
   AppConstants._();
 
-  // ── Backend defaults ─────────────────────────────────────────────────────
-  static const String defaultBackendUrl = 'http://192.168.75.37:8080/telemetry';
-  static const String defaultAgentHandoffUrl =
-      'http://192.168.75.37:8080/api/v1/agent/handoff';
-  static const String defaultUserDetailsBackendUrl =
-      'http://192.168.75.37:8080/api/v1/agent/user-details';
-  // ── UEM console API (profile + detailed device summary) ──────────────────
-  /// Base URL of the UEM backend REST API. Endpoint paths are appended to this
-  /// (e.g. `/android/profiles/{id}`, `/android/detailed-device-summary`).
-  static const String defaultUembBaseUrl = 'http://192.168.75.37:8090/uemb';
+  // ── Backend ──────────────────────────────────────────────────────────────
+  /// The one host every call goes to. Overridable via managed config
+  /// (`base_url`); no trailing slash.
+  static const String defaultBaseUrl = 'http://192.168.75.37:8080';
 
-  /// Backend UUID of the management profile applied to this device. Injected by
-  /// the DPC via managed config (`profile_id`); the sample value here lets the
-  /// screen resolve before that key is provisioned.
-  static const String defaultProfileId = '471edf02-dd53-4616-8df9-a77eceba41ed';
+  /// Endpoint paths, appended to the base URL. `{platform}` is substituted at
+  /// request time with `android` or `ios` — see `AppConfig.platformSegment`.
+  static const String agentHandoffPath = '/{platform}/device/agent/handoff';
+  static const String agentTelemetryPath = '/{platform}/device/agent/telemetry';
+  static const String deviceSummaryPath =
+      '/{platform}/detailed-device-summary';
 
-  /// Backend UUID of this device in the UEM console. Injected by the DPC via
-  /// managed config (`device_id`); the sample value is a stand-in until then.
-  static const String defaultDeviceId = 'c94d22c5-3da0-4c9e-9a2c-42380d913892';
+  /// The device's profile id is appended: `/{platform}/profiles/{id}`.
+  static const String profilesPath = '/{platform}/profiles';
+
+  /// Keystore alias of the hardware-backed DPoP keypair. Every call except the
+  /// handoff proves possession of this key, so the handoff and all subsequent
+  /// requests must agree on the alias.
+  static const String dpopKeyAlias = 'cdot_dpop_key_2026';
+
+  // Note: there are deliberately no default profile/device ids. The device id
+  // comes from the agent handoff and the profile id from the device summary it
+  // resolves; managed config (`device_id` / `profile_id`) may override either.
+  // When neither is available the screens surface an error rather than showing
+  // another device's data.
 
   static const int defaultPollingIntervalSec = 30;
   static const int minPollingIntervalSec = 10;

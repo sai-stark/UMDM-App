@@ -8,6 +8,7 @@ import 'package:intl/intl.dart';
 import '../../common/device_presentation.dart';
 import '../../common/widgets/dossier.dart';
 import '../models/device_summary.dart';
+import '../services/uemb_api_client.dart';
 import '../state/device_providers.dart';
 import '../state/device_summary_providers.dart';
 
@@ -27,7 +28,7 @@ class DeviceInfoScreen extends ConsumerWidget {
       body: summaryAsync.when(
         loading: () => const AppLoadingView(),
         error: (e, _) => AppErrorView(
-          title: 'Could not load device info',
+          title: DeviceIdentityException.titleFor(e, 'Could not load device info'),
           message: e.toString(),
           onRetry: () => ref.invalidate(deviceSummaryProvider),
         ),

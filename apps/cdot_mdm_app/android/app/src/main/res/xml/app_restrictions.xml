@@ -5,26 +5,38 @@
 -->
 <restrictions xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- Backend URL for telemetry POST -->
+    <!--
+        The one host every call goes to; no trailing slash. Endpoint paths are
+        fixed in the app and appended to this:
+            POST {base}/{platform}/device/agent/handoff
+            POST {base}/{platform}/device/agent/telemetry
+            GET  {base}/{platform}/detailed-device-summary?ids=
+            GET  {base}/{platform}/profiles/{id}
+        where {platform} is "android" or "ios".
+    -->
     <restriction
-        android:key="backend_url"
-        android:title="Telemetry Backend URL"
+        android:key="base_url"
+        android:title="Backend Base URL"
         android:restrictionType="string"
-        android:defaultValue="http://192.168.75.37:8080/telemetry" />
+        android:defaultValue="http://192.168.75.37:8080" />
 
-    <!-- Endpoint for the Phase 5 hardened agent handoff (DPoP token binding) -->
+    <!--
+        Optional identity overrides. Normally leave both empty: the device id
+        comes back from the agent handoff and the profile id is read off the
+        detailed device summary. Set them only to pin this install to a
+        specific record.
+    -->
     <restriction
-        android:key="agent_handoff_url"
-        android:title="Agent Handoff Backend URL"
+        android:key="device_id"
+        android:title="Device ID (override)"
         android:restrictionType="string"
-        android:defaultValue="http://192.168.75.37:8080/api/v1/agent/handoff" />
+        android:defaultValue="" />
 
-    <!-- Endpoint that returns the enrolled user's details (queried post Phase 4) -->
     <restriction
-        android:key="user_details_url"
-        android:title="User Details Backend URL"
+        android:key="profile_id"
+        android:title="Profile ID (override)"
         android:restrictionType="string"
-        android:defaultValue="http://192.168.75.37:8080/api/v1/agent/user-details" />
+        android:defaultValue="" />
 
     <!-- Auto-refresh polling interval in seconds [10–300] -->
     <restriction

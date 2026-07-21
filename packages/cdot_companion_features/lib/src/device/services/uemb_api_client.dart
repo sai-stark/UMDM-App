@@ -1,10 +1,13 @@
 import 'dart:convert';
 
+import 'package:cdot_security/cdot_security.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 
 import '../config/app_config.dart';
+import '../config/constants.dart';
 import 'network_log_service.dart';
+import 'payload_service.dart';
 
 /// Thin, read-only client for the UEM console REST API — the backend that
 /// serves the management profile and the detailed device summary.
@@ -13,36 +16,59 @@ import 'network_log_service.dart';
 /// models so each feature owns its own parsing. Every call is mirrored into
 /// [NetworkLogService] so it shows up in the debug Network Logs screen next to
 /// the telemetry traffic.
+///
+/// Like every call except the handoff, requests are DPoP-bound: a
+/// [DpopInterceptor] attaches `Authorization: DPoP <token>` plus a freshly
+/// signed `DPoP` proof, and replays once when the server demands a nonce.
 class UembApiClient {
   UembApiClient(this.config, {Dio? dio})
       : _dio = dio ??
             Dio(
               BaseOptions(
-                baseUrl: config.uembBaseUrl,
+                baseUrl: config.baseUrl,
                 connectTimeout: config.httpTimeout,
                 receiveTimeout: config.httpTimeout,
                 responseType: ResponseType.json,
               ),
-            );
+            ) {
+    if (_dio.interceptors.whereType<DpopInterceptor>().isEmpty) {
+      _dio.interceptors.add(
+        DpopInterceptor(
+          dio: _dio,
+          proofBuilder: DpopProofBuilder(
+            keystore: KeystoreService(),
+            keyAlias: AppConstants.dpopKeyAlias,
+          ),
+          nonceCache: DpopNonceCache(),
+          // Prefer the DPoP-bound access token minted by the handoff; fall
+          // back to the enrollment token the DPC pushed via managed config.
+          accessTokenProvider: () async =>
+              PayloadService.accessToken ?? config.authToken,
+        ),
+      );
+    }
+  }
 
   final AppConfig config;
   final Dio _dio;
 
-  /// `GET /android/profiles/{profileId}` → the full [AndroidProfile] JSON.
+  /// `GET /{platform}/profiles/{profileId}` → the full [AndroidProfile] JSON.
   Future<Map<String, dynamic>> getProfile(String profileId) async {
-    final data = await _getJson('/android/profiles/$profileId');
+    final data = await _getJson(
+      '${config.path(AppConstants.profilesPath)}/$profileId',
+    );
     return _asMap(data);
   }
 
-  /// `GET /android/detailed-device-summary?pageNumber&pageSize&ids` → the paged
-  /// summary envelope (`{page, content: [...]}`).
+  /// `GET /{platform}/detailed-device-summary?pageNumber&pageSize&ids` → the
+  /// paged summary envelope (`{page, content: [...]}`).
   Future<Map<String, dynamic>> getDetailedDeviceSummary(
     String deviceId, {
     int pageNumber = 0,
     int pageSize = 1,
   }) async {
     final data = await _getJson(
-      '/android/detailed-device-summary',
+      config.path(AppConstants.deviceSummaryPath),
       query: {
         'pageNumber': pageNumber,
         'pageSize': pageSize,
@@ -58,10 +84,17 @@ class UembApiClient {
     String path, {
     Map<String, dynamic>? query,
   }) async {
-    final token = config.authToken;
     final headers = <String, String>{
       'Accept': 'application/json',
-      if (token != null && token.isNotEmpty) 'Authorization': 'Bearer $token',
+    };
+
+    // `Authorization` / `DPoP` are added by the interceptor after this point,
+    // so the log records them as placeholders rather than omitting them.
+    final token = PayloadService.accessToken ?? config.authToken;
+    final loggedHeaders = <String, String>{
+      ...headers,
+      if (token != null && token.isNotEmpty) 'Authorization': 'DPoP ******',
+      'DPoP': '<proof jwt>',
     };
 
     final logger = NetworkLogService.instance;
@@ -69,7 +102,7 @@ class UembApiClient {
     final logId = logger.beginCall(
       method: 'GET',
       url: url,
-      requestHeaders: _redact(headers),
+      requestHeaders: loggedHeaders,
     );
     final stopwatch = Stopwatch()..start();
 
@@ -111,7 +144,7 @@ class UembApiClient {
   }
 
   String _resolve(String path, Map<String, dynamic>? query) {
-    final base = '${config.uembBaseUrl}$path';
+    final base = '${config.baseUrl}$path';
     if (query == null || query.isEmpty) return base;
     final qs = query.entries
         .map(
@@ -120,15 +153,6 @@ class UembApiClient {
         )
         .join('&');
     return '$base?$qs';
-  }
-
-  /// Never log a bearer token verbatim.
-  Map<String, String> _redact(Map<String, String> headers) {
-    if (!headers.containsKey('Authorization')) return headers;
-    return {
-      ...headers,
-      'Authorization': 'Bearer ******',
-    };
   }
 
   Map<String, dynamic> _asMap(Object? data) {
@@ -140,6 +164,45 @@ class UembApiClient {
     }
     throw const UembApiException('Unexpected response shape');
   }
+}
+
+/// Raised when the device or profile id a screen needs could not be resolved —
+/// the handoff did not return one and the DPC pushed none either.
+///
+/// [toString] is the message verbatim (no exception-class prefix) because the
+/// error views render it straight to the user.
+class DeviceIdentityException implements Exception {
+  const DeviceIdentityException(this.title, this.message);
+
+  /// Short headline for the error view — a missing id is not a network fault,
+  /// so screens show this instead of their generic "could not load" title.
+  final String title;
+
+  final String message;
+
+  /// The device is not yet registered with the console.
+  static const DeviceIdentityException noDeviceId = DeviceIdentityException(
+    'Device not registered yet',
+    "This device isn't registered with the management console yet. "
+    'It registers automatically once enrollment finishes — pull to refresh '
+    'in a moment, or contact your IT administrator if this keeps happening.',
+  );
+
+  /// The device is known, but no management profile is attached to it.
+  static const DeviceIdentityException noProfileId = DeviceIdentityException(
+    'No profile assigned',
+    'No management profile is assigned to this device yet. '
+    'Your IT administrator needs to assign one before policy details can be '
+    'shown here.',
+  );
+
+  /// The headline to show for [error]: this exception's own [title] when it is
+  /// one, otherwise the screen's [fallback].
+  static String titleFor(Object error, String fallback) =>
+      error is DeviceIdentityException ? error.title : fallback;
+
+  @override
+  String toString() => message;
 }
 
 /// Raised when a UEM API call fails or returns a non-2xx status.

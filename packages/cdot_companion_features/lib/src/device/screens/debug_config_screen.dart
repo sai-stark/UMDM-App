@@ -1,8 +1,6 @@
 import 'package:cdot_design_system/cdot_design_system.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../config/app_config.dart';
-import '../services/mdm_config_service.dart';
 import '../state/device_providers.dart';
 
 class DebugConfigScreen extends ConsumerStatefulWidget {
@@ -23,7 +21,7 @@ class _DebugConfigScreenState extends ConsumerState<DebugConfigScreen> {
       ref.invalidate(mdmConfigProvider);
       final fresh = await ref.read(mdmConfigProvider.future);
       if (!mounted) return;
-      _toast('Managed configuration synced: ${fresh.backendUrl}');
+      _toast('Managed configuration synced: ${fresh.baseUrl}');
     } catch (e) {
       if (!mounted) return;
       _toast('Sync failed: $e');

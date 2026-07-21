@@ -1,4 +1,7 @@
-// Data transfer objects for the device telemetry section of the JSON payload.
+// Value objects for the device telemetry shown on the Device screens.
+//
+// These are display models only — the telemetry payload carries location data
+// alone, so nothing here is serialised to JSON.
 
 class DeviceInfo {
   // Android
@@ -24,26 +27,6 @@ class DeviceInfo {
     this.serialNumber,
     this.playIntegrityToken,
   });
-
-  Map<String, dynamic> toJson(bool isAndroid) {
-    if (isAndroid) {
-      return {
-        'brand': brand,
-        'model': model,
-        'manufacturer': manufacturer,
-        'hardware': hardware,
-        'serial_number': serialNumber,
-        'play_integrity_token': playIntegrityToken,
-      };
-    } else {
-      return {
-        'name': name,
-        'model': model,
-        'localized_model': localizedModel,
-        'serial_number': serialNumber,
-      };
-    }
-  }
 }
 
 class OsInfo {
@@ -60,23 +43,6 @@ class OsInfo {
     this.kernelVersion,
     this.systemName,
   });
-
-  Map<String, dynamic> toJson(bool isAndroid) {
-    if (isAndroid) {
-      return {
-        'version': version,
-        'sdk': sdk,
-        'build_number': buildNumber,
-        'kernel_version': kernelVersion,
-      };
-    } else {
-      return {
-        'version': version,
-        'build_number': buildNumber,
-        'system_name': systemName,
-      };
-    }
-  }
 }
 
 class BatteryInfo {
@@ -91,18 +57,6 @@ class BatteryInfo {
     this.health,
     this.temperature,
   });
-
-  Map<String, dynamic> toJson(bool isAndroid) {
-    final map = <String, dynamic>{
-      'level': level,
-      'status': status,
-    };
-    if (isAndroid) {
-      map['health'] = health;
-      map['temperature'] = temperature;
-    }
-    return map;
-  }
 }
 
 class StorageInfo {
@@ -146,7 +100,7 @@ class DisplayInfo {
   });
 }
 
-/// The full device telemetry snapshot shown on Device screen and included in payload.
+/// The full device snapshot shown on the Device screens.
 class DeviceSnapshot {
   final bool isAndroid;
   final DeviceInfo deviceInfo;
@@ -165,10 +119,4 @@ class DeviceSnapshot {
     required this.appInfo,
     required this.displayInfo,
   });
-
-  Map<String, dynamic> toPayloadJson() => {
-        'device': deviceInfo.toJson(isAndroid),
-        'os': osInfo.toJson(isAndroid),
-        'battery': batteryInfo.toJson(isAndroid),
-      };
 }

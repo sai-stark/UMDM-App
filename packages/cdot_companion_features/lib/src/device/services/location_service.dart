@@ -11,6 +11,26 @@ enum LocationPermissionStatus {
   serviceDisabled,
 }
 
+extension LocationPermissionStatusWire on LocationPermissionStatus {
+  /// snake_case name sent as `location_status` in the telemetry payload, so
+  /// the backend can tell "no fix because the user said no" apart from "no fix
+  /// because the GPS hasn't locked on yet".
+  String get wireName {
+    switch (this) {
+      case LocationPermissionStatus.notDetermined:
+        return 'not_determined';
+      case LocationPermissionStatus.granted:
+        return 'granted';
+      case LocationPermissionStatus.denied:
+        return 'denied';
+      case LocationPermissionStatus.deniedForever:
+        return 'denied_forever';
+      case LocationPermissionStatus.serviceDisabled:
+        return 'service_disabled';
+    }
+  }
+}
+
 /// Wraps geolocator to provide permission management and position acquisition.
 class LocationService {
   /// Check current permission + service status without requesting anything.

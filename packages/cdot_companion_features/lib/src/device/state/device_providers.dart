@@ -5,9 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../config/app_config.dart';
-import '../models/device_payload.dart';
-import '../services/battery_service.dart';
-import '../services/device_service.dart';
+import '../models/geo_payload.dart';
 import '../services/location_service.dart';
 import '../services/mdm_config_service.dart';
 import '../services/payload_service.dart';
@@ -61,8 +59,6 @@ class TrackingSyncController {
   Timer? _watchdogTimer;
   bool _isRunning = false;
 
-  final _deviceService = DeviceService();
-  final _batteryService = BatteryService();
   final _locationService = LocationService();
 
   TrackingSyncController(this.config) {
@@ -106,31 +102,31 @@ class TrackingSyncController {
 
   Future<void> _syncNow() async {
     try {
+      // A denied permission is not a reason to stop reporting: we still post
+      // on schedule, and `location_status` in the payload explains the missing
+      // coordinates.
       final status = await _locationService.checkStatus();
-      if (status != LocationPermissionStatus.granted) return;
 
-      final geo = await _locationService.getCurrentPosition(
-        enableGeocoding: config.enableGeocoding,
-      );
-
-      final deviceSnapshot = await _deviceService.collect(
-        collectSerial: config.collectSerial,
-      );
-      final battery = await _batteryService.collect();
-      
-      final mergedSnapshot = DeviceSnapshot(
-        isAndroid: deviceSnapshot.isAndroid,
-        deviceInfo: deviceSnapshot.deviceInfo,
-        osInfo: deviceSnapshot.osInfo,
-        batteryInfo: battery,
-        storageInfo: deviceSnapshot.storageInfo,
-        appInfo: deviceSnapshot.appInfo,
-        displayInfo: deviceSnapshot.displayInfo,
-      );
+      GeoData? geo;
+      if (status == LocationPermissionStatus.granted) {
+        try {
+          geo = await _locationService.getCurrentPosition(
+            enableGeocoding: config.enableGeocoding,
+          );
+        } catch (e) {
+          debugPrint('[TrackingSync] location fix failed ($e) — posting without geo_data.');
+        }
+      } else {
+        debugPrint('[TrackingSync] location ${status.wireName} — posting without geo_data.');
+      }
 
       final payloadService = PayloadService(config);
-      final payload = payloadService.buildPayload(device: mergedSnapshot, geo: geo);
-      
+      final payload = payloadService.buildPayload(
+        geo: geo,
+        locationStatus: status,
+      );
+
+
       await payloadService.post(payload);
     } catch (e) {
       debugPrint('[TrackingSync] telemetry sync failed: $e');

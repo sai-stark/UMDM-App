@@ -11,6 +11,7 @@ import 'package:flutter/foundation.dart';
 class DeviceSummary {
   const DeviceSummary({
     required this.id,
+    this.profileId,
     this.platform,
     this.name,
     this.serialNo,
@@ -34,6 +35,11 @@ class DeviceSummary {
   });
 
   final String id;
+
+  /// UUID of the management profile applied to this device. This is what the
+  /// profile lookup is keyed on — the app no longer carries a hardcoded id.
+  final String? profileId;
+
   final String? platform;
   final String? name;
   final String? serialNo;
@@ -68,6 +74,13 @@ class DeviceSummary {
   factory DeviceSummary.fromJson(Map<String, dynamic> json) {
     return DeviceSummary(
       id: json['id'] as String? ?? '',
+      // The backend has used a few spellings for the applied-profile id.
+      profileId: _firstString(json, const [
+        'profileId',
+        'profile_id',
+        'aerProfileId',
+        'policyId',
+      ]),
       platform: json['platform'] as String?,
       name: json['name'] as String?,
       serialNo: json['serialNo'] as String?,
@@ -348,6 +361,15 @@ class DeviceDisplayInfo {
 }
 
 // ── shared parse helpers ─────────────────────────────────────────────────────
+
+/// First non-empty string among [keys], or null when the backend omits them all.
+String? _firstString(Map<String, dynamic> json, List<String> keys) {
+  for (final key in keys) {
+    final value = json[key];
+    if (value is String && value.isNotEmpty) return value;
+  }
+  return null;
+}
 
 DateTime? _parseDate(Object? value) {
   if (value is! String) return null;

@@ -1,25 +1,21 @@
+import 'dart:io' show Platform;
+
 import 'constants.dart';
 
 /// Runtime configuration, optionally sourced from MDM managed app config.
 /// When MDM config is unavailable, all fields fall back to [AppConstants] defaults.
 class AppConfig {
-  /// Endpoint the periodic telemetry payloads are POSTed to.
-  final String backendUrl;
+  /// The one host every call goes to. Endpoint paths from [AppConstants] are
+  /// appended to it — see [endpoint].
+  final String baseUrl;
 
-  /// Endpoint for the Phase 5 hardened agent handoff (DPoP token binding).
-  final String agentHandoffUrl;
+  /// Backend UUID of the management profile applied to this device, when the
+  /// DPC pushes one. Normally null — the id is read off the device summary.
+  final String? profileId;
 
-  /// Endpoint that returns the enrolled user's details (queried post Phase 4).
-  final String userDetailsBackendUrl;
-
-  /// Base URL of the UEM console REST API (profile + detailed device summary).
-  final String uembBaseUrl;
-
-  /// Backend UUID of the management profile applied to this device.
-  final String profileId;
-
-  /// Backend UUID of this device in the UEM console.
-  final String deviceId;
+  /// Backend UUID of this device in the UEM console, when the DPC pushes one.
+  /// Normally null — the id is returned by the agent handoff.
+  final String? deviceId;
 
   final int pollingIntervalSec;
   final bool autoRefreshEnabled;
@@ -57,12 +53,9 @@ class AppConfig {
       (authToken?.isNotEmpty ?? false);
 
   const AppConfig({
-    required this.backendUrl,
-    required this.agentHandoffUrl,
-    required this.userDetailsBackendUrl,
-    required this.uembBaseUrl,
-    required this.profileId,
-    required this.deviceId,
+    required this.baseUrl,
+    this.profileId,
+    this.deviceId,
     required this.pollingIntervalSec,
     required this.autoRefreshEnabled,
     required this.httpTimeoutSec,
@@ -79,12 +72,7 @@ class AppConfig {
   });
 
   factory AppConfig.defaults() => const AppConfig(
-        backendUrl: AppConstants.defaultBackendUrl,
-        agentHandoffUrl: AppConstants.defaultAgentHandoffUrl,
-        userDetailsBackendUrl: AppConstants.defaultUserDetailsBackendUrl,
-        uembBaseUrl: AppConstants.defaultUembBaseUrl,
-        profileId: AppConstants.defaultProfileId,
-        deviceId: AppConstants.defaultDeviceId,
+        baseUrl: AppConstants.defaultBaseUrl,
         pollingIntervalSec: AppConstants.defaultPollingIntervalSec,
         autoRefreshEnabled: AppConstants.defaultAutoRefreshEnabled,
         httpTimeoutSec: AppConstants.defaultHttpTimeoutSec,
@@ -118,16 +106,11 @@ class AppConfig {
             .clamp(0, AppConstants.maxRetryCount);
 
     return AppConfig(
-      backendUrl:
-          map['backend_url'] as String? ?? AppConstants.defaultBackendUrl,
-      agentHandoffUrl: map['agent_handoff_url'] as String? ??
-          AppConstants.defaultAgentHandoffUrl,
-      userDetailsBackendUrl: map['user_details_url'] as String? ??
-          AppConstants.defaultUserDetailsBackendUrl,
-      uembBaseUrl:
-          map['uemb_base_url'] as String? ?? AppConstants.defaultUembBaseUrl,
-      profileId: map['profile_id'] as String? ?? AppConstants.defaultProfileId,
-      deviceId: map['device_id'] as String? ?? AppConstants.defaultDeviceId,
+      baseUrl: _stripTrailingSlash(
+        _nonEmpty(map['base_url'] as String?) ?? AppConstants.defaultBaseUrl,
+      ),
+      profileId: _nonEmpty(map['profile_id'] as String?),
+      deviceId: _nonEmpty(map['device_id'] as String?),
       pollingIntervalSec: clampedInterval,
       autoRefreshEnabled: map['auto_refresh_enabled'] as bool? ??
           AppConstants.defaultAutoRefreshEnabled,
@@ -153,17 +136,47 @@ class AppConfig {
   static String? _nonEmpty(String? v) =>
       (v == null || v.trim().isEmpty) ? null : v.trim();
 
+  /// Endpoint paths carry their own leading slash, so the base must not end
+  /// in one.
+  static String _stripTrailingSlash(String url) =>
+      url.endsWith('/') ? url.substring(0, url.length - 1) : url;
+
   Duration get httpTimeout => Duration(seconds: httpTimeoutSec);
   Duration get pollingInterval => Duration(seconds: pollingIntervalSec);
 
+  // ── Endpoint resolution ────────────────────────────────────────────────
+  /// The `{platform}` path segment every endpoint is prefixed with.
+  static String get platformSegment => Platform.isIOS ? 'ios' : 'android';
+
+  /// Substitutes `{platform}` in a path. Paths without the placeholder pass
+  /// through untouched.
+  static String withPlatform(String path) =>
+      path.replaceAll('{platform}', platformSegment);
+
+  /// Platform-resolved path for [path], relative to [baseUrl].
+  String path(String path) => withPlatform(path);
+
+  /// Absolute URL for the endpoint at [path].
+  String endpoint(String path) => '$baseUrl${withPlatform(path)}';
+
+  /// `POST {base}/{platform}/device/agent/handoff`
+  String get agentHandoffUrl => endpoint(AppConstants.agentHandoffPath);
+
+  /// `POST {base}/{platform}/device/agent/telemetry`
+  String get agentTelemetryUrl => endpoint(AppConstants.agentTelemetryPath);
+
   /// Ordered key/value view used by the Debug Config screen.
   List<MapEntry<String, String>> toDebugEntries() => [
-        MapEntry('telemetry_backend_url', backendUrl),
+        MapEntry('base_url', baseUrl),
         MapEntry('agent_handoff_url', agentHandoffUrl),
-        MapEntry('user_details_url', userDetailsBackendUrl),
-        MapEntry('uemb_base_url', uembBaseUrl),
-        MapEntry('profile_id', profileId),
-        MapEntry('device_id', deviceId),
+        MapEntry('agent_telemetry_url', agentTelemetryUrl),
+        MapEntry(
+          'detailed_device_summary_url',
+          endpoint(AppConstants.deviceSummaryPath),
+        ),
+        MapEntry('profiles_url', '${endpoint(AppConstants.profilesPath)}/{id}'),
+        MapEntry('profile_id', profileId ?? '(not set)'),
+        MapEntry('device_id', deviceId ?? '(not set)'),
         MapEntry('polling_interval_sec', pollingIntervalSec.toString()),
         MapEntry('auto_refresh_enabled', autoRefreshEnabled.toString()),
         MapEntry('http_timeout_sec', httpTimeoutSec.toString()),

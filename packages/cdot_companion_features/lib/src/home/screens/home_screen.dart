@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../common/device_presentation.dart';
 import '../../common/widgets/dossier.dart';
 import '../../device/models/device_summary.dart';
+import '../../device/services/uemb_api_client.dart';
 import '../../device/state/device_summary_providers.dart';
 import '../../profile/models/android_profile.dart';
 import '../../profile/state/profile_providers.dart';
@@ -71,7 +72,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             children: [
               SizedBox(height: MediaQuery.of(context).size.height * 0.2),
               AppErrorView(
-                title: 'Could not reach your device record',
+                title: DeviceIdentityException.titleFor(e, 'Could not reach your device record'),
                 message: e.toString(),
                 onRetry: () => ref.invalidate(deviceSummaryProvider),
               ),

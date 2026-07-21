@@ -81,6 +81,12 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           // enrollment flag so the redirect drops straight into the dashboard.
           onSkip: () {
             ref.read(enrollmentCompleteProvider.notifier).state = true;
+            // Kick the handshake off here rather than leaving it to the
+            // conditional `ref.watch` in CdotMdmApp. Skipping enrollment must
+            // still produce a real handoff — it is what resolves the deviceId
+            // the dashboard screens are keyed on.
+            debugPrint('[Router] Enrollment skipped (debug) — starting agent handshake.');
+            ref.read(agentHandshakeProvider);
             context.go(RouteNames.home);
           },
         ),

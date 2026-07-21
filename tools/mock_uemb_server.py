@@ -1,11 +1,19 @@
 #!/usr/bin/env python3
-"""Mock UEM console API for the CDOT UMDM app.
+"""Mock backend for the CDOT UMDM app.
 
-Serves the two read-only endpoints the app needs while the real backend
-(https://cmdm.cdot.in/uemb) is returning 502:
+Serves all four endpoints the app calls, off one host, while the real backend
+is unavailable. `{platform}` is `android` or `ios`, matching whichever client
+is calling:
 
-    GET /uemb/android/profiles/{id}
-    GET /uemb/android/detailed-device-summary?pageNumber=&pageSize=&ids=
+    POST /{platform}/device/agent/handoff
+    POST /{platform}/device/agent/telemetry
+    GET  /{platform}/detailed-device-summary?pageNumber=&pageSize=&ids=
+    GET  /{platform}/profiles/{id}
+
+The handoff returns the `deviceId` the app then uses for the summary call; the
+summary carries the `profileId` used for the profile call. Nothing is
+hardcoded on the client side any more — if an id can't be resolved the app
+shows an error rather than falling back to a sample.
 
 Zero dependencies — Python 3.8+ standard library only.
 
@@ -14,18 +22,18 @@ Run:
     python3 tools/mock_uemb_server.py --port 9000
 
 Point the app at it by overriding the base URL (no trailing slash), either:
-  • managed config key  uemb_base_url  = http://<host>:8090/uemb
-  • or AppConstants.defaultUembBaseUrl in
+  • managed config key  base_url  = http://<host>:8090
+  • or AppConstants.defaultBaseUrl in
     packages/cdot_companion_features/lib/src/device/config/constants.dart
 
 Host to use:
-  • Android emulator            -> http://10.0.2.2:8090/uemb
-  • iOS simulator              -> http://127.0.0.1:8090/uemb
-  • Physical device (same Wi-Fi) -> http://<your-LAN-ip>:8090/uemb
+  • Android emulator             -> http://10.0.2.2:8090
+  • iOS simulator                -> http://127.0.0.1:8090
+  • Physical device (same Wi-Fi)  -> http://<your-LAN-ip>:8090
 
-The app sends no auth right now, so this server ignores Authorization.
-Whatever profile_id / device_id the app requests is echoed back into the
-response body, so it always matches what the app asked for.
+A legacy `/uemb` prefix on the GET paths is still tolerated. Authorization
+and DPoP headers are ignored. Whatever profile_id / device_id the app requests
+is echoed back into the response body, so it always matches what it asked for.
 """
 
 from __future__ import annotations
@@ -46,6 +54,11 @@ PROFILE = json.loads(r'''
 DEVICE = json.loads(r'''
 {"platform":"Android","id":"c94d22c5-3da0-4c9e-9a2c-42380d913892","name":"enterprises/LC0123rq7u/devices/30c36749dc467d69","serialNo":"35091FDH2001V3","deviceUser":"enterprises/LC0123rq7u/users/113126822327673872752","enrollmentTime":"2026-07-16T13:41:13.893Z","status":"ONLINE","androidVersion":"16","apiLevel":36,"ownership":"COMPANY_OWNED","managementMode":"DEVICE_OWNER","policyCompliant":true,"aerProfileName":"enterprises/LC0123rq7u/policies/fmd1","securityPosture":"SECURE","modelInfo":{"deviceType":"SMART_PHONE","productName":"panther","manufacturer":"google","modelName":"Pixel 7"},"opSysInfo":{"osType":"ANDROID","name":"Android","version":"16","fullVersion":"CP1A.260405.005"},"hardwareInfo":{"brand":"google","model":"Pixel 7","hardware":"panther","manufacturer":"Google","serialNumber":"35091FDH2001V3","deviceBasebandVersion":"g5300q-251202-260127-B-14784800,g5300q-251202-260127-B-14784800","euiccChipInfo":[{"eid":"89033023427100000000009965254504"}]},"memoryInfo":{"totalRam":7826784256,"totalInternalStorage":1060671488,"ramUsed":3653132288,"ramUsedPercent":46,"externalStorageTotal":118015217664,"externalStorageFree":109734612992},"powerManagementInfo":{"batteryLevel":53,"isCharging":false,"isBatteryLow":false},"softwareInfo":{"androidVersion":"16","androidBuildNumber":"CP1A.260405.005","androidBuildTime":"2026-03-10T07:24:40Z","securityPatchLevel":"2026-04-05","bootloaderVersion":"cloudripper-16.4-14540572","deviceKernelVersion":"6.1.145-android14-11-gfa1d6308d1fe-ab14691759","primaryLanguageCode":"en-IN","androidDevicePolicyVersionName":"161.45.0 (10772060)","androidDevicePolicyVersionCode":10772060,"systemUpdateInfo":{"updateStatus":"UNKNOWN_UPDATE_AVAILABLE","updateReceivedTime":"2026-07-16T21:28:10.063Z"},"deviceBuildSignature":"f76b29d3728db38bf9368ebdaf6d3c3065e1f15019cf952d85d5fa0bfc4a0b24"},"networkInfo":{"imei":"358287587279028","wifiMacAddress":"24:95:2f:62:14:4f","networkOperatorName":"AirTel","telephonyInfos":[{"iccId":"8991000908565760291","carrierName":"airtel","activationState":"ACTIVATED","configMode":"USER_CONFIGURED"}]},"nonComplianceDetails":[{"packageName":"com.cdotb.umdm.launcher","settingName":"applications","fieldPath":"applications[1].permissionGrants","nonComplianceReason":"API_LEVEL"},{"packageName":"com.cdotb.umdm.launcher","settingName":"applications","fieldPath":"applications[1].permissionGrants","nonComplianceReason":"API_LEVEL"},{"packageName":"com.cdotb.umdm.launcher","settingName":"applications","fieldPath":"applications[1].permissionGrants","nonComplianceReason":"API_LEVEL"},{"packageName":"com.cdotb.umdm.launcher","settingName":"applications","fieldPath":"applications[1].permissionGrants","nonComplianceReason":"API_LEVEL"},{"settingName":"bluetoothContactSharingDisabled","nonComplianceReason":"MANAGEMENT_MODE"}],"displays":[{"name":"Built-in Screen","refreshRate":90,"state":"OFF","width":1080,"height":2400,"density":420}],"defaultApplicationInfo":[]}
 ''')
+
+
+# The app reads the applied profile's UUID off the device summary rather than
+# from a hardcoded constant, so the canned device must carry it.
+DEVICE["profileId"] = PROFILE["id"]
 
 
 def _now() -> str:
@@ -73,14 +86,14 @@ class Handler(BaseHTTPRequestHandler):
         path = parsed.path.rstrip("/")
         query = parse_qs(parsed.query)
 
-        if "/android/profiles/" in path:
+        if "/profiles/" in path:
             profile_id = path.rsplit("/", 1)[-1]
             body = dict(PROFILE)
             if profile_id:
                 body["id"] = profile_id  # echo requested id back
             return self._json(200, body)
 
-        if path.endswith("/android/detailed-device-summary"):
+        if path.endswith("/detailed-device-summary"):
             return self._device_summary(query)
 
         if path in ("", "/health", "/uemb"):
@@ -88,7 +101,48 @@ class Handler(BaseHTTPRequestHandler):
 
         return self._json(404, {"error": "not found", "path": self.path})
 
+    def do_POST(self) -> None:  # noqa: N802 (stdlib naming)
+        path = urlparse(self.path).path.rstrip("/")
+        body = self._read_body()
+
+        if path.endswith("/device/agent/handoff"):
+            return self._handoff(body)
+
+        if path.endswith("/device/agent/telemetry"):
+            print(f"[{_now()}] telemetry accepted: {json.dumps(body)[:400]}")
+            return self._json(200, {"status": "accepted"})
+
+        return self._json(404, {"error": "not found", "path": self.path})
+
     # ── responses ────────────────────────────────────────────────────────────
+    def _handoff(self, body: dict) -> None:
+        """Mint fake DPoP-bound tokens and hand back the device UUID.
+
+        The app keys every console call off the returned `deviceId`, so this
+        returns the same id the canned device summary carries.
+        """
+        print(f"[{_now()}] handoff for agent_uuid={body.get('agent_uuid')}")
+        self._json(
+            200,
+            {
+                "accessToken": "eyJhbGciOi...<device_access_jwt>",
+                "refreshToken": "eyJhbGciOi...<device_refresh_jwt>",
+                "expiresIn": 300,
+                "tokenType": "DPoP",
+                "dpopPublicKeyHash": "0ZcOCORZNYy-DWbCjDJaJEMyDRW8wgPd",
+                "deviceId": DEVICE["id"],
+            },
+        )
+
+    def _read_body(self) -> dict:
+        length = int(self.headers.get("Content-Length") or 0)
+        if not length:
+            return {}
+        try:
+            return json.loads(self.rfile.read(length).decode("utf-8"))
+        except (ValueError, UnicodeDecodeError):
+            return {}
+
     def _device_summary(self, query: dict) -> None:
         ids = query.get("ids", [""])[0]
         try:
@@ -128,20 +182,22 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def main() -> None:
-    ap = argparse.ArgumentParser(description="Mock UEM console API")
+    ap = argparse.ArgumentParser(description="Mock CDOT UMDM backend")
     ap.add_argument("--host", default="0.0.0.0", help="bind address")
     ap.add_argument("--port", type=int, default=8090, help="port (default 8090)")
     args = ap.parse_args()
 
     httpd = ThreadingHTTPServer((args.host, args.port), Handler)
     ip = _lan_ip()
-    print("Mock UEM API listening — point the app's uemb_base_url at:")
-    print(f"    Android emulator : http://10.0.2.2:{args.port}/uemb")
-    print(f"    iOS simulator    : http://127.0.0.1:{args.port}/uemb")
-    print(f"    Physical device  : http://{ip}:{args.port}/uemb")
-    print("Endpoints:")
-    print("    GET /uemb/android/profiles/{id}")
-    print("    GET /uemb/android/detailed-device-summary?ids={id}")
+    print("Mock backend listening — point the app's base_url at:")
+    print(f"    Android emulator : http://10.0.2.2:{args.port}")
+    print(f"    iOS simulator    : http://127.0.0.1:{args.port}")
+    print(f"    Physical device  : http://{ip}:{args.port}")
+    print("Endpoints ({platform} = android | ios):")
+    print("    POST /{platform}/device/agent/handoff")
+    print("    POST /{platform}/device/agent/telemetry")
+    print("    GET  /{platform}/detailed-device-summary?ids={id}")
+    print("    GET  /{platform}/profiles/{id}")
     print("Ctrl-C to stop.\n")
     try:
         httpd.serve_forever()

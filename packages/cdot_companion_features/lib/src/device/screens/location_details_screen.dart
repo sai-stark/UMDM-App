@@ -6,10 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../config/app_config.dart';
 import '../config/constants.dart';
-import '../models/device_payload.dart';
 import '../models/geo_payload.dart';
-import '../services/battery_service.dart';
-import '../services/device_service.dart';
 import '../services/location_service.dart';
 import '../services/payload_service.dart';
 import '../state/device_providers.dart';
@@ -36,8 +33,6 @@ class LocationDetailsScreen extends ConsumerStatefulWidget {
 class _LocationDetailsScreenState extends ConsumerState<LocationDetailsScreen>
     with WidgetsBindingObserver {
   final LocationService _locationService = LocationService();
-  final DeviceService _deviceService = DeviceService();
-  final BatteryService _batteryService = BatteryService();
 
   _LocationScreenState _state = _LocationScreenState.permissionPending;
   GeoData? _lastGeoData;
@@ -173,22 +168,12 @@ class _LocationDetailsScreenState extends ConsumerState<LocationDetailsScreen>
 
   Future<void> _postPayload(GeoData geo) async {
     try {
-      final deviceSnapshot = await _deviceService.collect(
-        collectSerial: _config?.collectSerial ?? false,
-      );
-      final battery = await _batteryService.collect();
-      final mergedSnapshot = DeviceSnapshot(
-        isAndroid: deviceSnapshot.isAndroid,
-        deviceInfo: deviceSnapshot.deviceInfo,
-        osInfo: deviceSnapshot.osInfo,
-        batteryInfo: battery,
-        storageInfo: deviceSnapshot.storageInfo,
-        appInfo: deviceSnapshot.appInfo,
-        displayInfo: deviceSnapshot.displayInfo,
-      );
-
       final payloadService = PayloadService(_config ?? AppConfig.defaults());
-      final payload = payloadService.buildPayload(device: mergedSnapshot, geo: geo);
+      // Only reached with a fix in hand, so the permission is granted.
+      final payload = payloadService.buildPayload(
+        geo: geo,
+        locationStatus: LocationPermissionStatus.granted,
+      );
       
       final result = await payloadService.post(payload);
       

@@ -5,9 +5,9 @@ import 'package:flutter/foundation.dart';
 import 'package:cdot_security/cdot_security.dart';
 import '../config/app_config.dart';
 import '../config/constants.dart';
-import '../models/device_payload.dart';
 import '../models/geo_payload.dart';
 import 'device_service.dart';
+import 'location_service.dart';
 import 'network_log_service.dart';
 
 enum PostResult { success, retryExhausted, configError, unauthorized }
@@ -26,6 +26,13 @@ class PayloadService {
   static DateTime? _lastRequestTime;
   static VoidCallback? onSessionExpired;
 
+  // Session facts returned alongside the tokens by the handoff.
+  static String? _deviceId;
+  static String? _agentUuid;
+  static int? _expiresInSec;
+  static String? _tokenType;
+  static String? _dpopPublicKeyHash;
+
   // Guards against overlapping handshake runs (e.g. startup bootstrap racing
   // with a lazy telemetry post that also needs a token).
   static bool _handoffInFlight = false;
@@ -34,6 +41,23 @@ class PayloadService {
   static String? get refreshToken => _refreshToken;
   static bool get isSessionExpired => _sessionExpired;
   static DateTime? get lastRequestTime => _lastRequestTime;
+
+  /// Backend UUID of this device, as returned by the handoff. Null until the
+  /// handshake completes; callers fall back to `AppConfig.deviceId`.
+  static String? get deviceId =>
+      (_deviceId != null && _deviceId!.isNotEmpty) ? _deviceId : null;
+
+  /// The `agent_uuid` presented in the most recent handoff.
+  static String? get agentUuid => _agentUuid;
+
+  /// Access-token lifetime advertised by the handoff, in seconds.
+  static int? get expiresInSec => _expiresInSec;
+
+  /// Token scheme advertised by the handoff (e.g. `DPoP`).
+  static String? get tokenType => _tokenType;
+
+  /// JWK thumbprint the issued tokens are bound to.
+  static String? get dpopPublicKeyHash => _dpopPublicKeyHash;
 
   static void updateLastRequestTime() {
     _lastRequestTime = DateTime.now();
@@ -44,6 +68,11 @@ class PayloadService {
     _refreshToken = null;
     _sessionExpired = false;
     _lastRequestTime = null;
+    _deviceId = null;
+    _agentUuid = null;
+    _expiresInSec = null;
+    _tokenType = null;
+    _dpopPublicKeyHash = null;
   }
 
   /// Runs the post-enrollment agent handshake — Phases 3 → 4 → 5 of the
@@ -70,7 +99,7 @@ class PayloadService {
       // ── Phase 3: Hardware Key Generation & State Publishing ─────────────
       debugPrint('[Handshake] ── Phase 3: Hardware Key Generation & State Publishing ──');
       final keystore = KeystoreService();
-      const keyAlias = 'cdot_dpop_key_2026';
+      const keyAlias = AppConstants.dpopKeyAlias;
 
       // 3.1  Hardware-backed DPoP keypair (Android Keystore).
       final exists = await keystore.keyExists(keyAlias);
@@ -117,17 +146,6 @@ class PayloadService {
         integrityToken = 'debug_attestation_placeholder';
       }
 
-      // ── User details lookup (post Phase 4) ──────────────────────────────
-      // Best-effort: query the configured User Details backend and log what it
-      // returns. Informational only for now — not consumed by the handoff.
-      try {
-        debugPrint('[Handshake] [User Details] → GET ${config.userDetailsBackendUrl}');
-        final userResp = await Dio().get<dynamic>(config.userDetailsBackendUrl);
-        debugPrint('[Handshake] [User Details] ✔ HTTP ${userResp.statusCode} → ${userResp.data}');
-      } catch (e) {
-        debugPrint('[Handshake] [User Details] ⚠ lookup failed: $e');
-      }
-
       // ── Phase 5: Hardened Handoff & Token Binding ───────────────────────
       debugPrint('[Handshake] ── Phase 5: Hardened Handoff & Token Binding ──');
       final dio = Dio();
@@ -144,13 +162,27 @@ class PayloadService {
       final response = await dio.post(handoffUrl, data: payload);
 
       if (response.statusCode == 200 || response.statusCode == 201) {
-        final data = response.data as Map<String, dynamic>;
-        _accessToken = data['access_token'] as String?;
-        _refreshToken = data['refresh_token'] as String?;
+        final data = _asMap(response.data);
+        _accessToken = _str(data, ['accessToken', 'access_token']);
+        _refreshToken = _str(data, ['refreshToken', 'refresh_token']);
+        _expiresInSec = data['expiresIn'] as int? ?? data['expires_in'] as int?;
+        _tokenType = _str(data, ['tokenType', 'token_type']);
+        _dpopPublicKeyHash =
+            _str(data, ['dpopPublicKeyHash', 'dpop_public_key_hash']);
+        _deviceId = _str(data, ['deviceId', 'device_id']);
+        _agentUuid = agentUuid.id;
         _sessionExpired = false;
         updateLastRequestTime();
         // 5.2  DPoP-bound session tokens received — handshake complete.
-        debugPrint('[Handshake] [Phase 5] ✔ Received DPoP-bound session tokens (access+refresh).');
+        debugPrint('[Handshake] [Phase 5] ✔ Received ${_tokenType ?? "DPoP"}-bound session tokens '
+            '(access+refresh, expiresIn=${_expiresInSec ?? "?"}s, keyHash=${_dpopPublicKeyHash ?? "-"}).');
+        // 5.3  The deviceId drives every subsequent UEM console call — the
+        //      detailed device summary, and the profile id it carries.
+        debugPrint(
+          deviceId != null
+              ? '[Handshake] [Phase 5] ✔ Resolved deviceId=$deviceId from handoff.'
+              : '[Handshake] [Phase 5] ⚠ Handoff returned no deviceId — console calls fall back to config.',
+        );
         debugPrint('[Handshake] 🎉 Handshake complete.');
         debugPrint('[Handshake] ════════════════════════════════════════════');
         return true;
@@ -166,17 +198,49 @@ class PayloadService {
     }
   }
 
-  /// Build the full JSON body as per spec §6.
+  /// Reads the first present key out of a decoded JSON map, treating empty
+  /// strings as absent. The backend has shipped both camelCase and snake_case
+  /// spellings, so accept either.
+  static String? _str(Map<String, dynamic> json, List<String> keys) {
+    for (final key in keys) {
+      final value = json[key];
+      if (value is String && value.isNotEmpty) return value;
+    }
+    return null;
+  }
+
+  static Map<String, dynamic> _asMap(Object? data) {
+    if (data is Map<String, dynamic>) return data;
+    if (data is Map) return data.cast<String, dynamic>();
+    if (data is String && data.isNotEmpty) {
+      final decoded = jsonDecode(data);
+      if (decoded is Map) return decoded.cast<String, dynamic>();
+    }
+    return const {};
+  }
+
+  /// Build the telemetry body: where the device is, and when.
+  ///
+  /// Location only. Hardware, OS, battery and storage are not sent — the
+  /// backend already holds those on the device record it serves back through
+  /// the detailed device summary.
+  ///
+  /// Carries no identity of its own either: the access token is bound to this
+  /// device's DPoP key, so the server derives the device from the credential
+  /// rather than trusting a client-supplied id.
+  ///
+  /// [locationStatus] is always reported. When it is anything but `granted`
+  /// there is no [geo] to send, and the payload says why rather than going out
+  /// silently short of a location.
   Map<String, dynamic> buildPayload({
-    required DeviceSnapshot device,
     required GeoData? geo,
+    required LocationPermissionStatus locationStatus,
   }) {
     final now = DateTime.now().toUtc();
 
     final payload = <String, dynamic>{
-      'device_type': device.isAndroid ? 'Android' : 'iOS',
-      'device_details': device.toPayloadJson(),
       'timestamp': now.toIso8601String(),
+      'location_status': locationStatus.wireName,
       'location_timestamp': geo?.locationTimestamp.toUtc().toIso8601String(),
     };
 
@@ -189,18 +253,40 @@ class PayloadService {
 
   /// POST [payload] to the configured backend with DPoP interceptor protection.
   Future<PostResult> post(Map<String, dynamic> payload) async {
+    final logger = NetworkLogService.instance;
+    final body = jsonEncode(payload);
+    final telemetryUrl = config.agentTelemetryUrl;
+
+    // Log the assembled payload before anything can stop it going out — a
+    // handoff failure below means the request is never attempted, and a
+    // payload you can't see is a payload you can't debug.
+    debugPrint('[PayloadService] Telemetry payload → POST $telemetryUrl  body=$body');
+
     // Perform handoff if access token is missing or session was reset
     if (_accessToken == null) {
       final success = await performHandoff();
-      if (!success) return PostResult.configError;
+      if (!success) {
+        // Record the un-sent payload so it still shows up in the debug
+        // Network Logs screen, flagged with why it never left the device.
+        final logId = logger.beginCall(
+          method: 'POST',
+          url: telemetryUrl,
+          requestHeaders: const {'Content-Type': 'application/json; charset=utf-8'},
+          requestBody: body,
+        );
+        logger.failCall(
+          id: logId,
+          error: 'Not sent — agent handoff failed, no access token.',
+          duration: Duration.zero,
+        );
+        debugPrint('[PayloadService] ❌ Payload NOT sent: handoff failed (no access token).');
+        return PostResult.configError;
+      }
     }
 
     final headers = {
       'Content-Type': 'application/json; charset=utf-8',
     };
-
-    final logger = NetworkLogService.instance;
-    final body = jsonEncode(payload);
 
     // Setup Dio client configured with Keystore DPoP interceptor
     final dio = Dio(BaseOptions(
@@ -211,7 +297,7 @@ class PayloadService {
     final keystore = KeystoreService();
     final proofBuilder = DpopProofBuilder(
       keystore: keystore,
-      keyAlias: 'cdot_dpop_key_2026',
+      keyAlias: AppConstants.dpopKeyAlias,
     );
     final nonceCache = DpopNonceCache();
     
@@ -225,7 +311,7 @@ class PayloadService {
     for (int attempt = 0; attempt <= config.retryCount; attempt++) {
       final logId = logger.beginCall(
         method: 'POST',
-        url: config.backendUrl,
+        url: telemetryUrl,
         requestHeaders: headers,
         requestBody: body,
         attempt: attempt,
@@ -233,9 +319,9 @@ class PayloadService {
       final stopwatch = Stopwatch()..start();
 
       try {
-        debugPrint('[PayloadService] Posting Telemetry with DPoP protection to: ${config.backendUrl}');
+        debugPrint('[PayloadService] Posting Telemetry with DPoP protection to: $telemetryUrl');
         final response = await dio.post(
-          config.backendUrl,
+          telemetryUrl,
           data: payload,
           options: Options(headers: headers),
         );

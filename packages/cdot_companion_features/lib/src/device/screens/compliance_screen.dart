@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../common/device_presentation.dart';
 import '../../common/widgets/dossier.dart';
 import '../models/device_summary.dart';
+import '../services/uemb_api_client.dart';
 import '../state/device_summary_providers.dart';
 
 /// Compliance verdict for this device, derived from the live UEM summary —
@@ -20,7 +21,7 @@ class ComplianceScreen extends ConsumerWidget {
       body: summaryAsync.when(
         loading: () => const AppLoadingView(),
         error: (e, _) => AppErrorView(
-          title: 'Could not load compliance',
+          title: DeviceIdentityException.titleFor(e, 'Could not load compliance'),
           message: e.toString(),
           onRetry: () => ref.invalidate(deviceSummaryProvider),
         ),
