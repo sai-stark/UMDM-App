@@ -31,7 +31,7 @@ final mdmConfigProvider = FutureProvider<AppConfig>((ref) async {
 
 /// One-shot post-enrollment agent handshake (Phases 3–5). Watched once the
 /// device is enrolled — it generates the hardware DPoP key, mints and publishes
-/// the `agent_uuid` Keyed App State event, assembles the integrity payload and
+/// the `agentId` Keyed App State event, assembles the integrity payload and
 /// performs the hardened handoff, logging each phase under `[Handshake]`.
 ///
 /// Idempotent: [PayloadService.performHandoff] reuses the existing keypair and

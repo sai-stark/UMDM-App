@@ -32,7 +32,7 @@ class GeoData {
         'altitude': altitude,
         'speed': speed,
         'heading': heading,
-        'speed_accuracy': speedAccuracy,
-        'is_mocked': isMocked,
+        'speedAccuracy': speedAccuracy,
+        'isMocked': isMocked,
       };
 }

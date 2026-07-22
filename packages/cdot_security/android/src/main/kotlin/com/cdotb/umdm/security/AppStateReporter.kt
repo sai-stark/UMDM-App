@@ -15,7 +15,7 @@ import java.util.concurrent.Executors
  * The reporter ships state up to the device's DPC (Android Device Policy /
  * Microsoft Intune / etc.); the DPC then surfaces it to the EMM backend via
  * the Pub/Sub `APPLICATION_REPORT` topic. That topic is how the backend
- * discovers a freshly-issued `agent_uuid` (diagram steps 11→12→13).
+ * discovers a freshly-issued `agentId` (diagram steps 11→12→13).
  *
  * Severity must be one of the SEVERITY_* constants exposed by KeyedAppState.
  */

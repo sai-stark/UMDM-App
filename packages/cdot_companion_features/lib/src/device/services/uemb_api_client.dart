@@ -84,16 +84,24 @@ class UembApiClient {
     String path, {
     Map<String, dynamic>? query,
   }) async {
+    // Every endpoint but the handoff is authenticated. Without a token the
+    // request can only come back 401, so don't spend a round trip on it —
+    // fail here with something the screen can show instead.
+    final token = PayloadService.accessToken ?? config.authToken;
+    if (token == null || token.isEmpty) {
+      debugPrint('[UembApi] ✖ $path not sent — no session token (handoff incomplete).');
+      throw DeviceIdentityException.noSession;
+    }
+
     final headers = <String, String>{
       'Accept': 'application/json',
     };
 
     // `Authorization` / `DPoP` are added by the interceptor after this point,
     // so the log records them as placeholders rather than omitting them.
-    final token = PayloadService.accessToken ?? config.authToken;
     final loggedHeaders = <String, String>{
       ...headers,
-      if (token != null && token.isNotEmpty) 'Authorization': 'DPoP ******',
+      'Authorization': 'DPoP ******',
       'DPoP': '<proof jwt>',
     };
 
@@ -186,6 +194,14 @@ class DeviceIdentityException implements Exception {
     "This device isn't registered with the management console yet. "
     'It registers automatically once enrollment finishes — pull to refresh '
     'in a moment, or contact your IT administrator if this keeps happening.',
+  );
+
+  /// No session token yet, so an authenticated call cannot be attempted.
+  static const DeviceIdentityException noSession = DeviceIdentityException(
+    'Secure session not established',
+    "This device hasn't completed its secure handshake with the management "
+    'server, so its details cannot be loaded yet. Pull to refresh to try '
+    'again, or contact your IT administrator if this keeps happening.',
   );
 
   /// The device is known, but no management profile is attached to it.

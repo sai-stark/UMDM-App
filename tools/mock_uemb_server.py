@@ -34,11 +34,20 @@ Host to use:
 A legacy `/uemb` prefix on the GET paths is still tolerated. Authorization
 and DPoP headers are ignored. Whatever profile_id / device_id the app requests
 is echoed back into the response body, so it always matches what it asked for.
+
+The handoff computes the RFC 7638 thumbprint of the `dpopPublicKeyJwk` it is
+sent and returns it as `dpopPublicKeyHash`, because the client verifies that
+value against its own keystore key and refuses the tokens on a mismatch. DPoP
+proof *signatures* are not verified — that needs ES256 and this stays
+dependency-free — but the proof's header and claims are logged so a wrong
+htm/htu or a key mismatch shows up while debugging.
 """
 
 from __future__ import annotations
 
 import argparse
+import base64
+import hashlib
 import json
 import socket
 from datetime import datetime, timezone
@@ -65,6 +74,72 @@ def _now() -> str:
     return datetime.now(timezone.utc).strftime("%H:%M:%S")
 
 
+def _as_json_dict(raw: str) -> dict:
+    """Parse a request body, tolerating anything that isn't a JSON object."""
+    try:
+        parsed = json.loads(raw)
+    except ValueError:
+        return {}
+    return parsed if isinstance(parsed, dict) else {}
+
+
+def _pretty(raw: str) -> str:
+    """Re-indent JSON for readability; pass anything else through untouched."""
+    try:
+        return json.dumps(json.loads(raw), indent=2, sort_keys=False)
+    except ValueError:
+        return raw
+
+
+def _indent(text: str, limit: int, pad: str = "           ") -> str:
+    """Indent a block under the log prefix, truncating past `limit` chars."""
+    if limit and len(text) > limit:
+        text = f"{text[:limit]}\n… truncated, {len(text) - limit} more chars (--max-body 0 for all)"
+    return "\n".join(pad + line for line in text.splitlines())
+
+
+def _b64url_decode(segment: str) -> bytes:
+    """Decode a base64url segment that may have had its padding stripped."""
+    return base64.urlsafe_b64decode(segment + "=" * (-len(segment) % 4))
+
+
+def _jwk_thumbprint(jwk: dict) -> str | None:
+    """RFC 7638 §3 thumbprint of an EC public JWK, base64url without padding.
+
+    The client verifies the `dpopPublicKeyHash` we return against the key it
+    holds, so this has to be computed from the JWK it actually sent — a canned
+    value would (correctly) be rejected as key substitution.
+    """
+    try:
+        canonical = json.dumps(
+            {"crv": jwk["crv"], "kty": jwk["kty"], "x": jwk["x"], "y": jwk["y"]},
+            separators=(",", ":"),
+            sort_keys=True,
+        )
+    except (KeyError, TypeError):
+        return None
+    digest = hashlib.sha256(canonical.encode("utf-8")).digest()
+    return base64.urlsafe_b64encode(digest).decode("ascii").rstrip("=")
+
+
+def _inspect_dpop_proof(proof: str) -> tuple[dict, dict] | None:
+    """Split a DPoP proof JWT into (header, claims) without verifying it.
+
+    Signature verification needs ES256, which would mean a third-party crypto
+    library — out of scope for a zero-dependency mock. The real backend must
+    verify it; here we only surface the claims so mismatches are visible while
+    debugging.
+    """
+    try:
+        header_b64, claims_b64, _sig = proof.split(".")
+        return (
+            json.loads(_b64url_decode(header_b64)),
+            json.loads(_b64url_decode(claims_b64)),
+        )
+    except (ValueError, KeyError, UnicodeDecodeError):
+        return None
+
+
 def _lan_ip() -> str:
     """Best-effort primary LAN IP, for the startup hint."""
     s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
@@ -80,11 +155,16 @@ def _lan_ip() -> str:
 class Handler(BaseHTTPRequestHandler):
     server_version = "mock-uemb/1.0"
 
+    # Truncation limit for logged bodies; set from --max-body. 0 = unlimited.
+    max_body_log = 2000
+
     # ── routing ──────────────────────────────────────────────────────────────
     def do_GET(self) -> None:  # noqa: N802 (stdlib naming)
         parsed = urlparse(self.path)
         path = parsed.path.rstrip("/")
         query = parse_qs(parsed.query)
+
+        self._log_request()
 
         if "/profiles/" in path:
             profile_id = path.rsplit("/", 1)[-1]
@@ -103,14 +183,15 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self) -> None:  # noqa: N802 (stdlib naming)
         path = urlparse(self.path).path.rstrip("/")
-        body = self._read_body()
+        raw = self._read_raw_body()
+        self._log_request(raw)
+        body = _as_json_dict(raw)
 
         if path.endswith("/device/agent/handoff"):
             return self._handoff(body)
 
         if path.endswith("/device/agent/telemetry"):
-            print(f"[{_now()}] telemetry accepted: {json.dumps(body)[:400]}")
-            return self._json(200, {"status": "accepted"})
+            return self._telemetry(body)
 
         return self._json(404, {"error": "not found", "path": self.path})
 
@@ -118,10 +199,42 @@ class Handler(BaseHTTPRequestHandler):
     def _handoff(self, body: dict) -> None:
         """Mint fake DPoP-bound tokens and hand back the device UUID.
 
-        The app keys every console call off the returned `deviceId`, so this
-        returns the same id the canned device summary carries.
+        Mirrors `AgentHandoffRequest` / `AgentHandoffResponse`. The app keys
+        every console call off the returned `deviceId`, so this returns the
+        same id the canned device summary carries.
         """
-        print(f"[{_now()}] handoff for agent_uuid={body.get('agent_uuid')}")
+        missing = [
+            f
+            for f in ("agentId", "nonce", "integrityToken", "dpopPublicKeyJwk", "dpopProof")
+            if not body.get(f)
+        ]
+        if missing:
+            print(f"[{_now()}] handoff REJECTED — missing {', '.join(missing)}")
+            return self._json(400, {"error": "invalid_request", "missing": missing})
+
+        jwk = body["dpopPublicKeyJwk"]
+        print(f"[{_now()}] handoff for agentId={body['agentId']} nonce={body['nonce']}")
+
+        # Echo back what the proof claims, so a bad htm/htu or a proof signed
+        # by a different key than the body advertises is obvious in the log.
+        parsed = _inspect_dpop_proof(body["dpopProof"])
+        if parsed is None:
+            print("           dpopProof: unparseable")
+        else:
+            header, claims = parsed
+            print(
+                f"           dpopProof: typ={header.get('typ')} alg={header.get('alg')} "
+                f"htm={claims.get('htm')} htu={claims.get('htu')} jti={claims.get('jti')}"
+            )
+            if header.get("jwk") != jwk:
+                print("           ⚠ proof header jwk != dpopPublicKeyJwk in body")
+
+        key_hash = _jwk_thumbprint(jwk)
+        if key_hash is None:
+            print(f"           ⚠ dpopPublicKeyJwk is not a usable EC JWK: {jwk}")
+            return self._json(400, {"error": "invalid_dpop_public_key_jwk"})
+        print(f"           binding tokens to key thumbprint {key_hash}")
+
         self._json(
             200,
             {
@@ -129,19 +242,53 @@ class Handler(BaseHTTPRequestHandler):
                 "refreshToken": "eyJhbGciOi...<device_refresh_jwt>",
                 "expiresIn": 300,
                 "tokenType": "DPoP",
-                "dpopPublicKeyHash": "0ZcOCORZNYy-DWbCjDJaJEMyDRW8wgPd",
+                "dpopPublicKeyHash": key_hash,
                 "deviceId": DEVICE["id"],
             },
         )
 
-    def _read_body(self) -> dict:
+    def _telemetry(self, body: dict) -> None:
+        """Accept an `AgentTelemetryRequest` and summarise it on the console."""
+        missing = [f for f in ("agentId", "timestamp", "locationStatus") if not body.get(f)]
+        if missing:
+            print(f"[{_now()}] telemetry REJECTED — missing {', '.join(missing)}")
+            return self._json(400, {"error": "invalid_request", "missing": missing})
+
+        geo = body.get("geoData") or {}
+        where = (
+            f"{geo['latitude']}, {geo['longitude']} (±{geo.get('accuracy', '?')}m"
+            f"{', MOCKED' if geo.get('isMocked') else ''})"
+            if "latitude" in geo and "longitude" in geo
+            else "no fix"
+        )
+        print(
+            f"[{_now()}] telemetry accepted: agentId={body['agentId']} "
+            f"status={body['locationStatus']} at={body['timestamp']} → {where}"
+        )
+        self._json(200, {"status": "accepted"})
+
+    def _read_raw_body(self) -> str:
         length = int(self.headers.get("Content-Length") or 0)
         if not length:
-            return {}
+            return ""
         try:
-            return json.loads(self.rfile.read(length).decode("utf-8"))
-        except (ValueError, UnicodeDecodeError):
-            return {}
+            return self.rfile.read(length).decode("utf-8")
+        except UnicodeDecodeError:
+            return "<non-utf8 body>"
+
+    # ── logging ──────────────────────────────────────────────────────────────
+    def _log_request(self, raw_body: str = "") -> None:
+        """Print the request line, every header, and the body as sent."""
+        print(f"\n[{_now()}] ──▶ {self.command} {self.path}  from {self.address_string()}")
+        for name, value in self.headers.items():
+            print(f"           {name}: {value}")
+        if raw_body:
+            print(f"           request body ({len(raw_body)} bytes):")
+            print(_indent(_pretty(raw_body), self.max_body_log))
+
+    def _log_response(self, status: int, body: str) -> None:
+        print(f"[{_now()}] ◀── {status}  ({len(body)} bytes)")
+        print(_indent(_pretty(body), self.max_body_log))
 
     def _device_summary(self, query: dict) -> None:
         ids = query.get("ids", [""])[0]
@@ -168,6 +315,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def _json(self, status: int, payload: dict) -> None:
         body = json.dumps(payload).encode("utf-8")
+        self._log_response(status, body.decode("utf-8"))
         self.send_response(status)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
@@ -176,17 +324,24 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
-    # quieter, tagged logging
+    # The default access line would duplicate what _log_request already prints.
     def log_message(self, fmt: str, *args) -> None:
-        print(f"[{_now()}] {self.address_string()} {fmt % args}")
+        pass
 
 
 def main() -> None:
     ap = argparse.ArgumentParser(description="Mock CDOT UMDM backend")
     ap.add_argument("--host", default="0.0.0.0", help="bind address")
     ap.add_argument("--port", type=int, default=8090, help="port (default 8090)")
+    ap.add_argument(
+        "--max-body",
+        type=int,
+        default=2000,
+        help="truncate logged bodies past this many chars (0 = log in full)",
+    )
     args = ap.parse_args()
 
+    Handler.max_body_log = args.max_body
     httpd = ThreadingHTTPServer((args.host, args.port), Handler)
     ip = _lan_ip()
     print("Mock backend listening — point the app's base_url at:")

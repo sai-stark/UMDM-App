@@ -12,7 +12,7 @@ enum LocationPermissionStatus {
 }
 
 extension LocationPermissionStatusWire on LocationPermissionStatus {
-  /// snake_case name sent as `location_status` in the telemetry payload, so
+  /// Wire name sent as `locationStatus` in the telemetry payload, so
   /// the backend can tell "no fix because the user said no" apart from "no fix
   /// because the GPS hasn't locked on yet".
   String get wireName {

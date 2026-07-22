@@ -7,7 +7,7 @@ class AppConstants {
   // ── Backend ──────────────────────────────────────────────────────────────
   /// The one host every call goes to. Overridable via managed config
   /// (`base_url`); no trailing slash.
-  static const String defaultBaseUrl = 'http://192.168.75.37:8080';
+  static const String defaultBaseUrl = 'http://192.168.75.37:8090';
 
   /// Endpoint paths, appended to the base URL. `{platform}` is substituted at
   /// request time with `android` or `ios` — see `AppConfig.platformSegment`.

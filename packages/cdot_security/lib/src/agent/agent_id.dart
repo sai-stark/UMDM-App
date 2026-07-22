@@ -3,12 +3,12 @@ import 'package:meta/meta.dart';
 /// Short-lived agent identifier issued in Phase 3 of the handoff.
 ///
 /// The 3-minute TTL is a server contract: the backend will reject any
-/// `/api/v1/agent/handoff` whose `agent_uuid` was issued more than this long
+/// `/api/v1/agent/handoff` whose `agentId` was issued more than this long
 /// ago. The app must regenerate (key + uuid + nonce + integrity token) if
 /// the user backgrounds the app long enough for the timer to expire.
 @immutable
-class AgentUuid {
-  const AgentUuid({
+class AgentId {
+  const AgentId({
     required this.id,
     required this.issuedAt,
     this.ttl = defaultTtl,
@@ -35,7 +35,7 @@ class AgentUuid {
 
   @override
   bool operator ==(Object other) =>
-      other is AgentUuid &&
+      other is AgentId &&
       other.id == id &&
       other.issuedAt == issuedAt &&
       other.ttl == ttl;
@@ -45,5 +45,5 @@ class AgentUuid {
 
   @override
   String toString() =>
-      'AgentUuid(id:$id, issuedAt:${issuedAt.toIso8601String()}, ttl:${ttl.inSeconds}s)';
+      'AgentId(id:$id, issuedAt:${issuedAt.toIso8601String()}, ttl:${ttl.inSeconds}s)';
 }

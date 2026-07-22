@@ -191,7 +191,7 @@ class MainActivity : FlutterActivity() {
 
                 // SSAID — a per-app-signing-key, per-device stable id. Survives
                 // uninstall/reinstall (same signing key); only changes on factory
-                // reset or a new user profile. Used to derive a stable agent_uuid.
+                // reset or a new user profile. Used to derive a stable agentId.
                 "getAndroidId" -> {
                     try {
                         val ssaid = Settings.Secure.getString(

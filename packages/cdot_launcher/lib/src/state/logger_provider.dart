@@ -2,29 +2,30 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:talker_flutter/talker_flutter.dart';
 
-final talkerProvider = Provider<Talker>((ref) {
-  final talker = TalkerFlutter.init();
+/// Guards against the interception below being installed twice (hot reload,
+/// a second [ProviderContainer]), which would chain `debugPrint` wrappers.
+bool _debugPrintIntercepted = false;
 
-  // Intercept standard debugPrint. Talker's default output itself calls
-  // debugPrint, so we guard against re-entry to avoid an infinite loop.
-  final originalDebugPrint = debugPrint;
-  var inDebugPrint = false;
-  debugPrint = (String? message, {int? wrapWidth}) {
-    if (inDebugPrint) {
+final talkerProvider = Provider<Talker>((ref) {
+  // Console output is done by our own `debugPrint` wrapper below, so Talker's
+  // internal console logger stays off — otherwise every intercepted message
+  // would be routed back into `debugPrint` and each line printed twice (or
+  // swallowed by the re-entrancy guard needed to break that loop).
+  final talker = TalkerFlutter.init(
+    settings: TalkerSettings(useConsoleLogs: false),
+  );
+
+  // Intercept standard debugPrint so every log in the app also lands in the
+  // in-app log screen. The message is always forwarded to the real console
+  // sink first, so `flutter run` / logcat keep showing everything.
+  if (!_debugPrintIntercepted) {
+    _debugPrintIntercepted = true;
+    final originalDebugPrint = debugPrint;
+    debugPrint = (String? message, {int? wrapWidth}) {
       originalDebugPrint(message, wrapWidth: wrapWidth);
-      return;
-    }
-    inDebugPrint = true;
-    try {
-      if (message != null) {
-        talker.debug(message);
-      } else {
-        originalDebugPrint(message, wrapWidth: wrapWidth);
-      }
-    } finally {
-      inDebugPrint = false;
-    }
-  };
+      if (message != null) talker.debug(message);
+    };
+  }
 
   // Intercept Flutter errors
   final originalOnError = FlutterError.onError;

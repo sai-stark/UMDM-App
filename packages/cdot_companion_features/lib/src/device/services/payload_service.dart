@@ -28,14 +28,16 @@ class PayloadService {
 
   // Session facts returned alongside the tokens by the handoff.
   static String? _deviceId;
-  static String? _agentUuid;
+  static String? _agentId;
   static int? _expiresInSec;
   static String? _tokenType;
   static String? _dpopPublicKeyHash;
 
-  // Guards against overlapping handshake runs (e.g. startup bootstrap racing
-  // with a lazy telemetry post that also needs a token).
-  static bool _handoffInFlight = false;
+  // Serialises overlapping handshake runs (e.g. startup bootstrap racing with
+  // a lazy telemetry post that also needs a token). Late callers await the
+  // run already under way instead of starting a second one — or, worse,
+  // giving up and proceeding without a token.
+  static Future<bool>? _handoffInFlight;
 
   static String? get accessToken => _accessToken;
   static String? get refreshToken => _refreshToken;
@@ -47,16 +49,18 @@ class PayloadService {
   static String? get deviceId =>
       (_deviceId != null && _deviceId!.isNotEmpty) ? _deviceId : null;
 
-  /// The `agent_uuid` presented in the most recent handoff.
-  static String? get agentUuid => _agentUuid;
+  /// The `agentId` presented in the most recent handoff.
+  static String? get agentId => _agentId;
 
   /// Access-token lifetime advertised by the handoff, in seconds.
   static int? get expiresInSec => _expiresInSec;
 
-  /// Token scheme advertised by the handoff (e.g. `DPoP`).
+  /// Token scheme advertised by the handoff — always `DPoP`.
   static String? get tokenType => _tokenType;
 
-  /// JWK thumbprint the issued tokens are bound to.
+  /// Thumbprint of the DPoP key the issued tokens are bound to, as reported
+  /// by the server and verified against the local key before the tokens were
+  /// accepted.
   static String? get dpopPublicKeyHash => _dpopPublicKeyHash;
 
   static void updateLastRequestTime() {
@@ -69,7 +73,7 @@ class PayloadService {
     _sessionExpired = false;
     _lastRequestTime = null;
     _deviceId = null;
-    _agentUuid = null;
+    _agentId = null;
     _expiresInSec = null;
     _tokenType = null;
     _dpopPublicKeyHash = null;
@@ -80,18 +84,35 @@ class PayloadService {
   /// session tokens. Returns true when the handoff succeeds.
   ///
   ///   Phase 3  Hardware key generation & state publishing
-  ///            (DPoP keypair, agent_uuid, Keyed App State event → step 11)
+  ///            (DPoP keypair, agentId, Keyed App State event → step 11)
   ///   Phase 4  Cryptographic payload assembly (nonce + Play Integrity token)
   ///   Phase 5  Hardened handoff & DPoP token binding (POST /agent/handoff)
   ///
   /// Each step is logged with a `[Handshake]` prefix so the whole sequence can
   /// be followed in `flutter logs` / logcat.
-  Future<bool> performHandoff() async {
-    if (_handoffInFlight) {
-      debugPrint('[Handshake] Handoff already in progress — skipping duplicate run.');
-      return _accessToken != null;
+  ///
+  /// Concurrency-safe: a second caller arriving mid-handshake joins the run
+  /// already in flight and gets its result, so nothing proceeds tokenless just
+  /// because it asked while the first handshake was still going.
+  Future<bool> performHandoff() {
+    final inFlight = _handoffInFlight;
+    if (inFlight != null) {
+      debugPrint('[Handshake] Handoff already in progress — awaiting it instead of starting a second run.');
+      return inFlight;
     }
-    _handoffInFlight = true;
+    final run = _runHandoff();
+    _handoffInFlight = run;
+    // Cleared here rather than in a `finally` inside the run: `whenComplete`
+    // is always scheduled asynchronously, so it can never fire before the
+    // assignment above. The identity check keeps a finishing run from
+    // clearing a newer one.
+    run.whenComplete(() {
+      if (identical(_handoffInFlight, run)) _handoffInFlight = null;
+    });
+    return run;
+  }
+
+  Future<bool> _runHandoff() async {
     try {
       debugPrint('[Handshake] ════════════════════════════════════════════');
       debugPrint('[Handshake] 🚀 Post-enrollment agent handshake started');
@@ -112,19 +133,19 @@ class PayloadService {
       final jwk = await keystore.getPublicJwk(keyAlias);
       debugPrint('[Handshake] [Phase 3] ✔ DPoP public JWK ready: ${jwk.toJson()}');
 
-      // 3.2  Mint the agent_uuid. Seed it with the device SSAID so the id is
+      // 3.2  Mint the agentId. Seed it with the device SSAID so the id is
       //      stable across uninstall/reinstall (same signing key); falls back
       //      to a random uuid4 if the platform id is unavailable.
       final deviceId = await DeviceService().androidId();
-      final agentUuid = AgentUuidFactory().issue(deviceId: deviceId);
-      debugPrint('[Handshake] [Phase 3] ✔ Minted agent_uuid=${agentUuid.id} (ttl=${agentUuid.ttl.inMinutes}m).');
+      final agentId = AgentIdFactory().issue(deviceId: deviceId);
+      debugPrint('[Handshake] [Phase 3] ✔ Minted agentId=${agentId.id} (ttl=${agentId.ttl.inMinutes}m).');
 
       // 3.3  Publish the Keyed App State event (diagram step 11). Best-effort:
       //      surfaces the uuid to the DPC → APPLICATION_REPORT → starts the
       //      backend's 3-minute handoff TTL. Never blocks the handoff.
       try {
-        final published = await AppStateReporter().publishAgentUuid(agentUuid.id);
-        debugPrint('[Handshake] [Phase 3] ✔ Published Keyed App State event (agent_uuid) → shipped=$published.');
+        final published = await AppStateReporter().publishAgentId(agentId.id);
+        debugPrint('[Handshake] [Phase 3] ✔ Published Keyed App State event (agentId) → shipped=$published.');
       } catch (e) {
         debugPrint('[Handshake] [Phase 3] ⚠ Keyed App State publish skipped (no DPC?): $e');
       }
@@ -132,8 +153,8 @@ class PayloadService {
       // ── Phase 4: Cryptographic Payload Assembly ─────────────────────────
       debugPrint('[Handshake] ── Phase 4: Cryptographic Payload Assembly ──');
 
-      // 4.1  Derive the nonce = base64url(sha256(agent_uuid || timestamp)).
-      final integrityNonce = NonceBuilder().build(agentUuid);
+      // 4.1  Derive the nonce = base64url(sha256(agentId || timestamp)).
+      final integrityNonce = NonceBuilder().build(agentId);
       debugPrint('[Handshake] [Phase 4] ✔ Derived nonce=${integrityNonce.value} from "${integrityNonce.derivationInput}".');
 
       // 4.2  Request the Play Integrity token (App Check).
@@ -150,11 +171,26 @@ class PayloadService {
       debugPrint('[Handshake] ── Phase 5: Hardened Handoff & Token Binding ──');
       final dio = Dio();
       final handoffUrl = config.agentHandoffUrl;
+
+      // 5.0  Prove possession of the keystore key the tokens will be bound to:
+      //      an ES256 `dpop+jwt` over (htm, htu) of this very request, carrying
+      //      the same public JWK sent in the body. No `ath` — there is no
+      //      access token yet — and no server nonce, this being the first call.
+      final dpopProof = await DpopProofBuilder(
+        keystore: keystore,
+        keyAlias: keyAlias,
+      ).build(
+        httpMethod: 'POST',
+        uri: Uri.parse(handoffUrl),
+      );
+      debugPrint('[Handshake] [Phase 5] ✔ Signed DPoP proof for POST $handoffUrl (len=${dpopProof.length}).');
+
       final payload = {
-        'agent_uuid': agentUuid.id,
+        'agentId': agentId.id,
         'nonce': integrityNonce.value,
-        'integrity_token': integrityToken ?? 'debug_attestation_placeholder',
-        'dpop_public_key_jwk': jwk.toJson(),
+        'integrityToken': integrityToken ?? 'debug_attestation_placeholder',
+        'dpopPublicKeyJwk': jwk.toJson(),
+        'dpopProof': dpopProof,
       };
 
       // 5.1  POST the hardened handoff payload.
@@ -162,25 +198,46 @@ class PayloadService {
       final response = await dio.post(handoffUrl, data: payload);
 
       if (response.statusCode == 200 || response.statusCode == 201) {
+        // AgentHandoffResponse — every field optional per the spec, so a
+        // missing one degrades rather than throws.
         final data = _asMap(response.data);
-        _accessToken = _str(data, ['accessToken', 'access_token']);
-        _refreshToken = _str(data, ['refreshToken', 'refresh_token']);
-        _expiresInSec = data['expiresIn'] as int? ?? data['expires_in'] as int?;
-        _tokenType = _str(data, ['tokenType', 'token_type']);
-        _dpopPublicKeyHash =
-            _str(data, ['dpopPublicKeyHash', 'dpop_public_key_hash']);
-        _deviceId = _str(data, ['deviceId', 'device_id']);
-        _agentUuid = agentUuid.id;
+        final keyHash = _str(data, 'dpopPublicKeyHash');
+
+        // 5.2  Verify the binding before trusting the tokens. The server
+        //      reports the thumbprint of the key it bound them to; if that is
+        //      not the key sitting in our keystore, something between us
+        //      substituted its own — tokens we could never prove possession
+        //      of anyway. Refuse them rather than start a session on a
+        //      credential we cannot use.
+        if (keyHash != null && !jwk.matchesThumbprint(keyHash)) {
+          debugPrint('[Handshake] [Phase 5] ❌ dpopPublicKeyHash mismatch — '
+              'server bound tokens to "$keyHash", local key is "${jwk.thumbprint}". '
+              'Discarding tokens (possible interception or key substitution).');
+          resetSession();
+          return false;
+        }
+
+        _accessToken = _str(data, 'accessToken');
+        _refreshToken = _str(data, 'refreshToken');
+        _expiresInSec = (data['expiresIn'] as num?)?.toInt();
+        _tokenType = _str(data, 'tokenType') ?? 'DPoP';
+        _dpopPublicKeyHash = keyHash;
+        _deviceId = _str(data, 'deviceId');
+        _agentId = agentId.id;
         _sessionExpired = false;
         updateLastRequestTime();
-        // 5.2  DPoP-bound session tokens received — handshake complete.
-        debugPrint('[Handshake] [Phase 5] ✔ Received ${_tokenType ?? "DPoP"}-bound session tokens '
-            '(access+refresh, expiresIn=${_expiresInSec ?? "?"}s, keyHash=${_dpopPublicKeyHash ?? "-"}).');
+        debugPrint(
+          keyHash != null
+              ? '[Handshake] [Phase 5] ✔ Key binding verified — tokens bound to our keystore key.'
+              : '[Handshake] [Phase 5] ⚠ Response carried no dpopPublicKeyHash — binding unverified.',
+        );
+        debugPrint('[Handshake] [Phase 5] ✔ Received $_tokenType-bound session tokens '
+            '(access+refresh, expiresIn=${_expiresInSec ?? "?"}s).');
         // 5.3  The deviceId drives every subsequent UEM console call — the
         //      detailed device summary, and the profile id it carries.
         debugPrint(
-          deviceId != null
-              ? '[Handshake] [Phase 5] ✔ Resolved deviceId=$deviceId from handoff.'
+          _deviceId != null
+              ? '[Handshake] [Phase 5] ✔ Resolved deviceId=$_deviceId from handoff.'
               : '[Handshake] [Phase 5] ⚠ Handoff returned no deviceId — console calls fall back to config.',
         );
         debugPrint('[Handshake] 🎉 Handshake complete.');
@@ -193,20 +250,14 @@ class PayloadService {
     } catch (e) {
       debugPrint('[Handshake] ❌ Handshake failed: $e');
       return false;
-    } finally {
-      _handoffInFlight = false;
     }
   }
 
-  /// Reads the first present key out of a decoded JSON map, treating empty
-  /// strings as absent. The backend has shipped both camelCase and snake_case
-  /// spellings, so accept either.
-  static String? _str(Map<String, dynamic> json, List<String> keys) {
-    for (final key in keys) {
-      final value = json[key];
-      if (value is String && value.isNotEmpty) return value;
-    }
-    return null;
+  /// Reads a string field out of a decoded JSON map, treating empty strings
+  /// as absent.
+  static String? _str(Map<String, dynamic> json, String key) {
+    final value = json[key];
+    return (value is String && value.isNotEmpty) ? value : null;
   }
 
   static Map<String, dynamic> _asMap(Object? data) {
@@ -225,9 +276,10 @@ class PayloadService {
   /// backend already holds those on the device record it serves back through
   /// the detailed device summary.
   ///
-  /// Carries no identity of its own either: the access token is bound to this
-  /// device's DPoP key, so the server derives the device from the credential
-  /// rather than trusting a client-supplied id.
+  /// The `agentId` is the identity the backend keys the record on. It comes
+  /// from the completed handoff, so it is null here whenever the payload is
+  /// assembled before the handshake finishes — [post] fills it from the live
+  /// session after awaiting that handshake, and serialises only then.
   ///
   /// [locationStatus] is always reported. When it is anything but `granted`
   /// there is no [geo] to send, and the payload says why rather than going out
@@ -239,30 +291,31 @@ class PayloadService {
     final now = DateTime.now().toUtc();
 
     final payload = <String, dynamic>{
+      'agentId': _agentId,
       'timestamp': now.toIso8601String(),
-      'location_status': locationStatus.wireName,
-      'location_timestamp': geo?.locationTimestamp.toUtc().toIso8601String(),
+      'locationStatus': locationStatus.wireName,
+      'locationTimestamp': geo?.locationTimestamp.toUtc().toIso8601String(),
     };
 
     if (geo != null) {
-      payload['geo_data'] = geo.toJson();
+      payload['geoData'] = geo.toJson();
     }
 
     return payload;
   }
 
   /// POST [payload] to the configured backend with DPoP interceptor protection.
+  ///
+  /// The session is established *before* the body is serialised. `agentId` is
+  /// the identity the backend keys the record on and is only known once the
+  /// handoff completes, so a body frozen ahead of the handshake would carry a
+  /// null there — encoding after it is what keeps the field real.
   Future<PostResult> post(Map<String, dynamic> payload) async {
     final logger = NetworkLogService.instance;
-    final body = jsonEncode(payload);
     final telemetryUrl = config.agentTelemetryUrl;
 
-    // Log the assembled payload before anything can stop it going out — a
-    // handoff failure below means the request is never attempted, and a
-    // payload you can't see is a payload you can't debug.
-    debugPrint('[PayloadService] Telemetry payload → POST $telemetryUrl  body=$body');
-
-    // Perform handoff if access token is missing or session was reset
+    // Establish the session first. Callers assemble their payload up front, so
+    // at this point `agentId` may still be the null that `buildPayload` saw.
     if (_accessToken == null) {
       final success = await performHandoff();
       if (!success) {
@@ -272,7 +325,7 @@ class PayloadService {
           method: 'POST',
           url: telemetryUrl,
           requestHeaders: const {'Content-Type': 'application/json; charset=utf-8'},
-          requestBody: body,
+          requestBody: jsonEncode(payload),
         );
         logger.failCall(
           id: logId,
@@ -283,6 +336,18 @@ class PayloadService {
         return PostResult.configError;
       }
     }
+
+    // Now that the handoff has run, re-read the identity it minted. This is a
+    // read of current state, not a patch of a stale one: whether the handshake
+    // happened just above, or in the startup bootstrap this call waited on,
+    // `_agentId` is only correct to read after that await.
+    payload['agentId'] = _agentId;
+
+    // Serialise once, here — every log line and every retry below shares this
+    // string, so what the debug console and the Network Logs screen show is
+    // byte-for-byte what goes on the wire.
+    final body = jsonEncode(payload);
+    debugPrint('[PayloadService] Telemetry payload → POST $telemetryUrl  body=$body');
 
     final headers = {
       'Content-Type': 'application/json; charset=utf-8',

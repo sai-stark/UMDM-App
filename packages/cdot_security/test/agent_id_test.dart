@@ -3,10 +3,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:uuid/uuid.dart';
 
 void main() {
-  group('AgentUuid', () {
+  group('AgentId', () {
     test('isExpired flips at exactly the TTL boundary', () {
       final issued = DateTime.utc(2026, 5, 5, 12, 0, 0);
-      final agent = AgentUuid(
+      final agent = AgentId(
         id: 'agent-x',
         issuedAt: issued,
         ttl: const Duration(minutes: 3),
@@ -25,7 +25,7 @@ void main() {
 
     test('remaining clamps to zero past the TTL', () {
       final issued = DateTime.utc(2026, 5, 5);
-      final agent = AgentUuid(id: 'agent-x', issuedAt: issued);
+      final agent = AgentId(id: 'agent-x', issuedAt: issued);
       expect(
         agent.remaining(issued.add(const Duration(hours: 1))),
         Duration.zero,
@@ -33,9 +33,9 @@ void main() {
     });
   });
 
-  group('AgentUuidFactory', () {
+  group('AgentIdFactory', () {
     test('issued ids are agent-<uuid4> and unique', () {
-      final factory = AgentUuidFactory(clock: () => DateTime.utc(2026, 1, 1));
+      final factory = AgentIdFactory(clock: () => DateTime.utc(2026, 1, 1));
       final a = factory.issue();
       final b = factory.issue();
       expect(a.id, startsWith('agent-'));
@@ -45,7 +45,7 @@ void main() {
 
     test('uses the injected clock for issuedAt', () {
       var now = DateTime.utc(2026, 5, 5, 10, 0, 0);
-      final factory = AgentUuidFactory(clock: () => now);
+      final factory = AgentIdFactory(clock: () => now);
       final a = factory.issue();
       expect(a.issuedAt, now);
       now = DateTime.utc(2026, 5, 5, 10, 0, 5);
@@ -54,7 +54,7 @@ void main() {
     });
 
     test('deviceId yields a stable agent-<deviceId> id across mints', () {
-      final factory = AgentUuidFactory(clock: () => DateTime.utc(2026, 1, 1));
+      final factory = AgentIdFactory(clock: () => DateTime.utc(2026, 1, 1));
       const ssaid = '9774d56d682e549c';
       final a = factory.issue(deviceId: ssaid);
       final b = factory.issue(deviceId: ssaid);
@@ -63,7 +63,7 @@ void main() {
     });
 
     test('blank deviceId falls back to a random agent-<uuid4>', () {
-      final factory = AgentUuidFactory(clock: () => DateTime.utc(2026, 1, 1));
+      final factory = AgentIdFactory(clock: () => DateTime.utc(2026, 1, 1));
       final a = factory.issue(deviceId: '');
       final b = factory.issue(deviceId: null);
       expect(a.id, startsWith('agent-'));
@@ -74,7 +74,7 @@ void main() {
     test('honours injected Uuid for determinism', () {
       // Use a fresh Uuid() seeded indirectly: deterministic via override
       // would be a larger surface; here we just check format invariants.
-      final factory = AgentUuidFactory(uuid: const Uuid());
+      final factory = AgentIdFactory(uuid: const Uuid());
       final a = factory.issue();
       final regex = RegExp(
         r'^agent-[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$',

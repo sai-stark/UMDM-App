@@ -26,11 +26,29 @@ class EcPublicJwk {
   /// JWK members in lexicographic order, no whitespace)).
   ///
   /// For an EC key the required members are `crv`, `kty`, `x`, `y`.
-  String get thumbprint {
-    final canonical =
-        '{"crv":"$crv","kty":"$kty","x":"$x","y":"$y"}';
-    final digest = sha256.convert(utf8.encode(canonical));
-    return base64Url.encode(digest.bytes).replaceAll('=', '');
+  String get thumbprint =>
+      base64Url.encode(_thumbprintDigest).replaceAll('=', '');
+
+  /// The same digest as [thumbprint], lowercase hex instead of base64url.
+  /// Some servers publish the key hash in this form.
+  String get thumbprintHex => _thumbprintDigest
+      .map((b) => b.toRadixString(16).padLeft(2, '0'))
+      .join();
+
+  /// Whether [candidate] is this key's thumbprint, in either the base64url
+  /// (RFC 7638) or hex encoding.
+  ///
+  /// Used to check that a server bound its tokens to *this* key and not to
+  /// one substituted along the way.
+  bool matchesThumbprint(String candidate) {
+    final trimmed = candidate.trim();
+    return trimmed == thumbprint ||
+        trimmed.toLowerCase() == thumbprintHex;
+  }
+
+  List<int> get _thumbprintDigest {
+    final canonical = '{"crv":"$crv","kty":"$kty","x":"$x","y":"$y"}';
+    return sha256.convert(utf8.encode(canonical)).bytes;
   }
 
   factory EcPublicJwk.fromMap(Map<Object?, Object?> map) {

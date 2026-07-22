@@ -22,8 +22,8 @@ enum AppStateSeverity {
 /// A single entry to push up to the DPC via `KeyedAppStatesReporter`.
 ///
 /// `key` is the slot the DPC stores against (last-write-wins per key). The
-/// canonical key used in Phase 3 of the handoff is `cdot.agent_uuid` — see
-/// [AppStateReporter.publishAgentUuid].
+/// canonical key used in Phase 3 of the handoff is `cdot.agentId` — see
+/// [AppStateReporter.publishAgentId].
 @immutable
 class KeyedAppStateEntry {
   const KeyedAppStateEntry({

@@ -13,37 +13,52 @@ import '../shell/main_shell_screen.dart';
 /// The redirect logic sends unenrolled users into `/enroll`, enrolled users
 /// in kiosk mode straight into `/launcher`, and everyone else to `/home`.
 final appRouterProvider = Provider<GoRouter>((ref) {
-  final enrolledState = ref.watch(enrollmentCompleteProvider);
-  final kioskMode = ref.watch(kioskModeProvider);
-  final silentCheck = ref.watch(silentEnrollmentCheckProvider);
+  // The router must be built exactly once: `ref` is captured by every route
+  // builder and navigation callback below, and Riverpod invalidates a captured
+  // `ref` as soon as one of this provider's dependencies changes. So instead of
+  // `ref.watch`, we subscribe with `ref.listen` and push changes into GoRouter
+  // through `refreshListenable`, reading the live values inside `redirect`.
+  final refresh = _RouterRefresh();
+  ref.onDispose(refresh.dispose);
 
-  // A device provisioned by IT (work profile / managed config) is implicitly
-  // enrolled even before any manual flow — so the redirect below can route it
-  // straight to the main app.
-  final silentlyEnrolled =
-      silentCheck.valueOrNull == EnrollmentCheckResult.silentEnrollment;
-
-  // Mirror that into the shared enrollment flag so the rest of the app
-  // (agent handshake, telemetry sync) activates. Deferred via microtask:
-  // Riverpod forbids mutating another provider during this provider's build.
-  if (silentlyEnrolled && !enrolledState) {
-    debugPrint('[Router] Silent enrollment detected — bypassing login screen.');
-    Future.microtask(() {
-      if (!ref.read(enrollmentCompleteProvider)) {
-        ref.read(enrollmentCompleteProvider.notifier).state = true;
+  ref.listen<bool>(enrollmentCompleteProvider, (_, __) => refresh.notify());
+  ref.listen<DeviceMode>(kioskModeProvider, (_, __) => refresh.notify());
+  ref.listen<AsyncValue<EnrollmentCheckResult>>(
+    silentEnrollmentCheckProvider,
+    (_, next) {
+      // A device provisioned by IT (work profile / managed config) is
+      // implicitly enrolled even before any manual flow. Mirror that into the
+      // shared enrollment flag so the rest of the app (agent handshake,
+      // telemetry sync) activates. Deferred via microtask: Riverpod forbids
+      // mutating another provider while this one is building.
+      if (next.valueOrNull == EnrollmentCheckResult.silentEnrollment) {
+        Future.microtask(() {
+          if (!ref.read(enrollmentCompleteProvider)) {
+            debugPrint(
+              '[Router] Silent enrollment detected — bypassing login screen.',
+            );
+            ref.read(enrollmentCompleteProvider.notifier).state = true;
+          }
+        });
       }
-    });
-  }
-
-  final enrolled = enrolledState || silentlyEnrolled;
+      refresh.notify();
+    },
+    fireImmediately: true,
+  );
 
   return GoRouter(
     initialLocation: RouteNames.splash,
     debugLogDiagnostics: false,
     navigatorKey: _rootNavigatorKey,
+    refreshListenable: refresh,
     redirect: (context, state) {
       final String loc = state.matchedLocation;
       final isEnrollRoute = loc.startsWith('/enroll');
+
+      final silentCheck = ref.read(silentEnrollmentCheckProvider);
+      final kioskMode = ref.read(kioskModeProvider);
+      final enrolled = ref.read(enrollmentCompleteProvider) ||
+          silentCheck.valueOrNull == EnrollmentCheckResult.silentEnrollment;
 
       // While the silent enrollment check is still loading, stay on splash.
       if (silentCheck.isLoading) {
@@ -278,3 +293,9 @@ final appRouterProvider = Provider<GoRouter>((ref) {
 });
 
 final GlobalKey<NavigatorState> _rootNavigatorKey = GlobalKey<NavigatorState>();
+
+/// Bridges Riverpod state changes into GoRouter's `refreshListenable` so the
+/// router can re-evaluate `redirect` without the provider itself rebuilding.
+class _RouterRefresh extends ChangeNotifier {
+  void notify() => notifyListeners();
+}

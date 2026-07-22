@@ -43,7 +43,7 @@ DPoP Hardened Handoff — already called by `PayloadService.performHandoff()`.
 **Request:**
 ```json
 {
-  "agent_uuid": "uuid-v4",
+  "agentId": "uuid-v4",
   "nonce": "integrity-nonce",
   "integrity_token": "play-integrity-token",
   "dpop_public_key_jwk": { "kty": "EC", "crv": "P-256", ... }

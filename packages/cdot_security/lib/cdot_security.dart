@@ -1,5 +1,5 @@
-export 'src/agent/agent_uuid.dart';
-export 'src/agent/agent_uuid_factory.dart';
+export 'src/agent/agent_id.dart';
+export 'src/agent/agent_id_factory.dart';
 export 'src/app_state/app_state_reporter.dart';
 export 'src/app_state/keyed_app_state.dart';
 export 'src/dpop/dpop_interceptor.dart';

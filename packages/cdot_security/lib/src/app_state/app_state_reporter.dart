@@ -5,7 +5,7 @@ import 'keyed_app_state.dart';
 /// Dart facade over the Android `KeyedAppStatesReporter`.
 ///
 /// Phase 3 of the handoff (diagram step 11): once the device has minted a
-/// hardware-backed DPoP key and an `agent_uuid`, the app publishes the uuid
+/// hardware-backed DPoP key and an `agentId`, the app publishes the id
 /// as a keyed app state. The DPC forwards it to the EMM backend via the
 /// Pub/Sub `APPLICATION_REPORT` topic, which is what kicks off the 3-minute
 /// TTL the server tracks for the handoff window.
@@ -15,9 +15,9 @@ class AppStateReporter {
 
   static const String channelName = 'com.cdotb.umdm.security/app_states';
 
-  /// Canonical key the backend expects for the agent uuid handoff. Changing
+  /// Canonical key the backend expects for the agent id handoff. Changing
   /// this is a coordinated server+client change.
-  static const String agentUuidKey = 'cdot.agent_uuid';
+  static const String agentIdKey = 'cdot.agentId';
 
   final MethodChannel _channel;
 
@@ -43,14 +43,14 @@ class AppStateReporter {
     return res ?? 0;
   }
 
-  /// Convenience that posts a single `cdot.agent_uuid = <uuid>` state with
+  /// Convenience that posts a single `cdot.agentId = <id>` state with
   /// INFO severity. Returns true if the platform reported one entry shipped.
-  Future<bool> publishAgentUuid(String agentUuid) async {
+  Future<bool> publishAgentId(String agentId) async {
     final n = await publishStates([
       KeyedAppStateEntry(
-        key: agentUuidKey,
-        data: agentUuid,
-        message: 'agent_uuid issued by cdot_security',
+        key: agentIdKey,
+        data: agentId,
+        message: 'agentId issued by cdot_security',
       ),
     ]);
     return n == 1;

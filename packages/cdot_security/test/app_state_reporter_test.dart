@@ -27,9 +27,9 @@ void main() {
     messenger.setMockMethodCallHandler(channel, null);
   });
 
-  test('publishAgentUuid sends a single INFO state with canonical key',
+  test('publishAgentId sends a single INFO state with canonical key',
       () async {
-    final ok = await reporter.publishAgentUuid('agent-789');
+    final ok = await reporter.publishAgentId('agent-789');
 
     expect(ok, isTrue);
     expect(calls, hasLength(1));
@@ -41,7 +41,7 @@ void main() {
         (args['states']! as List).cast<Map<Object?, Object?>>();
     expect(states, hasLength(1));
     final entry = states.single;
-    expect(entry['key'], AppStateReporter.agentUuidKey);
+    expect(entry['key'], AppStateReporter.agentIdKey);
     expect(entry['data'], 'agent-789');
     expect(entry['severity'], AppStateSeverity.info.wireValue);
     expect(entry['message'], isNotNull);
@@ -84,10 +84,10 @@ void main() {
     expect(calls, isEmpty);
   });
 
-  test('publishAgentUuid returns false if the platform reports 0 entries',
+  test('publishAgentId returns false if the platform reports 0 entries',
       () async {
     responder = (_) => 0;
-    final ok = await reporter.publishAgentUuid('agent-789');
+    final ok = await reporter.publishAgentId('agent-789');
     expect(ok, isFalse);
   });
 }

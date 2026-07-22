@@ -26,7 +26,7 @@ class _SecurityDebugScreenState extends ConsumerState<SecurityDebugScreen> {
   static const String _alias = 'cdot.dpop.agent.key';
 
   final _keystore = KeystoreService();
-  final _agentFactory = AgentUuidFactory();
+  final _agentFactory = AgentIdFactory();
   final _nonceBuilder = NonceBuilder();
   final _appStateReporter = AppStateReporter();
 
@@ -35,7 +35,7 @@ class _SecurityDebugScreenState extends ConsumerState<SecurityDebugScreen> {
   bool? _keyExists;
   EcPublicJwk? _jwk;
   String? _thumbprint;
-  AgentUuid? _agent;
+  AgentId? _agent;
   IntegrityNonce? _nonce;
   DateTime? _agentPublishedAt;
   String? _lastError;
@@ -143,7 +143,7 @@ class _SecurityDebugScreenState extends ConsumerState<SecurityDebugScreen> {
     final deviceId = await DeviceService().androidId();
     final agent = _agentFactory.issue(deviceId: deviceId);
     debugPrint(
-      '[SEC] agent_uuid issued: ${agent.id} (ttl=${agent.ttl.inSeconds}s)',
+      '[SEC] agentId issued: ${agent.id} (ttl=${agent.ttl.inSeconds}s)',
     );
     if (!mounted) return;
     setState(() {
@@ -158,7 +158,7 @@ class _SecurityDebugScreenState extends ConsumerState<SecurityDebugScreen> {
       if (a == null) return;
       final remaining = a.remaining(DateTime.now());
       if (remaining == Duration.zero) {
-        debugPrint('[SEC] agent_uuid expired: ${a.id}');
+        debugPrint('[SEC] agentId expired: ${a.id}');
         _ttlTicker?.cancel();
       }
       if (mounted) setState(() => _ttlRemaining = remaining);
@@ -166,7 +166,7 @@ class _SecurityDebugScreenState extends ConsumerState<SecurityDebugScreen> {
   }
 
   void _clearAgent() {
-    debugPrint('[SEC] agent_uuid cleared (manual)');
+    debugPrint('[SEC] agentId cleared (manual)');
     _ttlTicker?.cancel();
     setState(() {
       _agent = null;
@@ -176,12 +176,12 @@ class _SecurityDebugScreenState extends ConsumerState<SecurityDebugScreen> {
     });
   }
 
-  Future<void> _publishAgentUuid() async {
+  Future<void> _publishAgentId() async {
     final a = _agent;
     if (a == null) return;
     await _withBusy(() async {
       debugPrint('[SEC] Publishing keyed app state: ${a.id} → DPC');
-      final ok = await _appStateReporter.publishAgentUuid(a.id);
+      final ok = await _appStateReporter.publishAgentId(a.id);
       debugPrint(
         '[SEC] Publish keyed app state result: ${ok ? "shipped" : "dropped"}',
       );
@@ -307,7 +307,7 @@ class _SecurityDebugScreenState extends ConsumerState<SecurityDebugScreen> {
               runSpacing: AppSpacing.xs,
               children: [
                 AppButton(
-                  label: 'Issue agent_uuid',
+                  label: 'Issue agentId',
                   onPressed: _busy ? null : _issueAgent,
                 ),
                 AppButton(
@@ -317,7 +317,7 @@ class _SecurityDebugScreenState extends ConsumerState<SecurityDebugScreen> {
                           _agent == null ||
                           _agent!.isExpired(DateTime.now()))
                       ? null
-                      : _publishAgentUuid,
+                      : _publishAgentId,
                 ),
                 AppButton(
                   label: 'Clear',
