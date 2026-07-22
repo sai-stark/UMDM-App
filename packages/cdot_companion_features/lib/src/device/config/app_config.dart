@@ -26,6 +26,21 @@ class AppConfig {
   final bool debugMode;
   final String dummyString;
 
+  // ── Agent endpoints ───────────────────────────────────────────────────
+  /// Paths appended to [baseUrl], `{platform}` placeholder included.
+  final String agentHandoffPath;
+  final String agentTelemetryPath;
+
+  // ── DPoP proof claims ─────────────────────────────────────────────────
+  /// Pinned `htm`/`htu` claims. Null means "derive from the actual request".
+  final String? dpopHtm;
+  final String? dpopHtu;
+
+  /// Whole-second adjustments to the DPoP `iat` claim; the net offset applied
+  /// is `incrementIat - decrementIat`.
+  final int incrementIat;
+  final int decrementIat;
+
   // ── Silent enrollment identity ────────────────────────────────────────
   // Populated by the DPC at enrollment time via app_restrictions.xml.
   // When non-empty the app skips the login screen entirely.
@@ -64,6 +79,12 @@ class AppConfig {
     required this.enableGeocoding,
     required this.debugMode,
     required this.dummyString,
+    this.agentHandoffPath = AppConstants.agentHandoffPath,
+    this.agentTelemetryPath = AppConstants.agentTelemetryPath,
+    this.dpopHtm = AppConstants.defaultDpopHtm,
+    this.dpopHtu = AppConstants.defaultDpopHtu,
+    this.incrementIat = AppConstants.defaultIncrementIat,
+    this.decrementIat = AppConstants.defaultDecrementIat,
     this.userEmail,
     this.authToken,
     this.userId,
@@ -105,6 +126,15 @@ class AppConfig {
         (map['retry_count'] as int? ?? AppConstants.defaultRetryCount)
             .clamp(0, AppConstants.maxRetryCount);
 
+    // Absent key → the pinned default; present-but-empty → null, meaning the
+    // proof carries the real request method/URI instead.
+    String? pinned(String key, String fallback) => map.containsKey(key)
+        ? _nonEmpty(map[key] as String?)
+        : fallback;
+
+    int iatOffset(String key, int fallback) => (map[key] as int? ?? fallback)
+        .clamp(0, AppConstants.maxIatOffsetSec);
+
     return AppConfig(
       baseUrl: _stripTrailingSlash(
         _nonEmpty(map['base_url'] as String?) ?? AppConstants.defaultBaseUrl,
@@ -123,6 +153,17 @@ class AppConfig {
       debugMode: map['debug_mode'] as bool? ?? AppConstants.defaultDebugMode,
       dummyString:
           map['dummy_string'] as String? ?? AppConstants.defaultDummyString,
+      // ── Agent endpoints & DPoP proof claims ─────────────────────────
+      agentHandoffPath: _nonEmpty(map['agent_handoff_path'] as String?) ??
+          AppConstants.agentHandoffPath,
+      agentTelemetryPath: _nonEmpty(map['agent_telemetry_path'] as String?) ??
+          AppConstants.agentTelemetryPath,
+      dpopHtm: pinned('dpop_htm', AppConstants.defaultDpopHtm),
+      dpopHtu: pinned('dpop_htu', AppConstants.defaultDpopHtu),
+      incrementIat:
+          iatOffset('increment_iat', AppConstants.defaultIncrementIat),
+      decrementIat:
+          iatOffset('decrement_iat', AppConstants.defaultDecrementIat),
       // ── Silent enrollment identity ──────────────────────────────────
       userEmail: _nonEmpty(map['user_email'] as String?),
       authToken: _nonEmpty(map['auth_token'] as String?),
@@ -160,10 +201,10 @@ class AppConfig {
   String endpoint(String path) => '$baseUrl${withPlatform(path)}';
 
   /// `POST {base}/{platform}/device/agent/handoff`
-  String get agentHandoffUrl => endpoint(AppConstants.agentHandoffPath);
+  String get agentHandoffUrl => endpoint(agentHandoffPath);
 
   /// `POST {base}/{platform}/device/agent/telemetry`
-  String get agentTelemetryUrl => endpoint(AppConstants.agentTelemetryPath);
+  String get agentTelemetryUrl => endpoint(agentTelemetryPath);
 
   /// Ordered key/value view used by the Debug Config screen.
   List<MapEntry<String, String>> toDebugEntries() => [
@@ -185,6 +226,12 @@ class AppConfig {
         MapEntry('enable_geocoding', enableGeocoding.toString()),
         MapEntry('debug_mode', debugMode.toString()),
         MapEntry('dummy_string', dummyString),
+        MapEntry('agent_handoff_path', agentHandoffPath),
+        MapEntry('agent_telemetry_path', agentTelemetryPath),
+        MapEntry('dpop_htm', dpopHtm ?? '(from request)'),
+        MapEntry('dpop_htu', dpopHtu ?? '(from request)'),
+        MapEntry('increment_iat', incrementIat.toString()),
+        MapEntry('decrement_iat', decrementIat.toString()),
         MapEntry('source', isUsingDefaults ? 'defaults' : 'MDM managed config'),
         MapEntry('enrollment_source', enrollmentSource),
         MapEntry('user_email', userEmail ?? '(not set)'),

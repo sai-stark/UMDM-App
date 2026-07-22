@@ -7,7 +7,8 @@
 
     <!--
         The one host every call goes to; no trailing slash. Endpoint paths are
-        fixed in the app and appended to this:
+        appended to this (the two agent paths are themselves overridable
+        below):
             POST {base}/{platform}/device/agent/handoff
             POST {base}/{platform}/device/agent/telemetry
             GET  {base}/{platform}/detailed-device-summary?ids=
@@ -37,6 +38,57 @@
         android:title="Profile ID (override)"
         android:restrictionType="string"
         android:defaultValue="" />
+
+    <!--
+        Agent endpoint paths, appended to the base URL. "{platform}" is
+        substituted with "android" or "ios" at request time. Leave empty to
+        keep the app's built-in path.
+    -->
+    <restriction
+        android:key="agent_handoff_path"
+        android:title="Agent Handoff Path"
+        android:restrictionType="string"
+        android:defaultValue="/{platform}/devices/agent/handoff" />
+
+    <restriction
+        android:key="agent_telemetry_path"
+        android:title="Agent Telemetry Path"
+        android:restrictionType="string"
+        android:defaultValue="/{platform}/devices/agent/telemetry" />
+
+    <!--
+        DPoP proof claims. htm/htu are pinned to the token endpoint because the
+        server validates every proof against it regardless of the request being
+        made. Set either to an empty string to have the proof carry the real
+        request method / URI instead.
+    -->
+    <restriction
+        android:key="dpop_htm"
+        android:title="DPoP htm claim"
+        android:restrictionType="string"
+        android:defaultValue="POST" />
+
+    <restriction
+        android:key="dpop_htu"
+        android:title="DPoP htu claim"
+        android:restrictionType="string"
+        android:defaultValue="https://cmdm.cdot.in/haami/realms/uem/protocol/openid-connect/token" />
+
+    <!--
+        Clock-skew compensation for the DPoP "iat" claim, in whole seconds
+        [0–300]. Net offset applied is increment_iat - decrement_iat.
+    -->
+    <restriction
+        android:key="increment_iat"
+        android:title="DPoP iat increment (seconds)"
+        android:restrictionType="integer"
+        android:defaultValue="0" />
+
+    <restriction
+        android:key="decrement_iat"
+        android:title="DPoP iat decrement (seconds)"
+        android:restrictionType="integer"
+        android:defaultValue="0" />
 
     <!-- Auto-refresh polling interval in seconds [10–300] -->
     <restriction

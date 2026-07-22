@@ -1,3 +1,4 @@
+import 'package:cdot_security/cdot_security.dart';
 import 'package:flutter/foundation.dart';
 
 /// Configuration constants for telemetry collection and tracking.
@@ -11,8 +12,10 @@ class AppConstants {
 
   /// Endpoint paths, appended to the base URL. `{platform}` is substituted at
   /// request time with `android` or `ios` — see `AppConfig.platformSegment`.
-  static const String agentHandoffPath = '/{platform}/device/agent/handoff';
-  static const String agentTelemetryPath = '/{platform}/device/agent/telemetry';
+  /// The two agent paths are overridable via managed config
+  /// (`agent_handoff_path` / `agent_telemetry_path`).
+  static const String agentHandoffPath = '/{platform}/devices/agent/handoff';
+  static const String agentTelemetryPath = '/{platform}/devices/agent/telemetry';
   static const String deviceSummaryPath =
       '/{platform}/detailed-device-summary';
 
@@ -23,6 +26,20 @@ class AppConstants {
   /// handoff proves possession of this key, so the handoff and all subsequent
   /// requests must agree on the alias.
   static const String dpopKeyAlias = 'cdot_dpop_key_2026';
+
+  /// DPoP proof claims. `htm`/`htu` are pinned to the token endpoint because
+  /// the server validates every proof against it regardless of the request
+  /// being made; clearing either via managed config (`dpop_htm` / `dpop_htu`,
+  /// set to an empty string) makes the proof carry the real request method /
+  /// URI instead.
+  static const String defaultDpopHtm = 'POST';
+  static const String defaultDpopHtu = DpopProofBuilder.defaultHtu;
+
+  /// Whole seconds added to / subtracted from the DPoP `iat` claim to absorb
+  /// clock skew between device and server (`increment_iat` / `decrement_iat`).
+  static const int defaultIncrementIat = 0;
+  static const int defaultDecrementIat = 0;
+  static const int maxIatOffsetSec = 300;
 
   // Note: there are deliberately no default profile/device ids. The device id
   // comes from the agent handoff and the profile id from the device summary it

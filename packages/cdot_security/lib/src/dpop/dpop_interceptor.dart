@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 
 import 'dpop_nonce_cache.dart';
 import 'dpop_proof_builder.dart';
+import 'server_clock.dart';
 
 /// Returns the current DPoP-bound access token, or null if the request should
 /// be sent without an `Authorization` header (e.g. the initial handoff call
@@ -17,11 +18,14 @@ typedef AccessTokenProvider = Future<String?> Function();
 /// for the request's origin.
 ///
 /// On responses (success or error), captures any `DPoP-Nonce` header into
-/// [nonceCache].
+/// [nonceCache] and any `Date` header into [ServerClock], so the next proof's
+/// `iat` is stated in the server's frame rather than the device's.
 ///
 /// On `401` with `WWW-Authenticate: DPoP error="use_dpop_nonce"` — or `400`
 /// with a `{"error":"use_dpop_nonce"}` body for the token endpoint — retries
-/// the request once with the freshly captured nonce.
+/// the request once with the freshly captured nonce. The same single retry
+/// covers `invalid_dpop_proof`, since the rejected proof is re-signed against
+/// the clock sample that arrived with the rejection.
 class DpopInterceptor extends Interceptor {
   DpopInterceptor({
     required this.dio,
@@ -92,11 +96,12 @@ class DpopInterceptor extends Interceptor {
     _captureNonce(response);
 
     final alreadyRetried = err.requestOptions.extra[_retriedKey] == true;
-    if (alreadyRetried || !_isUseDpopNonce(response)) {
+    final needsNonce = _isUseDpopNonce(response);
+    if (alreadyRetried || !(needsNonce || _isInvalidDpopProof(response))) {
       handler.next(err);
       return;
     }
-    if (nonceCache.read(err.requestOptions.uri) == null) {
+    if (needsNonce && nonceCache.read(err.requestOptions.uri) == null) {
       // Server signalled use_dpop_nonce but failed to provide one — give up
       // rather than loop on stale state.
       handler.next(err);
@@ -115,11 +120,29 @@ class DpopInterceptor extends Interceptor {
     }
   }
 
+  /// Every reply carries both of the things a rejected proof needs: the nonce
+  /// to quote back, and the server's own clock.
   void _captureNonce(Response<dynamic> response) {
     final nonce = response.headers.value('DPoP-Nonce');
     if (nonce != null && nonce.isNotEmpty) {
       nonceCache.write(response.requestOptions.uri, nonce);
     }
+    ServerClock.instance.learnFrom(
+      response.headers.value('date'),
+      source: response.requestOptions.uri.toString(),
+    );
+  }
+
+  /// True when the server rejected the proof itself rather than the request.
+  /// Worth one retry: the `Date` header that came with this response has just
+  /// corrected our clock, so the re-signed proof carries a different `iat`.
+  bool _isInvalidDpopProof(Response<dynamic> response) {
+    final code = response.statusCode;
+    if (code != 400 && code != 401) return false;
+    final body = response.data;
+    if (body is Map && body['error'] == 'invalid_dpop_proof') return true;
+    final header = response.headers.value('www-authenticate') ?? '';
+    return header.toLowerCase().contains('invalid_dpop_proof');
   }
 
   bool _isUseDpopNonce(Response<dynamic> response) {

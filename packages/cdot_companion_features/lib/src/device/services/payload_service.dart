@@ -7,6 +7,7 @@ import '../config/app_config.dart';
 import '../config/constants.dart';
 import '../models/geo_payload.dart';
 import 'device_service.dart';
+import 'dpop_proof_log.dart';
 import 'location_service.dart';
 import 'network_log_service.dart';
 
@@ -113,12 +114,28 @@ class PayloadService {
   }
 
   Future<bool> _runHandoff() async {
+    final elapsed = Stopwatch()..start();
+    String at() => '+${elapsed.elapsedMilliseconds}ms';
     try {
       debugPrint('[Handshake] ════════════════════════════════════════════');
       debugPrint('[Handshake] 🚀 Post-enrollment agent handshake started');
 
+      // The effective configuration, so a failed handshake can be read back
+      // against what was actually pushed rather than what was assumed.
+      debugPrint('[Handshake] Config: base_url=${config.baseUrl}  '
+          'source=${config.isUsingDefaults ? "defaults" : "MDM managed config"}');
+      debugPrint('[Handshake] Config: agent_handoff_path=${config.agentHandoffPath}  '
+          '→ ${config.agentHandoffUrl}');
+      debugPrint('[Handshake] Config: dpop_htm=${config.dpopHtm ?? "(from request)"}  '
+          'dpop_htu=${config.dpopHtu ?? "(from request)"}');
+      debugPrint('[Handshake] Config: increment_iat=${config.incrementIat}s  '
+          'decrement_iat=${config.decrementIat}s  '
+          'timeout=${config.httpTimeoutSec}s');
+      debugPrint('[Handshake] Clock : device=${DateTime.now().toUtc().toIso8601String()}  '
+          '${ServerClock.instance}');
+
       // ── Phase 3: Hardware Key Generation & State Publishing ─────────────
-      debugPrint('[Handshake] ── Phase 3: Hardware Key Generation & State Publishing ──');
+      debugPrint('[Handshake] ── Phase 3: Hardware Key Generation & State Publishing ── (${at()})');
       final keystore = KeystoreService();
       const keyAlias = AppConstants.dpopKeyAlias;
 
@@ -132,6 +149,7 @@ class PayloadService {
       }
       final jwk = await keystore.getPublicJwk(keyAlias);
       debugPrint('[Handshake] [Phase 3] ✔ DPoP public JWK ready: ${jwk.toJson()}');
+      debugPrint('[Handshake] [Phase 3] ✔ JWK thumbprint (RFC 7638) = ${jwk.thumbprint}');
 
       // 3.2  Mint the agentId. Seed it with the device SSAID so the id is
       //      stable across uninstall/reinstall (same signing key); falls back
@@ -151,7 +169,7 @@ class PayloadService {
       }
 
       // ── Phase 4: Cryptographic Payload Assembly ─────────────────────────
-      debugPrint('[Handshake] ── Phase 4: Cryptographic Payload Assembly ──');
+      debugPrint('[Handshake] ── Phase 4: Cryptographic Payload Assembly ── (${at()})');
 
       // 4.1  Derive the nonce = base64url(sha256(agentId || timestamp)).
       final integrityNonce = NonceBuilder().build(agentId);
@@ -168,34 +186,90 @@ class PayloadService {
       }
 
       // ── Phase 5: Hardened Handoff & Token Binding ───────────────────────
-      debugPrint('[Handshake] ── Phase 5: Hardened Handoff & Token Binding ──');
-      final dio = Dio();
+      debugPrint('[Handshake] ── Phase 5: Hardened Handoff & Token Binding ── (${at()})');
+      final dio = Dio(
+        BaseOptions(
+          connectTimeout: config.httpTimeout,
+          receiveTimeout: config.httpTimeout,
+          // Read the server's own words on why it refused. Without this Dio
+          // throws before the body — and the reason the proof was rejected is
+          // in the body.
+          validateStatus: (_) => true,
+        ),
+      );
       final handoffUrl = config.agentHandoffUrl;
 
-      // 5.0  Prove possession of the keystore key the tokens will be bound to:
+      // 5.0  Sync the clock the proof will be stamped with. A DPoP proof is
+      //      rejected when its `iat` sits outside the server's acceptance
+      //      window, and a device whose clock has drifted signs proofs that
+      //      look perfectly valid locally and are refused every time. So ask
+      //      the server what time it thinks it is before signing anything.
+      await _syncServerClock(dio, handoffUrl, at);
+
+      // 5.1  Prove possession of the keystore key the tokens will be bound to:
       //      an ES256 `dpop+jwt` over (htm, htu) of this very request, carrying
       //      the same public JWK sent in the body. No `ath` — there is no
       //      access token yet — and no server nonce, this being the first call.
-      final dpopProof = await DpopProofBuilder(
-        keystore: keystore,
-        keyAlias: keyAlias,
-      ).build(
-        httpMethod: 'POST',
-        uri: Uri.parse(handoffUrl),
-      );
+      Future<String> signProof({String? nonce}) => DpopProofBuilder(
+            keystore: keystore,
+            keyAlias: keyAlias,
+            htm: config.dpopHtm,
+            htu: config.dpopHtu,
+            incrementIat: config.incrementIat,
+            decrementIat: config.decrementIat,
+            onProofSigned: dpopProofLogger(
+              config,
+              tag: '[Handshake] [Phase 5]',
+              request: 'POST $handoffUrl',
+            ),
+          ).build(
+            httpMethod: 'POST',
+            uri: Uri.parse(handoffUrl),
+            nonce: nonce,
+          );
+
+      var dpopProof = await signProof();
       debugPrint('[Handshake] [Phase 5] ✔ Signed DPoP proof for POST $handoffUrl (len=${dpopProof.length}).');
 
-      final payload = {
-        'agentId': agentId.id,
-        'nonce': integrityNonce.value,
-        'integrityToken': integrityToken ?? 'debug_attestation_placeholder',
-        'dpopPublicKeyJwk': jwk.toJson(),
-        'dpopProof': dpopProof,
-      };
+      Map<String, Object> bodyWith(String proof) => {
+            'agentId': agentId.id,
+            'nonce': integrityNonce.value,
+            'integrityToken': integrityToken ?? 'debug_attestation_placeholder',
+            'dpopPublicKeyJwk': jwk.toJson(),
+            'dpopProof': proof,
+          };
 
-      // 5.1  POST the hardened handoff payload.
-      debugPrint('[Handshake] [Phase 5] → POST $handoffUrl  body=${jsonEncode(payload)}');
-      final response = await dio.post(handoffUrl, data: payload);
+      var payload = bodyWith(dpopProof);
+
+      // 5.2  POST the hardened handoff payload.
+      debugPrint('[Handshake] [Phase 5] → POST $handoffUrl  (${at()})');
+      debugPrint('[Handshake] [Phase 5] → body.agentId          = ${agentId.id}');
+      debugPrint('[Handshake] [Phase 5] → body.nonce            = ${integrityNonce.value}');
+      debugPrint('[Handshake] [Phase 5] → body.integrityToken   = len=${payload['integrityToken']!.toString().length}');
+      debugPrint('[Handshake] [Phase 5] → body.dpopPublicKeyJwk = ${jsonEncode(jwk.toJson())}');
+      debugPrint('[Handshake] [Phase 5] → body.dpopProof        = len=${dpopProof.length}');
+      debugPrint('[Handshake] [Phase 5] → full body=${jsonEncode(payload)}');
+      var response = await dio.post<dynamic>(handoffUrl, data: payload);
+      _logHandoffResponse(response, at);
+
+      // 5.3  One retry when the server rejected the proof rather than the
+      //      request — it just told us its nonce and its clock, so the second
+      //      proof is signed with both. Exactly the retry the reference
+      //      Python client performs against Keycloak.
+      final challenge = _proofChallenge(response);
+      if (challenge != null) {
+        final nonce = response.headers.value('DPoP-Nonce');
+        debugPrint('[Handshake] [Phase 5] ⚠ Server rejected the proof: $challenge');
+        debugPrint('[Handshake] [Phase 5] ⚠ DPoP-Nonce=${nonce ?? "(none offered)"}  '
+            '${ServerClock.instance}');
+        debugPrint('[Handshake] [Phase 5] ↻ Re-signing with the server nonce + '
+            'server clock and retrying once…');
+
+        dpopProof = await signProof(nonce: nonce);
+        payload = bodyWith(dpopProof);
+        response = await dio.post<dynamic>(handoffUrl, data: payload);
+        _logHandoffResponse(response, at);
+      }
 
       if (response.statusCode == 200 || response.statusCode == 201) {
         // AgentHandoffResponse — every field optional per the spec, so a
@@ -240,17 +314,96 @@ class PayloadService {
               ? '[Handshake] [Phase 5] ✔ Resolved deviceId=$_deviceId from handoff.'
               : '[Handshake] [Phase 5] ⚠ Handoff returned no deviceId — console calls fall back to config.',
         );
-        debugPrint('[Handshake] 🎉 Handshake complete.');
+        debugPrint('[Handshake] 🎉 Handshake complete in ${at()}.');
         debugPrint('[Handshake] ════════════════════════════════════════════');
         return true;
       }
 
-      debugPrint('[Handshake] [Phase 5] ❌ Handoff returned HTTP ${response.statusCode}.');
+      debugPrint('[Handshake] [Phase 5] ❌ Handoff returned HTTP ${response.statusCode} — no session established.');
+      debugPrint('[Handshake] ════════════════════════════════════════════');
       return false;
-    } catch (e) {
-      debugPrint('[Handshake] ❌ Handshake failed: $e');
+    } on DioException catch (e) {
+      // Split out from the generic catch: for a transport failure the status
+      // and server body are the whole diagnosis, and DioException.toString()
+      // drops the body.
+      debugPrint('[Handshake] ❌ Handoff request failed after ${at()}: ${e.type.name} — ${e.message}');
+      debugPrint('[Handshake] ❌ HTTP ${e.response?.statusCode ?? "(no response)"} '
+          'body=${e.response?.data ?? "(none)"}');
+      debugPrint('[Handshake] ════════════════════════════════════════════');
+      return false;
+    } catch (e, stack) {
+      debugPrint('[Handshake] ❌ Handshake failed after ${at()}: $e');
+      debugPrint('[Handshake] ❌ $stack');
+      debugPrint('[Handshake] ════════════════════════════════════════════');
       return false;
     }
+  }
+
+  /// Asks the server for its clock before the first proof is signed, the way
+  /// the reference client does. Any reply will do — the `Date` header is
+  /// mandatory on HTTP/1.1 responses, so even a 404 or a 405 to this probe
+  /// carries the one thing being asked for.
+  ///
+  /// Best-effort: a device that cannot reach the server here has bigger
+  /// problems than skew, and the handoff itself will report them.
+  static Future<void> _syncServerClock(
+    Dio dio,
+    String url,
+    String Function() at,
+  ) async {
+    try {
+      final probe = await dio.head<dynamic>(url);
+      final date = probe.headers.value('date');
+      final learned = ServerClock.instance.learnFrom(date, source: url);
+      if (learned) {
+        final offset = ServerClock.instance.offset;
+        debugPrint('[Handshake] [Phase 5] ✔ Server clock synced from Date: $date');
+        debugPrint('[Handshake] [Phase 5] ✔ device=${DateTime.now().toUtc().toIso8601String()}  '
+            'server=${ServerClock.instance.now().toIso8601String()}  '
+            'skew=${offset.inMilliseconds}ms');
+        if (offset.abs() > const Duration(seconds: 5)) {
+          debugPrint('[Handshake] [Phase 5] ⚠ Device clock is off by '
+              '${offset.inSeconds}s — proofs signed from the device clock would '
+              'have been rejected. Signing against server time instead.');
+        }
+      } else {
+        debugPrint('[Handshake] [Phase 5] ⚠ Probe carried no usable Date header '
+            '(date="$date") — signing against the device clock. (${at()})');
+      }
+    } catch (e) {
+      debugPrint('[Handshake] [Phase 5] ⚠ Clock probe failed, signing against the '
+          'device clock: $e');
+    }
+  }
+
+  static void _logHandoffResponse(
+    Response<dynamic> response,
+    String Function() at,
+  ) {
+    debugPrint('[Handshake] [Phase 5] ← HTTP ${response.statusCode} in ${at()}');
+    debugPrint('[Handshake] [Phase 5] ← headers: DPoP-Nonce=${response.headers.value("DPoP-Nonce") ?? "(none)"}  '
+        'Date=${response.headers.value("date") ?? "(none)"}  '
+        'WWW-Authenticate=${response.headers.value("www-authenticate") ?? "(none)"}');
+    debugPrint('[Handshake] [Phase 5] ← body: ${jsonEncode(response.data)}');
+  }
+
+  /// The server's stated reason for refusing the proof, or null when the
+  /// response is not a proof rejection. Keycloak answers `use_dpop_nonce` /
+  /// `invalid_dpop_proof` in either the body or `WWW-Authenticate`, depending
+  /// on the endpoint.
+  static String? _proofChallenge(Response<dynamic> response) {
+    final code = response.statusCode ?? 0;
+    if (code != 400 && code != 401) return null;
+
+    final auth = response.headers.value('www-authenticate') ?? '';
+    final body = response.data;
+    final bodyText = body is String ? body : jsonEncode(body);
+    final haystack = '$auth $bodyText'.toLowerCase();
+
+    for (final reason in const ['use_dpop_nonce', 'invalid_dpop_proof']) {
+      if (haystack.contains(reason)) return '$reason (HTTP $code)';
+    }
+    return null;
   }
 
   /// Reads a string field out of a decoded JSON map, treating empty strings
@@ -363,6 +516,15 @@ class PayloadService {
     final proofBuilder = DpopProofBuilder(
       keystore: keystore,
       keyAlias: AppConstants.dpopKeyAlias,
+      htm: config.dpopHtm,
+      htu: config.dpopHtu,
+      incrementIat: config.incrementIat,
+      decrementIat: config.decrementIat,
+      onProofSigned: dpopProofLogger(
+        config,
+        tag: '[Telemetry]',
+        request: 'POST $telemetryUrl',
+      ),
     );
     final nonceCache = DpopNonceCache();
     

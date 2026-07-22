@@ -54,6 +54,8 @@ void main() {
     final builder = DpopProofBuilder(
       keystore: keystore,
       keyAlias: 'agent',
+      htm: null,
+      htu: null,
       secureRandom: Random(42),
       clock: () => DateTime.fromMillisecondsSinceEpoch(1700000000000),
     );
@@ -87,7 +89,8 @@ void main() {
   });
 
   test('lowercases the HTTP method case', () async {
-    final builder = DpopProofBuilder(keystore: keystore, keyAlias: 'agent');
+    final builder = DpopProofBuilder(
+        keystore: keystore, keyAlias: 'agent', htm: null, htu: null,);
     await builder.build(
       httpMethod: 'get',
       uri: Uri.parse('https://a.com/'),
@@ -98,7 +101,8 @@ void main() {
 
   test('canonicalizes htu — strips query/fragment, lowercases host/scheme, '
       'drops default port, defaults empty path to /', () async {
-    final builder = DpopProofBuilder(keystore: keystore, keyAlias: 'agent');
+    final builder = DpopProofBuilder(
+        keystore: keystore, keyAlias: 'agent', htm: null, htu: null,);
     await builder.build(
       httpMethod: 'POST',
       uri: Uri.parse('HTTPS://API.Example.COM:443/v1/handoff?x=1#frag'),
@@ -108,13 +112,88 @@ void main() {
   });
 
   test('preserves non-default port in htu', () async {
-    final builder = DpopProofBuilder(keystore: keystore, keyAlias: 'agent');
+    final builder = DpopProofBuilder(
+        keystore: keystore, keyAlias: 'agent', htm: null, htu: null,);
     await builder.build(
       httpMethod: 'GET',
       uri: Uri.parse('https://api.example.com:8443/x'),
     );
     final signCall = calls.firstWhere((c) => c.method == 'signProof');
     expect(payloadOf(signCall)['htu'], 'https://api.example.com:8443/x');
+  });
+
+  test('pins htm/htu to the configured values, ignoring the request', () async {
+    final builder = DpopProofBuilder(
+      keystore: keystore,
+      keyAlias: 'agent',
+      htm: 'PUT',
+      htu: 'https://token.example.com/oauth/token',
+    );
+    await builder.build(
+      httpMethod: 'GET',
+      uri: Uri.parse('https://api.example.com/v1/telemetry'),
+    );
+    final payload = payloadOf(calls.firstWhere((c) => c.method == 'signProof'));
+    expect(payload['htm'], 'PUT');
+    expect(payload['htu'], 'https://token.example.com/oauth/token');
+  });
+
+  test('defaults to pinning htm/htu at the token endpoint', () async {
+    final builder = DpopProofBuilder(keystore: keystore, keyAlias: 'agent');
+    await builder.build(
+      httpMethod: 'GET',
+      uri: Uri.parse('https://api.example.com/v1/telemetry'),
+    );
+    final payload = payloadOf(calls.firstWhere((c) => c.method == 'signProof'));
+    expect(payload['htm'], 'POST');
+    expect(payload['htu'], DpopProofBuilder.defaultHtu);
+  });
+
+  test('shifts iat by incrementIat - decrementIat', () async {
+    final builder = DpopProofBuilder(
+      keystore: keystore,
+      keyAlias: 'agent',
+      incrementIat: 30,
+      decrementIat: 12,
+      clock: () => DateTime.fromMillisecondsSinceEpoch(1700000000000),
+    );
+    await builder.build(
+      httpMethod: 'POST',
+      uri: Uri.parse('https://a.com/'),
+    );
+    final payload = payloadOf(calls.firstWhere((c) => c.method == 'signProof'));
+    expect(payload['iat'], 1700000000 + 30 - 12);
+  });
+
+  test('hands the signed header/payload/jws to onProofSigned', () async {
+    Map<String, Object>? seenHeader;
+    Map<String, Object>? seenPayload;
+    String? seenJws;
+    final builder = DpopProofBuilder(
+      keystore: keystore,
+      keyAlias: 'agent',
+      onProofSigned: ({
+        required Map<String, Object> header,
+        required Map<String, Object> payload,
+        required String jws,
+      }) {
+        seenHeader = header;
+        seenPayload = payload;
+        seenJws = jws;
+      },
+    );
+
+    await builder.build(
+      httpMethod: 'POST',
+      uri: Uri.parse('https://a.com/'),
+      nonce: 'srv-nonce',
+    );
+
+    expect(seenJws, 'header.payload.sig');
+    expect(seenHeader!['typ'], 'dpop+jwt');
+    expect(seenPayload!['htu'], DpopProofBuilder.defaultHtu);
+    expect(seenPayload!['nonce'], 'srv-nonce');
+    expect(seenPayload!['iat'], isA<int>());
   });
 
   test('includes ath claim when access token is provided', () async {

@@ -5,6 +5,7 @@ export 'src/app_state/keyed_app_state.dart';
 export 'src/dpop/dpop_interceptor.dart';
 export 'src/dpop/dpop_nonce_cache.dart';
 export 'src/dpop/dpop_proof_builder.dart';
+export 'src/dpop/server_clock.dart';
 export 'src/keystore/jwk.dart';
 export 'src/keystore/keystore_service.dart';
 export 'src/nonce/nonce_builder.dart';

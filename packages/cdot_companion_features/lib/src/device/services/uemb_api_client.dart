@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 
 import '../config/app_config.dart';
 import '../config/constants.dart';
+import 'dpop_proof_log.dart';
 import 'network_log_service.dart';
 import 'payload_service.dart';
 
@@ -38,6 +39,15 @@ class UembApiClient {
           proofBuilder: DpopProofBuilder(
             keystore: KeystoreService(),
             keyAlias: AppConstants.dpopKeyAlias,
+            htm: config.dpopHtm,
+            htu: config.dpopHtu,
+            incrementIat: config.incrementIat,
+            decrementIat: config.decrementIat,
+            onProofSigned: dpopProofLogger(
+              config,
+              tag: '[UembApi]',
+              request: 'a UEM console call',
+            ),
           ),
           nonceCache: DpopNonceCache(),
           // Prefer the DPoP-bound access token minted by the handoff; fall
