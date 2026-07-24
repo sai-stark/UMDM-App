@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../config/app_config.dart';
 import '../models/geo_payload.dart';
+import '../services/data_cache_service.dart';
 import '../services/location_service.dart';
 import '../services/mdm_config_service.dart';
 import '../services/payload_service.dart';
@@ -27,6 +28,41 @@ final mdmConfigProvider = FutureProvider<AppConfig>((ref) async {
   ref.watch(restrictionsChangedProvider);
   final service = MdmConfigService();
   return service.load();
+});
+
+/// When the app last successfully fetched and stored any console data, loaded
+/// from persistent storage and refreshed after each cache write. Watched by the
+/// Settings screen to show "Last synced".
+class LastSyncedNotifier extends StateNotifier<DateTime?> {
+  LastSyncedNotifier() : super(null) {
+    refresh();
+  }
+
+  /// Re-reads the stored last-synced timestamp into state.
+  Future<void> refresh() async {
+    state = await DataCacheService.instance.lastSynced();
+  }
+}
+
+final lastSyncedProvider =
+    StateNotifierProvider<LastSyncedNotifier, DateTime?>((ref) {
+  return LastSyncedNotifier();
+});
+
+/// Refreshes [lastSyncedProvider] from storage after a data write. Deferred via
+/// microtask because a provider must not mutate another provider mid-build.
+void refreshLastSynced(Ref ref) {
+  Future.microtask(() {
+    ref.read(lastSyncedProvider.notifier).refresh();
+  });
+}
+
+/// Native provisioning state of this app instance — whether it runs inside a
+/// DPC-managed work profile (`profileOwner`) or on a fully-managed device
+/// (`deviceOwner`). Used to gate work-profile-only affordances such as the
+/// unenroll button. Falls back to [WorkProfileStatus.none] off Android.
+final workProfileStatusProvider = FutureProvider<WorkProfileStatus>((ref) async {
+  return MdmConfigService().getProvisioningState();
 });
 
 /// One-shot post-enrollment agent handshake (Phases 3–5). Watched once the

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:cdot_design_system/cdot_design_system.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../config/app_config.dart';
 import '../config/constants.dart';
@@ -10,7 +11,6 @@ import '../models/geo_payload.dart';
 import '../services/location_service.dart';
 import '../services/payload_service.dart';
 import '../state/device_providers.dart';
-import '../widgets/radar_diagnostics_widget.dart';
 
 enum _LocationScreenState {
   permissionPending,
@@ -209,6 +209,29 @@ class _LocationDetailsScreenState extends ConsumerState<LocationDetailsScreen>
     _fetchLocation();
   }
 
+  /// Opens the current fix in the device's default maps app (Google Maps on
+  /// Android, Apple Maps on iOS), falling back to a browser.
+  Future<void> _openInMaps(GeoData geo) async {
+    final uri = Uri.parse(
+      'https://www.google.com/maps/search/?api=1'
+      '&query=${geo.latitude},${geo.longitude}',
+    );
+    try {
+      final ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
+      if (!ok && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Could not open a maps app.')),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not open maps: $e')),
+        );
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return AppScaffold(
@@ -315,6 +338,7 @@ class _LocationDetailsScreenState extends ConsumerState<LocationDetailsScreen>
   Widget _buildTelemetryPanel() {
     final theme = Theme.of(context);
     final geo = _lastGeoData;
+    final debugMode = _config?.debugMode ?? false;
 
     return ListView(
       padding: const EdgeInsets.all(AppSpacing.md),
@@ -339,36 +363,6 @@ class _LocationDetailsScreenState extends ConsumerState<LocationDetailsScreen>
           ),
           const SizedBox(height: AppSpacing.md),
         ],
-        // Animated Radar Sonar Panel (Sleek SaaS Telemetry Cockpit)
-        RadarDiagnosticsWidget(
-          isActive: _isRefreshing || _state == _LocationScreenState.acquired,
-        ),
-        const SizedBox(height: AppSpacing.md),
-        AppSectionHeader(label: 'Secure Cryptographic Binding'),
-        AppCard(
-          child: Column(
-            children: [
-              AppListTile(
-                title: 'Token Authentication',
-                subtitle: PayloadService.accessToken != null
-                    ? 'Verified DPoP Bearer (Expires in 2m)'
-                    : 'Unauthenticated Handshake Pending',
-                leading: Icon(
-                  Icons.vpn_key,
-                  color: PayloadService.accessToken != null ? AppColors.success : Colors.orange,
-                ),
-              ),
-              if (PayloadService.accessToken != null)
-                AppListTile(
-                  title: 'Active Public Key JWK Hash',
-                  subtitle: 'SHA-256 bound ES256 Keystore Key',
-                  leading: const Icon(Icons.fingerprint),
-                  trailing: const Icon(Icons.verified, color: AppColors.success),
-                ),
-            ],
-          ),
-        ),
-        const SizedBox(height: AppSpacing.md),
         AppSectionHeader(label: 'GPS Coordinates'),
         AppCard(
           child: Column(
@@ -383,11 +377,13 @@ class _LocationDetailsScreenState extends ConsumerState<LocationDetailsScreen>
                 subtitle: geo != null ? '${geo.longitude}' : '—',
                 leading: const Icon(Icons.explore_outlined),
               ),
-              AppListTile(
-                title: 'Accuracy',
-                subtitle: geo != null ? '${geo.accuracy?.toStringAsFixed(1)} meters' : '—',
-                leading: const Icon(Icons.gps_fixed),
-              ),
+              // Accuracy is a diagnostic metric — debug builds only.
+              if (debugMode)
+                AppListTile(
+                  title: 'Accuracy',
+                  subtitle: geo != null ? '${geo.accuracy?.toStringAsFixed(1)} meters' : '—',
+                  leading: const Icon(Icons.gps_fixed),
+                ),
             ],
           ),
         ),
@@ -406,17 +402,21 @@ class _LocationDetailsScreenState extends ConsumerState<LocationDetailsScreen>
                 subtitle: geo != null ? '${geo.speed?.toStringAsFixed(1)} m/s' : '—',
                 leading: const Icon(Icons.speed),
               ),
-              AppListTile(
-                title: 'Mocked GPS',
-                subtitle: geo != null ? (geo.isMocked ? 'YES (Warning)' : 'NO (Verified)') : '—',
-                leading: Icon(
-                  Icons.security,
-                  color: geo != null && geo.isMocked ? AppColors.danger : AppColors.success,
-                ),
-              ),
             ],
           ),
         ),
+        if (geo != null) ...[
+          const SizedBox(height: AppSpacing.md),
+          AppCard(
+            child: AppListTile(
+              title: 'View in Maps',
+              subtitle: 'Open these coordinates in your maps app',
+              leading: const Icon(Icons.map_outlined),
+              trailing: const Icon(Icons.open_in_new),
+              onTap: () => _openInMaps(geo),
+            ),
+          ),
+        ],
         if (geo?.reversedAddress != null) ...[
           const SizedBox(height: AppSpacing.md),
           AppSectionHeader(label: 'Geocoded Address'),
@@ -428,24 +428,6 @@ class _LocationDetailsScreenState extends ConsumerState<LocationDetailsScreen>
             ),
           ),
         ],
-        const SizedBox(height: AppSpacing.md),
-        AppCard(
-          child: SwitchListTile(
-            title: const Text('Auto-Refresh Tracking'),
-            subtitle: Text('Interval: ${_config?.pollingIntervalSec ?? 30} seconds'),
-            value: _autoRefreshEnabled,
-            onChanged: (val) {
-              setState(() {
-                _autoRefreshEnabled = val;
-              });
-              if (val) {
-                _startTimer();
-              } else {
-                _cancelTimer();
-              }
-            },
-          ),
-        ),
       ],
     );
   }

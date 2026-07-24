@@ -18,6 +18,11 @@ class AppConfig {
   final String? deviceId;
 
   final int pollingIntervalSec;
+
+  /// How long cached console data stays fresh before a screen re-fetches it,
+  /// in seconds. See [AppConstants.defaultSyncIntervalSec].
+  final int syncIntervalSec;
+
   final bool autoRefreshEnabled;
   final int httpTimeoutSec;
   final int retryCount;
@@ -72,6 +77,7 @@ class AppConfig {
     this.profileId,
     this.deviceId,
     required this.pollingIntervalSec,
+    this.syncIntervalSec = AppConstants.defaultSyncIntervalSec,
     required this.autoRefreshEnabled,
     required this.httpTimeoutSec,
     required this.retryCount,
@@ -118,6 +124,13 @@ class AppConfig {
       AppConstants.maxPollingIntervalSec,
     );
 
+    int clampedSyncInterval = (map['sync_interval_sec'] as int? ??
+            AppConstants.defaultSyncIntervalSec)
+        .clamp(
+      AppConstants.minSyncIntervalSec,
+      AppConstants.maxSyncIntervalSec,
+    );
+
     int clampedTimeout = (map['http_timeout_sec'] as int? ??
             AppConstants.defaultHttpTimeoutSec)
         .clamp(AppConstants.minHttpTimeoutSec, AppConstants.maxHttpTimeoutSec);
@@ -142,6 +155,7 @@ class AppConfig {
       profileId: _nonEmpty(map['profile_id'] as String?),
       deviceId: _nonEmpty(map['device_id'] as String?),
       pollingIntervalSec: clampedInterval,
+      syncIntervalSec: clampedSyncInterval,
       autoRefreshEnabled: map['auto_refresh_enabled'] as bool? ??
           AppConstants.defaultAutoRefreshEnabled,
       httpTimeoutSec: clampedTimeout,
@@ -185,6 +199,10 @@ class AppConfig {
   Duration get httpTimeout => Duration(seconds: httpTimeoutSec);
   Duration get pollingInterval => Duration(seconds: pollingIntervalSec);
 
+  /// Freshness window for cached console data — data younger than this is
+  /// served from storage without an API call.
+  Duration get syncInterval => Duration(seconds: syncIntervalSec);
+
   // ── Endpoint resolution ────────────────────────────────────────────────
   /// The `{platform}` path segment every endpoint is prefixed with.
   static String get platformSegment => Platform.isIOS ? 'ios' : 'android';
@@ -215,10 +233,15 @@ class AppConfig {
           'detailed_device_summary_url',
           endpoint(AppConstants.deviceSummaryPath),
         ),
-        MapEntry('profiles_url', '${endpoint(AppConstants.profilesPath)}/{id}'),
+        MapEntry(
+          'effective_profile_url',
+          endpoint(AppConstants.effectiveProfilePath)
+              .replaceAll('{deviceId}', deviceId ?? '{deviceId}'),
+        ),
         MapEntry('profile_id', profileId ?? '(not set)'),
         MapEntry('device_id', deviceId ?? '(not set)'),
         MapEntry('polling_interval_sec', pollingIntervalSec.toString()),
+        MapEntry('sync_interval_sec', syncIntervalSec.toString()),
         MapEntry('auto_refresh_enabled', autoRefreshEnabled.toString()),
         MapEntry('http_timeout_sec', httpTimeoutSec.toString()),
         MapEntry('retry_count', retryCount.toString()),

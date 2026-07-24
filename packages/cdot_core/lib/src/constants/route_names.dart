@@ -30,6 +30,7 @@ abstract final class RouteNames {
   // Settings
   static const about = '/settings/about';
   static const securityDebug = '/settings/security-debug';
+  static const networkLogs = '/settings/network-logs';
 
   // Launcher
   static const launcher = '/launcher';

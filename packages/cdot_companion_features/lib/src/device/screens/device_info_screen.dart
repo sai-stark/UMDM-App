@@ -167,7 +167,7 @@ class _Body extends StatelessWidget {
                 tone: DossierTone.success,
                 onTap: () => context.push(RouteNames.deviceCompliance),
               ),
-              if (debugMode) ...[
+              if (debugMode)
                 DossierNavRow(
                   icon: Icons.tune_rounded,
                   title: 'EMM config',
@@ -175,14 +175,6 @@ class _Body extends StatelessWidget {
                   tone: DossierTone.neutral,
                   onTap: () => context.push('/device/info/debug-config'),
                 ),
-                DossierNavRow(
-                  icon: Icons.network_ping_rounded,
-                  title: 'Network logs',
-                  subtitle: 'Raw payloads & connection history',
-                  tone: DossierTone.neutral,
-                  onTap: () => context.push('/device/info/network-logs'),
-                ),
-              ],
             ],
           ),
         ),

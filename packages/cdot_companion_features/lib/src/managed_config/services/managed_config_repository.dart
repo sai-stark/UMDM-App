@@ -1,3 +1,4 @@
+// ignore: unused_import
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
@@ -18,6 +19,7 @@ import '../models/app_config_entry.dart';
 /// of the feature still compiles and can be wired up incrementally.
 class ManagedConfigRepository {
   final String baseUrl;
+  // ignore: unused_field
   final http.Client _client;
 
   ManagedConfigRepository({
@@ -43,34 +45,45 @@ class ManagedConfigRepository {
   /// }
   /// ```
   Future<List<AppConfigEntry>> fetchManagedApps() async {
-    final uri = Uri.parse('$baseUrl/api/v1/managed-config/apps');
-    try {
-      final response = await _client.get(
-        uri,
-        headers: {'Content-Type': 'application/json'},
-      );
+    // DISABLED for now: only the 4 core API calls (handoff, telemetry,
+    // detailed-device-summary, profiles) may hit the network. This
+    // managed-config endpoint is not among them, so the network call is
+    // commented out and an empty list is returned instead. Re-enable the block
+    // below to restore `GET /api/v1/managed-config/apps`.
+    debugPrint(
+      '[ManagedConfigRepo] fetchManagedApps skipped — network call disabled.',
+    );
+    return [];
 
-      if (response.statusCode == 200) {
-        final body = jsonDecode(response.body) as Map<String, dynamic>;
-        final apps = body['apps'] as List<dynamic>? ?? [];
-        return apps.map((e) {
-          final map = e as Map<String, dynamic>;
-          return AppConfigEntry(
-            packageName: map['packageName'] as String,
-            displayName: map['displayName'] as String?,
-            rawConfig:
-                (map['config'] as Map<String, dynamic>?) ?? {},
-          );
-        }).toList();
-      } else {
-        debugPrint(
-            '[ManagedConfigRepo] fetchManagedApps: HTTP ${response.statusCode}');
-        return [];
-      }
-    } catch (e) {
-      debugPrint('[ManagedConfigRepo] fetchManagedApps error: $e');
-      return [];
-    }
+    // ignore: dead_code
+    // final uri = Uri.parse('$baseUrl/api/v1/managed-config/apps');
+    // try {
+    //   final response = await _client.get(
+    //     uri,
+    //     headers: {'Content-Type': 'application/json'},
+    //   );
+    //
+    //   if (response.statusCode == 200) {
+    //     final body = jsonDecode(response.body) as Map<String, dynamic>;
+    //     final apps = body['apps'] as List<dynamic>? ?? [];
+    //     return apps.map((e) {
+    //       final map = e as Map<String, dynamic>;
+    //       return AppConfigEntry(
+    //         packageName: map['packageName'] as String,
+    //         displayName: map['displayName'] as String?,
+    //         rawConfig:
+    //             (map['config'] as Map<String, dynamic>?) ?? {},
+    //       );
+    //     }).toList();
+    //   } else {
+    //     debugPrint(
+    //         '[ManagedConfigRepo] fetchManagedApps: HTTP ${response.statusCode}');
+    //     return [];
+    //   }
+    // } catch (e) {
+    //   debugPrint('[ManagedConfigRepo] fetchManagedApps error: $e');
+    //   return [];
+    // }
   }
 
   // ── User attributes ────────────────────────────────────────────────────────
@@ -88,24 +101,35 @@ class ManagedConfigRepository {
   /// }
   /// ```
   Future<UserAttributes> fetchUserAttributes() async {
-    final uri = Uri.parse('$baseUrl/api/v1/managed-config/user-attributes');
-    try {
-      final response = await _client.get(
-        uri,
-        headers: {'Content-Type': 'application/json'},
-      );
+    // DISABLED for now: only the 4 core API calls (handoff, telemetry,
+    // detailed-device-summary, profiles) may hit the network. This
+    // managed-config endpoint is not among them, so the network call is
+    // commented out and empty attributes are returned instead. Re-enable the
+    // block below to restore `GET /api/v1/managed-config/user-attributes`.
+    debugPrint(
+      '[ManagedConfigRepo] fetchUserAttributes skipped — network call disabled.',
+    );
+    return const UserAttributes();
 
-      if (response.statusCode == 200) {
-        final body = jsonDecode(response.body) as Map<String, dynamic>;
-        return UserAttributes.fromJson(body);
-      } else {
-        debugPrint(
-            '[ManagedConfigRepo] fetchUserAttributes: HTTP ${response.statusCode}');
-        return const UserAttributes();
-      }
-    } catch (e) {
-      debugPrint('[ManagedConfigRepo] fetchUserAttributes error: $e');
-      return const UserAttributes();
-    }
+    // ignore: dead_code
+    // final uri = Uri.parse('$baseUrl/api/v1/managed-config/user-attributes');
+    // try {
+    //   final response = await _client.get(
+    //     uri,
+    //     headers: {'Content-Type': 'application/json'},
+    //   );
+    //
+    //   if (response.statusCode == 200) {
+    //     final body = jsonDecode(response.body) as Map<String, dynamic>;
+    //     return UserAttributes.fromJson(body);
+    //   } else {
+    //     debugPrint(
+    //         '[ManagedConfigRepo] fetchUserAttributes: HTTP ${response.statusCode}');
+    //     return const UserAttributes();
+    //   }
+    // } catch (e) {
+    //   debugPrint('[ManagedConfigRepo] fetchUserAttributes error: $e');
+    //   return const UserAttributes();
+    // }
   }
 }

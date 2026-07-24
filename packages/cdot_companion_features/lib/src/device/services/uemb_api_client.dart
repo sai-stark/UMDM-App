@@ -62,10 +62,32 @@ class UembApiClient {
   final AppConfig config;
   final Dio _dio;
 
-  /// `GET /{platform}/profiles/{profileId}` → the full [AndroidProfile] JSON.
-  Future<Map<String, dynamic>> getProfile(String profileId) async {
+  /// `GET /{platform}/devices/{deviceId}/effective-profile` → the full
+  /// [AndroidProfile] JSON currently in force on the device.
+  Future<Map<String, dynamic>> getEffectiveProfile(String deviceId) async {
     final data = await _getJson(
-      '${config.path(AppConstants.profilesPath)}/$profileId',
+      config
+          .path(AppConstants.effectiveProfilePath)
+          .replaceAll('{deviceId}', deviceId),
+    );
+    return _asMap(data);
+  }
+
+  /// `GET /{platform}/devices/{deviceId}/applications?pageNumber&pageSize` →
+  /// one page of the device's installed applications (`{page, content: [...]}`).
+  Future<Map<String, dynamic>> getDeviceApplications(
+    String deviceId, {
+    int pageNumber = 0,
+    int pageSize = 20,
+  }) async {
+    final data = await _getJson(
+      config
+          .path(AppConstants.applicationsPath)
+          .replaceAll('{deviceId}', deviceId),
+      query: {
+        'pageNumber': pageNumber,
+        'pageSize': pageSize,
+      },
     );
     return _asMap(data);
   }

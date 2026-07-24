@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../common/widgets/dossier.dart';
+import '../../device/state/device_providers.dart';
 import '../state/settings_providers.dart';
 
 class SettingsScreen extends ConsumerWidget {
@@ -10,11 +11,13 @@ class SettingsScreen extends ConsumerWidget {
     super.key,
     this.onAboutTap,
     this.onSecurityDebugTap,
+    this.onNetworkLogsTap,
     this.onSignOut,
   });
 
   final VoidCallback? onAboutTap;
   final VoidCallback? onSecurityDebugTap;
+  final VoidCallback? onNetworkLogsTap;
   final VoidCallback? onSignOut;
 
   // Language + notification-toggle rows sit behind a 20px icon, so their
@@ -27,6 +30,13 @@ class SettingsScreen extends ConsumerWidget {
     final locale = ref.watch(localeProvider);
     final prefs = ref.watch(notificationPrefsProvider);
     final prefsNotifier = ref.read(notificationPrefsProvider.notifier);
+    final config = ref.watch(mdmConfigProvider).value;
+    final debugMode = config?.debugMode ?? false;
+    final lastSynced = ref.watch(lastSyncedProvider);
+    // Unenroll is only meaningful inside a managed work profile — a fully-
+    // managed (device owner) or personal-profile install must not show it.
+    final isWorkProfile =
+        ref.watch(workProfileStatusProvider).valueOrNull?.profileOwner ?? false;
     final bottom = MediaQuery.of(context).padding.bottom;
 
     int step = 0;
@@ -136,6 +146,32 @@ class SettingsScreen extends ConsumerWidget {
                 ),
                 reveal(
                   block(
+                    'Data & Sync',
+                    DossierGroup(
+                      children: [
+                        DossierNavRow(
+                          icon: Icons.sync_rounded,
+                          title: 'Last synced',
+                          subtitle: _formatLastSynced(lastSynced),
+                          tone: DossierTone.neutral,
+                          trailing: const SizedBox.shrink(),
+                        ),
+                        DossierNavRow(
+                          icon: Icons.timelapse_rounded,
+                          title: 'Sync interval',
+                          subtitle: config != null
+                              ? 'Cached data refreshes every '
+                                  '${config.syncIntervalSec}s'
+                              : '—',
+                          tone: DossierTone.neutral,
+                          trailing: const SizedBox.shrink(),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                reveal(
+                  block(
                     'About',
                     DossierGroup(
                       children: [
@@ -153,6 +189,14 @@ class SettingsScreen extends ConsumerWidget {
                             tone: DossierTone.warning,
                             onTap: onSecurityDebugTap,
                           ),
+                        if (debugMode && onNetworkLogsTap != null)
+                          DossierNavRow(
+                            icon: Icons.network_ping_rounded,
+                            title: 'Network logs',
+                            subtitle: 'Raw payloads & connection history',
+                            tone: DossierTone.neutral,
+                            onTap: onNetworkLogsTap,
+                          ),
                       ],
                     ),
                   ),
@@ -162,8 +206,8 @@ class SettingsScreen extends ConsumerWidget {
             ),
           ),
 
-          // ── Sign out (pinned) ─────────────────────────────────────────
-          if (onSignOut != null)
+          // ── Unenroll (pinned, work profile only) ──────────────────────
+          if (onSignOut != null && isWorkProfile)
             DecoratedBox(
               decoration: BoxDecoration(
                 color: Theme.of(context).scaffoldBackgroundColor,
@@ -184,7 +228,7 @@ class SettingsScreen extends ConsumerWidget {
                   AppSpacing.sm + bottom,
                 ),
                 child: AppButton(
-                  label: 'Sign out',
+                  label: 'UnEnroll',
                   onPressed: onSignOut,
                   variant: AppButtonVariant.destructive,
                   expand: true,
@@ -195,6 +239,28 @@ class SettingsScreen extends ConsumerWidget {
         ],
       ),
     );
+  }
+
+  /// Human-friendly "time ago" for the last successful sync, with the absolute
+  /// local time in parentheses. "Never" when nothing has been fetched yet.
+  static String _formatLastSynced(DateTime? at) {
+    if (at == null) return 'Never — no data fetched yet';
+    final diff = DateTime.now().difference(at);
+    final String ago;
+    if (diff.inSeconds < 60) {
+      ago = 'Just now';
+    } else if (diff.inMinutes < 60) {
+      ago = '${diff.inMinutes} min ago';
+    } else if (diff.inHours < 24) {
+      ago = '${diff.inHours} hr ago';
+    } else {
+      ago = '${diff.inDays} day${diff.inDays == 1 ? '' : 's'} ago';
+    }
+    final local = at.toLocal();
+    String two(int n) => n.toString().padLeft(2, '0');
+    final stamp = '${two(local.day)}/${two(local.month)} '
+        '${two(local.hour)}:${two(local.minute)}';
+    return '$ago  ·  $stamp';
   }
 
   static String _labelFor(String key) => switch (key) {

@@ -19,7 +19,7 @@
         android:key="base_url"
         android:title="Backend Base URL"
         android:restrictionType="string"
-        android:defaultValue="http://192.168.75.37:8080" />
+        android:defaultValue="https://cmdm.cdot.in/uemb" />
 
     <!--
         Optional identity overrides. Normally leave both empty: the device id

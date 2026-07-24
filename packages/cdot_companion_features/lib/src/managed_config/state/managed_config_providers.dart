@@ -20,7 +20,7 @@ final managedConfigResolverProvider =
 /// Override this provider in tests or when you have a fixed base URL.
 final managedConfigBaseUrlProvider = Provider<String>((_) {
   // TODO: wire this from mdmConfigProvider once backend is live
-  return 'http://192.168.75.37:8080';
+  return 'https://cmdm.cdot.in/uemb';
 });
 
 final managedConfigRepositoryProvider = Provider<ManagedConfigRepository>((ref) {

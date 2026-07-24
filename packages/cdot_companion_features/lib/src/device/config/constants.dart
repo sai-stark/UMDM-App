@@ -8,7 +8,7 @@ class AppConstants {
   // ── Backend ──────────────────────────────────────────────────────────────
   /// The one host every call goes to. Overridable via managed config
   /// (`base_url`); no trailing slash.
-  static const String defaultBaseUrl = 'http://192.168.75.37:8090';
+  static const String defaultBaseUrl = 'https://cmdm.cdot.in/uemb';
 
   /// Endpoint paths, appended to the base URL. `{platform}` is substituted at
   /// request time with `android` or `ios` — see `AppConfig.platformSegment`.
@@ -19,8 +19,17 @@ class AppConstants {
   static const String deviceSummaryPath =
       '/{platform}/detailed-device-summary';
 
-  /// The device's profile id is appended: `/{platform}/profiles/{id}`.
-  static const String profilesPath = '/{platform}/profiles';
+  /// The effective (currently-applied) profile for a device. The device id is
+  /// substituted for `{deviceId}`:
+  /// `/{platform}/devices/{deviceId}/effective-profile`.
+  static const String effectiveProfilePath =
+      '/{platform}/devices/{deviceId}/effective-profile';
+
+  /// The applications installed on a device (paged). The device id is
+  /// substituted for `{deviceId}`, with `pageNumber` / `pageSize` query params:
+  /// `/{platform}/devices/{deviceId}/applications`.
+  static const String applicationsPath =
+      '/{platform}/devices/{deviceId}/applications';
 
   /// Keystore alias of the hardware-backed DPoP keypair. Every call except the
   /// handoff proves possession of this key, so the handoff and all subsequent
@@ -50,6 +59,14 @@ class AppConstants {
   static const int defaultPollingIntervalSec = 30;
   static const int minPollingIntervalSec = 10;
   static const int maxPollingIntervalSec = 300;
+
+  /// How long fetched console data (device summary, profile, applications) is
+  /// cached before a screen re-hits the network, in seconds. While a cache
+  /// entry is younger than this, the stored copy is served and no API call is
+  /// made. Overridable via managed config (`sync_interval_sec`).
+  static const int defaultSyncIntervalSec = 300;
+  static const int minSyncIntervalSec = 5;
+  static const int maxSyncIntervalSec = 86400;
   static const int defaultHttpTimeoutSec = 15;
   static const int minHttpTimeoutSec = 5;
   static const int maxHttpTimeoutSec = 60;

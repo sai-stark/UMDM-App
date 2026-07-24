@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../models/device_summary.dart';
+import '../services/data_cache_service.dart';
 import '../services/payload_service.dart';
 import '../services/uemb_api_client.dart';
 import 'device_providers.dart';
@@ -45,13 +46,35 @@ final resolvedDeviceIdProvider = FutureProvider<String>((ref) async {
 final deviceSummaryProvider = FutureProvider<DeviceSummary>((ref) async {
   final config = await ref.watch(mdmConfigProvider.future);
   final deviceId = await ref.watch(resolvedDeviceIdProvider.future);
-  final client = UembApiClient(config);
-  final envelope = await client.getDetailedDeviceSummary(deviceId);
+  final cache = DataCacheService.instance;
+  final cacheKey = 'cache::summary::$deviceId';
 
-  final content = envelope['content'];
-  if (content is! List || content.isEmpty) {
-    throw const UembApiException('No device found for the requested id');
+  // Serve a fresh cache entry without touching the network.
+  final cached = await cache.readFresh(cacheKey, config.syncInterval);
+  if (cached != null) {
+    debugPrint('[DeviceSummary] cache hit — skipping API call.');
+    return DeviceSummary.fromJson(cached);
   }
-  final first = (content.first as Map).cast<String, dynamic>();
-  return DeviceSummary.fromJson(first);
+
+  try {
+    final client = UembApiClient(config);
+    final envelope = await client.getDetailedDeviceSummary(deviceId);
+
+    final content = envelope['content'];
+    if (content is! List || content.isEmpty) {
+      throw const UembApiException('No device found for the requested id');
+    }
+    final first = (content.first as Map).cast<String, dynamic>();
+    await cache.write(cacheKey, first);
+    refreshLastSynced(ref);
+    return DeviceSummary.fromJson(first);
+  } catch (e) {
+    // Offline / server error: fall back to a stale copy if we have one.
+    final stale = await cache.readStale(cacheKey);
+    if (stale != null) {
+      debugPrint('[DeviceSummary] fetch failed ($e) — serving stale cache.');
+      return DeviceSummary.fromJson(stale);
+    }
+    rethrow;
+  }
 });

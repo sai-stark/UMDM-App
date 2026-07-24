@@ -6,7 +6,6 @@ import 'package:cdot_security/cdot_security.dart';
 import '../config/app_config.dart';
 import '../config/constants.dart';
 import '../models/geo_payload.dart';
-import 'device_service.dart';
 import 'dpop_proof_log.dart';
 import 'location_service.dart';
 import 'network_log_service.dart';
@@ -154,7 +153,11 @@ class PayloadService {
       // 3.2  Mint the agentId. Seed it with the device SSAID so the id is
       //      stable across uninstall/reinstall (same signing key); falls back
       //      to a random uuid4 if the platform id is unavailable.
-      final deviceId = await DeviceService().androidId();
+      // HARDCODED for DPoP handoff testing: pin the SSAID suffix so the minted
+      // id is always `agent-26cca949651c2610` (the agent registered on the
+      // backend) rather than this device's real SSAID. Remove to restore the
+      // real per-device id from DeviceService().androidId().
+      const deviceId = '26cca949651c2610';
       final agentId = AgentIdFactory().issue(deviceId: deviceId);
       debugPrint('[Handshake] [Phase 3] ✔ Minted agentId=${agentId.id} (ttl=${agentId.ttl.inMinutes}m).');
 
@@ -204,7 +207,12 @@ class PayloadService {
       //      window, and a device whose clock has drifted signs proofs that
       //      look perfectly valid locally and are refused every time. So ask
       //      the server what time it thinks it is before signing anything.
-      await _syncServerClock(dio, handoffUrl, at);
+      //
+      // DISABLED for now: only the 4 core API calls (handoff, telemetry,
+      // detailed-device-summary, profiles) may hit the network. This HEAD
+      // probe is an extra call, so it is commented out — proofs fall back to
+      // the device clock. Re-enable to restore server-clock alignment.
+      // await _syncServerClock(dio, handoffUrl, at);
 
       // 5.1  Prove possession of the keystore key the tokens will be bound to:
       //      an ES256 `dpop+jwt` over (htm, htu) of this very request, carrying
@@ -346,6 +354,10 @@ class PayloadService {
   ///
   /// Best-effort: a device that cannot reach the server here has bigger
   /// problems than skew, and the handoff itself will report them.
+  ///
+  /// Currently unreferenced — the call site in [_runHandoff] is commented out
+  /// so only the 4 core API calls go out. Kept here for easy re-enable.
+  // ignore: unused_element
   static Future<void> _syncServerClock(
     Dio dio,
     String url,

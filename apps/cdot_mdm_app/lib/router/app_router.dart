@@ -228,10 +228,6 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                     path: 'debug-config',
                     builder: (_, __) => const DebugConfigScreen(),
                   ),
-                  GoRoute(
-                    path: 'network-logs',
-                    builder: (_, __) => const NetworkLogScreen(),
-                  ),
                 ],
               ),
             ],
@@ -245,6 +241,8 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                   onSecurityDebugTap: kSecurityDebugAvailable
                       ? () => context.push(RouteNames.securityDebug)
                       : null,
+                  onNetworkLogsTap: () =>
+                      context.push(RouteNames.networkLogs),
                   onSignOut: () {
                     ref.read(enrollmentCompleteProvider.notifier).state = false;
                     context.go(RouteNames.enrollMethod);
@@ -258,6 +256,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                   GoRoute(
                     path: 'security-debug',
                     builder: (_, __) => const SecurityDebugScreen(),
+                  ),
+                  GoRoute(
+                    path: 'network-logs',
+                    builder: (_, __) => const NetworkLogScreen(),
                   ),
                 ],
               ),

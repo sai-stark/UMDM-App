@@ -4,42 +4,42 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../common/widgets/dossier.dart';
 import '../../device/services/uemb_api_client.dart';
-import '../../profile/models/android_profile.dart';
-import '../../profile/state/profile_providers.dart';
+import '../models/device_application.dart';
+import '../state/device_applications_providers.dart';
 
-/// Work apps managed for this device — sourced from the live management
-/// profile's application policies. No local catalog / mock data.
+/// Applications installed on this device — sourced live from the UEM console
+/// (`GET /{platform}/devices/{deviceId}/applications`). No local catalog / mock
+/// data.
 class AppCatalogScreen extends ConsumerWidget {
   const AppCatalogScreen({super.key, this.onOpenApp});
 
-  /// Retained for router compatibility; managed apps have no standalone detail
-  /// page here, so rows are informational.
+  /// Retained for router compatibility; device applications have no standalone
+  /// detail page here, so rows are informational.
   final ValueChanged<String>? onOpenApp;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final profileAsync = ref.watch(deviceProfileProvider);
+    final appsAsync = ref.watch(deviceApplicationsProvider);
 
     return AppScaffold(
       appBar: const AppAppBar(title: 'Apps'),
-      body: profileAsync.when(
+      body: appsAsync.when(
         loading: () => const AppLoadingView(),
         error: (e, _) => AppErrorView(
           title: DeviceIdentityException.titleFor(e, 'Could not load apps'),
           message: e.toString(),
-          onRetry: () => ref.invalidate(deviceProfileProvider),
+          onRetry: () => ref.invalidate(deviceApplicationsProvider),
         ),
-        data: (profile) {
-          final apps = profile.applications;
+        data: (apps) {
           if (apps.isEmpty) {
             return const AppEmptyState(
-              title: 'No managed apps',
-              message: 'Apps assigned to this device by IT will appear here.',
+              title: 'No applications',
+              message: 'Applications installed on this device will appear here.',
               icon: Icons.apps_outlined,
             );
           }
           return RefreshIndicator(
-            onRefresh: () async => ref.invalidate(deviceProfileProvider),
+            onRefresh: () async => ref.invalidate(deviceApplicationsProvider),
             child: ListView(
               padding: const EdgeInsets.fromLTRB(
                 AppSpacing.lg,
@@ -50,10 +50,10 @@ class AppCatalogScreen extends ConsumerWidget {
               children: [
                 Reveal(
                   child: DossierMasthead(
-                    eyebrow: 'Work apps',
-                    title: '${apps.length} managed app'
+                    eyebrow: 'Installed apps',
+                    title: '${apps.length} application'
                         '${apps.length == 1 ? '' : 's'}',
-                    subtitle: 'Assigned by your organization',
+                    subtitle: 'Reported by this device',
                   ),
                 ),
                 const SizedBox(height: AppSpacing.lg),
@@ -75,12 +75,12 @@ class AppCatalogScreen extends ConsumerWidget {
 
 class _AppRow extends StatelessWidget {
   const _AppRow({required this.app});
-  final ApplicationPolicy app;
+  final DeviceApplication app;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final (label, tone) = _install(app.installType);
+    final (label, tone) = _stateTag(app);
 
     return Padding(
       padding: const EdgeInsets.symmetric(
@@ -108,7 +108,7 @@ class _AppRow extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  app.applicationName ?? app.packageName ?? 'App',
+                  app.label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.bodyLarge?.copyWith(
@@ -118,8 +118,7 @@ class _AppRow extends StatelessWidget {
                 const SizedBox(height: 2),
                 Text(
                   [
-                    if (app.applicationVersion != null)
-                      'v${app.applicationVersion}',
+                    if (app.versionName != null) 'v${app.versionName}',
                     if (app.packageName != null) app.packageName!,
                   ].join('  ·  '),
                   maxLines: 1,
@@ -140,18 +139,17 @@ class _AppRow extends StatelessWidget {
     );
   }
 
-  (String, DossierTone) _install(String? type) {
-    switch (type) {
-      case 'FORCE_INSTALLED':
-        return ('Required', DossierTone.info);
-      case 'INSTALL_REMOVABLE':
+  (String, DossierTone) _stateTag(DeviceApplication app) {
+    switch (app.state) {
+      case 'INSTALLED':
         return ('Installed', DossierTone.success);
-      case 'AVAILABLE':
-        return ('Available', DossierTone.neutral);
-      case 'BLOCKED':
-        return ('Blocked', DossierTone.danger);
+      case 'REMOVED':
+      case 'UNINSTALLED':
+        return ('Removed', DossierTone.danger);
+      case null:
+        return ('Unknown', DossierTone.neutral);
       default:
-        return (prettyToken(type ?? 'Unknown'), DossierTone.neutral);
+        return (prettyToken(app.state!), DossierTone.neutral);
     }
   }
 }
