@@ -9,6 +9,7 @@ import '../models/geo_payload.dart';
 import 'device_service.dart';
 import 'dpop_proof_log.dart';
 import 'location_service.dart';
+import 'network_log_interceptor.dart';
 import 'network_log_service.dart';
 
 enum PostResult { success, retryExhausted, configError, unauthorized }
@@ -196,7 +197,7 @@ class PayloadService {
           // in the body.
           validateStatus: (_) => true,
         ),
-      );
+      )..interceptors.add(NetworkLogInterceptor());
       final handoffUrl = config.agentHandoffUrl;
 
       // 5.0  Sync the clock the proof will be stamped with. A DPoP proof is
@@ -543,32 +544,22 @@ class PayloadService {
       nonceCache: nonceCache,
       accessTokenProvider: () async => _accessToken,
     ),);
+    // Added after the DPoP interceptor so it logs the Authorization/DPoP
+    // headers that interceptor injects; mirrors the post into Network Logs.
+    dio.interceptors.add(NetworkLogInterceptor());
 
+    // Each attempt is a distinct `dio.post`, so the NetworkLogInterceptor on
+    // `dio` records each round trip in the Network Logs screen on its own.
     for (int attempt = 0; attempt <= config.retryCount; attempt++) {
-      final logId = logger.beginCall(
-        method: 'POST',
-        url: telemetryUrl,
-        requestHeaders: headers,
-        requestBody: body,
-        attempt: attempt,
-      );
-      final stopwatch = Stopwatch()..start();
-
       try {
         debugPrint('[PayloadService] Posting Telemetry with DPoP protection to: $telemetryUrl');
-        final response = await dio.post(
+        final response = await dio.post<dynamic>(
           telemetryUrl,
           data: payload,
-          options: Options(headers: headers),
-        );
-        stopwatch.stop();
-
-        logger.completeCall(
-          id: logId,
-          statusCode: response.statusCode ?? 200,
-          responseHeaders: response.headers.map.map((k, v) => MapEntry(k, v.join(', '))),
-          responseBody: jsonEncode(response.data),
-          duration: stopwatch.elapsed,
+          options: Options(
+            headers: headers,
+            extra: {'networkLogAttempt': attempt},
+          ),
         );
 
         if (response.statusCode != null && response.statusCode! >= 200 && response.statusCode! < 300) {
@@ -590,14 +581,7 @@ class PayloadService {
           await _backoffDelay(attempt);
         }
       } on DioException catch (e) {
-        stopwatch.stop();
-        
         final statusCode = e.response?.statusCode;
-        logger.failCall(
-          id: logId,
-          error: e.toString(),
-          duration: stopwatch.elapsed,
-        );
 
         if (statusCode == 401) {
           _sessionExpired = true;
@@ -610,12 +594,7 @@ class PayloadService {
           await _backoffDelay(attempt);
         }
       } catch (e) {
-        stopwatch.stop();
-        logger.failCall(
-          id: logId,
-          error: e.toString(),
-          duration: stopwatch.elapsed,
-        );
+        debugPrint('[PayloadService] ❌ Telemetry post failed: $e');
         if (attempt < config.retryCount) {
           await _backoffDelay(attempt);
         }

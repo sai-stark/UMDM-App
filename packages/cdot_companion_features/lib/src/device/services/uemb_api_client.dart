@@ -7,7 +7,7 @@ import 'package:flutter/foundation.dart';
 import '../config/app_config.dart';
 import '../config/constants.dart';
 import 'dpop_proof_log.dart';
-import 'network_log_service.dart';
+import 'network_log_interceptor.dart';
 import 'payload_service.dart';
 
 /// Thin, read-only client for the UEM console REST API — the backend that
@@ -56,6 +56,11 @@ class UembApiClient {
               PayloadService.accessToken ?? config.authToken,
         ),
       );
+    }
+    // Added last so it captures the Authorization/DPoP headers the interceptor
+    // above injects, and mirrors every call into the Network Logs screen.
+    if (_dio.interceptors.whereType<NetworkLogInterceptor>().isEmpty) {
+      _dio.interceptors.add(NetworkLogInterceptor());
     }
   }
 
@@ -129,22 +134,9 @@ class UembApiClient {
       'Accept': 'application/json',
     };
 
-    // `Authorization` / `DPoP` are added by the interceptor after this point,
-    // so the log records them as placeholders rather than omitting them.
-    final loggedHeaders = <String, String>{
-      ...headers,
-      'Authorization': 'DPoP ******',
-      'DPoP': '<proof jwt>',
-    };
-
-    final logger = NetworkLogService.instance;
+    // The request/response is mirrored into the Network Logs screen by the
+    // [NetworkLogInterceptor] on `_dio`, so no manual logging is needed here.
     final url = _resolve(path, query);
-    final logId = logger.beginCall(
-      method: 'GET',
-      url: url,
-      requestHeaders: loggedHeaders,
-    );
-    final stopwatch = Stopwatch()..start();
 
     try {
       debugPrint('[UembApi] → GET $url');
@@ -153,16 +145,6 @@ class UembApiClient {
         queryParameters: query,
         options: Options(headers: headers),
       );
-      stopwatch.stop();
-
-      logger.completeCall(
-        id: logId,
-        statusCode: response.statusCode ?? 0,
-        responseHeaders:
-            response.headers.map.map((k, v) => MapEntry(k, v.join(', '))),
-        responseBody: jsonEncode(response.data),
-        duration: stopwatch.elapsed,
-      );
 
       final code = response.statusCode ?? 0;
       if (code < 200 || code >= 300) {
@@ -170,12 +152,6 @@ class UembApiClient {
       }
       return response.data;
     } on DioException catch (e) {
-      stopwatch.stop();
-      logger.failCall(
-        id: logId,
-        error: e.toString(),
-        duration: stopwatch.elapsed,
-      );
       throw UembApiException(
         e.message ?? 'Request failed',
         statusCode: e.response?.statusCode,
