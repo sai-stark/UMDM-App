@@ -6,6 +6,7 @@ import 'package:cdot_security/cdot_security.dart';
 import '../config/app_config.dart';
 import '../config/constants.dart';
 import '../models/geo_payload.dart';
+import 'device_service.dart';
 import 'dpop_proof_log.dart';
 import 'location_service.dart';
 import 'network_log_service.dart';
@@ -153,11 +154,7 @@ class PayloadService {
       // 3.2  Mint the agentId. Seed it with the device SSAID so the id is
       //      stable across uninstall/reinstall (same signing key); falls back
       //      to a random uuid4 if the platform id is unavailable.
-      // HARDCODED for DPoP handoff testing: pin the SSAID suffix so the minted
-      // id is always `agent-26cca949651c2610` (the agent registered on the
-      // backend) rather than this device's real SSAID. Remove to restore the
-      // real per-device id from DeviceService().androidId().
-      const deviceId = '26cca949651c2610';
+      final deviceId = await DeviceService().androidId();
       final agentId = AgentIdFactory().issue(deviceId: deviceId);
       debugPrint('[Handshake] [Phase 3] ✔ Minted agentId=${agentId.id} (ttl=${agentId.ttl.inMinutes}m).');
 
