@@ -1,4 +1,5 @@
 import 'package:cdot_design_system/cdot_design_system.dart';
+import 'package:cdot_l10n/cdot_l10n.dart';
 import 'package:flutter/material.dart';
 
 class AboutScreen extends StatelessWidget {
@@ -7,8 +8,9 @@ class AboutScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
+    final l10n = context.l10n;
     return AppScaffold(
-      appBar: const AppAppBar(title: 'About'),
+      appBar: AppAppBar(title: l10n.aboutTitle),
       body: ListView(
         padding: const EdgeInsets.all(AppSpacing.xl),
         children: [
@@ -34,33 +36,33 @@ class AboutScreen extends StatelessWidget {
           const SizedBox(height: AppSpacing.md),
           Center(
             child: Text(
-              'CDOT UMDM',
+              l10n.appTitle,
               style: theme.textTheme.headlineMedium,
             ),
           ),
           Center(
             child: Text(
-              'Version 1.0.0 · build 1',
+              l10n.aboutVersion,
               style: theme.textTheme.labelMedium,
             ),
           ),
           const SizedBox(height: AppSpacing.xl),
           AppListTile(
-            title: 'Terms of service',
+            title: l10n.supportTermsOfService,
             trailing: const Icon(Icons.chevron_right),
             onTap: () {},
           ),
           AppListTile(
-            title: 'Privacy policy',
+            title: l10n.supportPrivacyPolicy,
             trailing: const Icon(Icons.chevron_right),
             onTap: () {},
           ),
           AppListTile(
-            title: 'Open-source licenses',
+            title: l10n.aboutOpenSourceLicenses,
             trailing: const Icon(Icons.chevron_right),
             onTap: () => showLicensePage(
               context: context,
-              applicationName: 'CDOT UMDM',
+              applicationName: l10n.appTitle,
               applicationVersion: '1.0.0',
             ),
           ),

@@ -16,6 +16,8 @@ dependencies:
     path: ../cdot_core
   cdot_design_system:
     path: ../cdot_design_system
+  cdot_l10n:
+    path: ../cdot_l10n
   flutter_riverpod: ^2.5.1
   intl: ^0.20.2
   talker_flutter: ^5.1.16

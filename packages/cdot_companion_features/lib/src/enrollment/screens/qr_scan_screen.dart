@@ -1,4 +1,5 @@
 import 'package:cdot_design_system/cdot_design_system.dart';
+import 'package:cdot_l10n/cdot_l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 
@@ -120,7 +121,7 @@ class _QrScanScreenState extends State<QrScanScreen> {
                 Padding(
                   padding: const EdgeInsets.all(AppSpacing.xl),
                   child: Text(
-                    'Point your camera at the QR code provided by IT.',
+                    context.l10n.qrScanHint,
                     textAlign: TextAlign.center,
                     style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                           color: Colors.white,
@@ -166,6 +167,7 @@ class _PermissionError extends StatelessWidget {
   Widget build(BuildContext context) {
     final bool denied =
         error.errorCode == MobileScannerErrorCode.permissionDenied;
+    final l10n = context.l10n;
     return Container(
       color: Colors.black,
       padding: const EdgeInsets.all(AppSpacing.xl),
@@ -180,10 +182,7 @@ class _PermissionError extends StatelessWidget {
             ),
             const SizedBox(height: AppSpacing.md),
             Text(
-              denied
-                  ? 'Camera permission is required to scan the QR code. '
-                      'Enable it in Settings and try again.'
-                  : 'Unable to start the camera.',
+              denied ? l10n.qrPermissionDenied : l10n.qrCameraUnavailable,
               textAlign: TextAlign.center,
               style: Theme.of(context)
                   .textTheme
@@ -191,7 +190,7 @@ class _PermissionError extends StatelessWidget {
                   ?.copyWith(color: Colors.white),
             ),
             const SizedBox(height: AppSpacing.lg),
-            AppButton(label: 'Go back', onPressed: onCancel),
+            AppButton(label: l10n.actionGoBack, onPressed: onCancel),
           ],
         ),
       ),

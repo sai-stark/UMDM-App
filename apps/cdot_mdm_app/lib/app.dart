@@ -1,5 +1,6 @@
 import 'package:cdot_companion_features/cdot_companion_features.dart';
 import 'package:cdot_design_system/cdot_design_system.dart';
+import 'package:cdot_l10n/cdot_l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -44,15 +45,12 @@ class CdotMdmApp extends ConsumerWidget {
       routerConfig: router,
       locale: locale,
       localizationsDelegates: const [
+        AppLocalizations.delegate,
         GlobalMaterialLocalizations.delegate,
         GlobalCupertinoLocalizations.delegate,
         GlobalWidgetsLocalizations.delegate,
       ],
-      supportedLocales: const [
-        Locale('en'),
-        Locale('hi'),
-        Locale('te'),
-      ],
+      supportedLocales: kSupportedLocales,
       builder: (context, child) {
         return MediaQuery(
           data: MediaQuery.of(context).copyWith(

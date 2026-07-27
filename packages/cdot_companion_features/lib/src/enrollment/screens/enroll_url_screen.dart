@@ -1,4 +1,5 @@
 import 'package:cdot_design_system/cdot_design_system.dart';
+import 'package:cdot_l10n/cdot_l10n.dart';
 import 'package:flutter/material.dart';
 
 /// Manual enrollment entry: the user types the enrollment URL their IT team
@@ -23,9 +24,13 @@ class EnrollUrlScreen extends StatefulWidget {
   State<EnrollUrlScreen> createState() => _EnrollUrlScreenState();
 }
 
+/// Why the entered URL was rejected. Held as a value rather than a rendered
+/// string so the message re-resolves if the language changes while it is shown.
+enum _UrlError { empty, malformed }
+
 class _EnrollUrlScreenState extends State<EnrollUrlScreen> {
   final TextEditingController _controller = TextEditingController();
-  String? _error;
+  _UrlError? _error;
 
   @override
   void dispose() {
@@ -36,26 +41,30 @@ class _EnrollUrlScreenState extends State<EnrollUrlScreen> {
   void _submit() {
     final value = _controller.text.trim();
     if (value.isEmpty) {
-      setState(() => _error = 'Enter the enrollment URL provided by IT.');
+      setState(() => _error = _UrlError.empty);
       return;
     }
     final uri = Uri.tryParse(value);
     if (uri == null ||
         !(uri.scheme == 'http' || uri.scheme == 'https') ||
         uri.host.isEmpty) {
-      setState(() {
-        _error = 'That doesn\'t look like a valid enrollment URL — it should '
-            'start with https://';
-      });
+      setState(() => _error = _UrlError.malformed);
       return;
     }
     setState(() => _error = null);
     widget.onSubmit(value);
   }
 
+  String? _errorText(AppLocalizations l10n) => switch (_error) {
+        _UrlError.empty => l10n.enrollUrlErrorEmpty,
+        _UrlError.malformed => l10n.enrollUrlErrorInvalid,
+        null => null,
+      };
+
   @override
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
+    final l10n = context.l10n;
 
     return AppScaffold(
       body: SafeArea(
@@ -91,14 +100,13 @@ class _EnrollUrlScreenState extends State<EnrollUrlScreen> {
               ),
               const SizedBox(height: AppSpacing.md),
               Text(
-                'Enter enrollment URL',
+                l10n.enrollUrlHeading,
                 style: theme.textTheme.headlineSmall
                     ?.copyWith(fontWeight: FontWeight.w700),
               ),
               const SizedBox(height: 6),
               Text(
-                'Paste the enrollment URL your IT team sent you. We\'ll hand it '
-                'to Android to set up your secure work profile.',
+                l10n.enrollUrlBody,
                 style: theme.textTheme.bodyMedium?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
@@ -106,10 +114,10 @@ class _EnrollUrlScreenState extends State<EnrollUrlScreen> {
               const SizedBox(height: AppSpacing.xl),
 
               AppTextField(
-                label: 'Enrollment URL',
+                label: l10n.enrollUrlLabel,
                 controller: _controller,
-                hintText: 'https://enterprise.google.com/android/enroll?et=…',
-                errorText: _error,
+                hintText: l10n.enrollUrlHint,
+                errorText: _errorText(l10n),
                 keyboardType: TextInputType.url,
                 textInputAction: TextInputAction.go,
                 enableClearButton: true,
@@ -121,7 +129,7 @@ class _EnrollUrlScreenState extends State<EnrollUrlScreen> {
               const Spacer(),
 
               AppButton(
-                label: 'Start enrollment',
+                label: l10n.enrollUrlStart,
                 onPressed: _submit,
                 size: AppButtonSize.large,
                 expand: true,

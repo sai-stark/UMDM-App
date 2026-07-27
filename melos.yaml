@@ -67,7 +67,7 @@ scripts:
       melos clean
 
   gen_l10n:
-    description: Generate localization delegates for the main app.
+    description: Regenerate the shared localization delegates from the ARB catalogue.
     exec: flutter gen-l10n
     packageFilters:
-      scope: "cdot_mdm_app"
+      scope: "cdot_l10n"

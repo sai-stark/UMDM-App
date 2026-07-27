@@ -1,4 +1,5 @@
 import 'package:cdot_design_system/cdot_design_system.dart';
+import 'package:cdot_l10n/cdot_l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -28,14 +29,17 @@ class ExitPasscodeScreen extends ConsumerStatefulWidget {
 class _ExitPasscodeScreenState extends ConsumerState<ExitPasscodeScreen> {
   String _entered = '';
   bool _submitting = false;
-  String? _errorText;
+
+  /// Only one failure mode exists here, so a flag is enough — the message text
+  /// is resolved in `build` so it follows the active locale.
+  bool _incorrect = false;
 
   void _append(String digit) {
     if (_submitting) return;
     if (_entered.length >= widget.requiredLength) return;
     setState(() {
       _entered = _entered + digit;
-      _errorText = null;
+      _incorrect = false;
     });
     if (_entered.length == widget.requiredLength) {
       _submit();
@@ -63,14 +67,15 @@ class _ExitPasscodeScreenState extends ConsumerState<ExitPasscodeScreen> {
       if (!mounted) return;
       widget.onSuccess();
     } else {
-      setState(() => _errorText = 'Incorrect passcode');
-      SemanticHelpers.announce(context, 'Incorrect passcode');
+      setState(() => _incorrect = true);
+      SemanticHelpers.announce(context, context.l10n.launcherIncorrectPasscode);
     }
   }
 
   @override
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
+    final l10n = context.l10n;
     final state = ref.watch(launcherStateProvider).maybeWhen(
           data: (s) => s,
           orElse: () => null,
@@ -79,13 +84,13 @@ class _ExitPasscodeScreenState extends ConsumerState<ExitPasscodeScreen> {
 
     return AppScaffold(
       appBar: AppAppBar(
-        title: 'Admin exit',
+        title: l10n.launcherAdminExit,
         leading: widget.onCancel == null
             ? null
             : IconButton(
                 icon: const Icon(Icons.close),
                 onPressed: widget.onCancel,
-                tooltip: 'Cancel',
+                tooltip: l10n.actionCancel,
               ),
       ),
       body: Center(
@@ -97,27 +102,27 @@ class _ExitPasscodeScreenState extends ConsumerState<ExitPasscodeScreen> {
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 Text(
-                  'Enter ${widget.requiredLength}-digit admin passcode',
+                  l10n.launcherEnterPasscode(widget.requiredLength),
                   style: theme.textTheme.titleMedium,
                 ),
                 const SizedBox(height: AppSpacing.lg),
                 _DotsIndicator(
                   filled: _entered.length,
                   total: widget.requiredLength,
-                  error: _errorText != null,
+                  error: _incorrect,
                 ),
                 const SizedBox(height: AppSpacing.lg),
                 if (lockedOut)
-                  const AppStatusChip(
-                    label: 'Too many attempts — try again shortly',
+                  AppStatusChip(
+                    label: l10n.launcherTooManyAttempts,
                     tone: AppStatusTone.danger,
                     icon: Icons.hourglass_bottom,
                   )
-                else if (_errorText != null)
+                else if (_incorrect)
                   Semantics(
                     liveRegion: true,
                     child: Text(
-                      _errorText!,
+                      l10n.launcherIncorrectPasscode,
                       style: theme.textTheme.bodyMedium
                           ?.copyWith(color: AppColors.danger),
                     ),
@@ -196,7 +201,7 @@ class _Keypad extends StatelessWidget {
             digit('0'),
             _KeypadButton.icon(
               icon: Icons.backspace_outlined,
-              semanticLabel: 'Delete',
+              semanticLabel: context.l10n.actionDelete,
               onTap: enabled ? onDelete : null,
             ),
           ],

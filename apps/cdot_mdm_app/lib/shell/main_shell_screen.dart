@@ -1,6 +1,7 @@
 import 'package:cdot_companion_features/cdot_companion_features.dart';
 import 'package:cdot_core/cdot_core.dart';
 import 'package:cdot_design_system/cdot_design_system.dart';
+import 'package:cdot_l10n/cdot_l10n.dart';
 import 'package:cdot_launcher/cdot_launcher.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -21,34 +22,35 @@ class MainShellScreen extends ConsumerWidget {
 
   final StatefulNavigationShell navigationShell;
 
-  // Order MUST match the router's StatefulShellBranch order.
-  static const _tabs = <_TabSpec>[
-    _TabSpec(
-      label: 'Home',
-      iconOutlined: Icons.home_outlined,
-      iconFilled: Icons.home_rounded,
-    ),
-    _TabSpec(
-      label: 'Apps',
-      iconOutlined: Icons.grid_view_outlined,
-      iconFilled: Icons.grid_view_rounded,
-    ),
-    _TabSpec(
-      label: 'Inbox',
-      iconOutlined: Icons.mail_outline_rounded,
-      iconFilled: Icons.mail_rounded,
-    ),
-    _TabSpec(
-      label: 'Device',
-      iconOutlined: Icons.smartphone_outlined,
-      iconFilled: Icons.smartphone_rounded,
-    ),
-    _TabSpec(
-      label: 'Settings',
-      iconOutlined: Icons.tune_outlined,
-      iconFilled: Icons.tune_rounded,
-    ),
-  ];
+  // Order MUST match the router's StatefulShellBranch order. Built per-frame
+  // rather than held in a `const` list so the labels follow the active locale.
+  static List<_TabSpec> _tabsFor(AppLocalizations l10n) => <_TabSpec>[
+        _TabSpec(
+          label: l10n.navHome,
+          iconOutlined: Icons.home_outlined,
+          iconFilled: Icons.home_rounded,
+        ),
+        _TabSpec(
+          label: l10n.navApps,
+          iconOutlined: Icons.grid_view_outlined,
+          iconFilled: Icons.grid_view_rounded,
+        ),
+        _TabSpec(
+          label: l10n.navInbox,
+          iconOutlined: Icons.mail_outline_rounded,
+          iconFilled: Icons.mail_rounded,
+        ),
+        _TabSpec(
+          label: l10n.navDevice,
+          iconOutlined: Icons.smartphone_outlined,
+          iconFilled: Icons.smartphone_rounded,
+        ),
+        _TabSpec(
+          label: l10n.navSettings,
+          iconOutlined: Icons.tune_outlined,
+          iconFilled: Icons.tune_rounded,
+        ),
+      ];
 
   void _onTap(int index) {
     navigationShell.goBranch(
@@ -114,7 +116,7 @@ class MainShellScreen extends ConsumerWidget {
             )
           : null,
       bottomNavigationBar: _DossierNavBar(
-        tabs: _tabs,
+        tabs: _tabsFor(context.l10n),
         currentIndex: navigationShell.currentIndex,
         onTap: _onTap,
       ),

@@ -1,6 +1,6 @@
 name: cdot_mdm_app
 description: CDOT UMDM — end-user companion app. Binary.
-version: 1.0.14+15
+version: 1.0.15+16
 publish_to: none
 
 environment:
@@ -21,6 +21,8 @@ dependencies:
     path: ../../packages/cdot_launcher
   cdot_companion_features:
     path: ../../packages/cdot_companion_features
+  cdot_l10n:
+    path: ../../packages/cdot_l10n
   cdot_security:
     path: ../../packages/cdot_security
   flutter_riverpod: ^2.5.1
@@ -37,4 +39,3 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
-  generate: true

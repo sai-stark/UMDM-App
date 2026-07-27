@@ -1,11 +1,13 @@
 import 'package:cdot_core/cdot_core.dart';
 import 'package:cdot_design_system/cdot_design_system.dart';
+import 'package:cdot_l10n/cdot_l10n.dart';
 import 'package:cdot_launcher/cdot_launcher.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-Widget _wrap(Widget child, {LauncherController? controller}) {
+Widget _wrap(Widget child, {LauncherController? controller, Locale? locale}) {
   return ProviderScope(
     overrides: [
       if (controller != null)
@@ -14,6 +16,16 @@ Widget _wrap(Widget child, {LauncherController? controller}) {
     child: MaterialApp(
       theme: AppTheme.light(),
       darkTheme: AppTheme.dark(),
+      locale: locale,
+      // Launcher screens read their strings from AppLocalizations, so the
+      // delegate has to be registered here exactly as the real app roots do.
+      localizationsDelegates: const [
+        AppLocalizations.delegate,
+        GlobalMaterialLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+      ],
+      supportedLocales: kSupportedLocales,
       home: child,
     ),
   );

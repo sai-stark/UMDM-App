@@ -1,4 +1,5 @@
 import 'package:cdot_design_system/cdot_design_system.dart';
+import 'package:cdot_l10n/cdot_l10n.dart';
 import 'package:flutter/material.dart';
 
 class SupportScreen extends StatelessWidget {
@@ -7,13 +8,14 @@ class SupportScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
+    final l10n = context.l10n;
     return AppScaffold(
-      appBar: const AppAppBar(title: 'Support'),
+      appBar: AppAppBar(title: l10n.supportTitle),
       body: ListView(
         children: [
-          const AppSectionHeader(label: 'Contact IT'),
+          AppSectionHeader(label: l10n.supportSectionContactIt),
           AppListTile(
-            title: 'Call helpdesk',
+            title: l10n.supportCallHelpdesk,
             subtitle: '+91 80 2222 1234',
             leading: Icon(
               Icons.phone_outlined,
@@ -23,7 +25,7 @@ class SupportScreen extends StatelessWidget {
             onTap: () {},
           ),
           AppListTile(
-            title: 'Email IT',
+            title: l10n.supportEmailIt,
             subtitle: 'helpdesk@cdot.in',
             leading: Icon(
               Icons.mail_outlined,
@@ -32,30 +34,27 @@ class SupportScreen extends StatelessWidget {
             trailing: const Icon(Icons.chevron_right),
             onTap: () {},
           ),
-          const AppSectionHeader(label: 'Report an issue'),
+          AppSectionHeader(label: l10n.supportSectionReportIssue),
           const Padding(
             padding: EdgeInsets.all(AppSpacing.md),
             child: _IssueForm(),
           ),
-          const AppSectionHeader(label: 'FAQ'),
-          const _FaqItem(
-            question: 'How do I reset my enrollment?',
-            answer:
-                'Contact IT — for security reasons you cannot reset enrollment yourself.',
+          AppSectionHeader(label: l10n.supportSectionFaq),
+          _FaqItem(
+            question: l10n.supportFaqResetQuestion,
+            answer: l10n.supportFaqResetAnswer,
           ),
-          const _FaqItem(
-            question: 'Why is an app marked Required?',
-            answer:
-                'Your administrator has configured this app as mandatory for your role.',
+          _FaqItem(
+            question: l10n.supportFaqRequiredQuestion,
+            answer: l10n.supportFaqRequiredAnswer,
           ),
-          const _FaqItem(
-            question: 'What data does MDM collect?',
-            answer:
-                'Device identifiers, compliance state, and list of managed apps. See the privacy policy for details.',
+          _FaqItem(
+            question: l10n.supportFaqDataQuestion,
+            answer: l10n.supportFaqDataAnswer,
           ),
-          const AppSectionHeader(label: 'About'),
+          AppSectionHeader(label: l10n.supportSectionAbout),
           AppListTile(
-            title: 'Version',
+            title: l10n.specVersion,
             subtitle: '1.0.0 · build 1',
             leading: Icon(
               Icons.info_outline,
@@ -63,7 +62,7 @@ class SupportScreen extends StatelessWidget {
             ),
           ),
           AppListTile(
-            title: 'Terms of service',
+            title: l10n.supportTermsOfService,
             leading: Icon(
               Icons.article_outlined,
               color: theme.colorScheme.onSurfaceVariant,
@@ -72,7 +71,7 @@ class SupportScreen extends StatelessWidget {
             onTap: () {},
           ),
           AppListTile(
-            title: 'Privacy policy',
+            title: l10n.supportPrivacyPolicy,
             leading: Icon(
               Icons.privacy_tip_outlined,
               color: theme.colorScheme.onSurfaceVariant,
@@ -87,6 +86,25 @@ class SupportScreen extends StatelessWidget {
   }
 }
 
+/// Stable identity for the issue categories. The dropdown's *value* must not be
+/// the display string — switching language would otherwise leave the selection
+/// pointing at a label that no longer exists in the entry list.
+enum _IssueCategory {
+  app,
+  network,
+  device,
+  policy,
+  other;
+
+  String label(AppLocalizations l10n) => switch (this) {
+        _IssueCategory.app => l10n.supportCategoryApp,
+        _IssueCategory.network => l10n.supportCategoryNetwork,
+        _IssueCategory.device => l10n.supportCategoryDevice,
+        _IssueCategory.policy => l10n.supportCategoryPolicy,
+        _IssueCategory.other => l10n.supportCategoryOther,
+      };
+}
+
 class _IssueForm extends StatefulWidget {
   const _IssueForm();
 
@@ -95,7 +113,7 @@ class _IssueForm extends StatefulWidget {
 }
 
 class _IssueFormState extends State<_IssueForm> {
-  String _category = 'App issue';
+  _IssueCategory _category = _IssueCategory.app;
   final TextEditingController _description = TextEditingController();
   bool _submitting = false;
   bool _submitted = false;
@@ -120,6 +138,7 @@ class _IssueFormState extends State<_IssueForm> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     if (_submitted) {
       return AppCard(
         child: Row(
@@ -128,12 +147,12 @@ class _IssueFormState extends State<_IssueForm> {
             const SizedBox(width: AppSpacing.sm),
             Expanded(
               child: Text(
-                'Thanks — IT will follow up shortly.',
+                l10n.supportSubmitted,
                 style: Theme.of(context).textTheme.bodyMedium,
               ),
             ),
             AppButton(
-              label: 'New',
+              label: l10n.actionNew,
               size: AppButtonSize.small,
               variant: AppButtonVariant.tertiary,
               onPressed: () => setState(() => _submitted = false),
@@ -145,29 +164,29 @@ class _IssueFormState extends State<_IssueForm> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        DropdownMenu<String>(
+        DropdownMenu<_IssueCategory>(
+          // Keyed on the locale so the menu rebuilds its labels on a language
+          // switch instead of holding the previously rendered text.
+          key: ValueKey(l10n.localeName),
           initialSelection: _category,
-          label: const Text('Category'),
+          label: Text(l10n.supportCategory),
           onSelected: (v) => setState(() => _category = v ?? _category),
-          dropdownMenuEntries: const [
-            DropdownMenuEntry(value: 'App issue', label: 'App issue'),
-            DropdownMenuEntry(value: 'Network issue', label: 'Network issue'),
-            DropdownMenuEntry(value: 'Device issue', label: 'Device issue'),
-            DropdownMenuEntry(value: 'Policy question', label: 'Policy question'),
-            DropdownMenuEntry(value: 'Other', label: 'Other'),
+          dropdownMenuEntries: [
+            for (final c in _IssueCategory.values)
+              DropdownMenuEntry(value: c, label: c.label(l10n)),
           ],
         ),
         const SizedBox(height: AppSpacing.sm),
         AppTextField(
-          label: 'Describe the issue',
-          hintText: 'What happened and when?',
+          label: l10n.supportDescribeLabel,
+          hintText: l10n.supportDescribeHint,
           controller: _description,
           maxLines: 4,
           required: true,
         ),
         const SizedBox(height: AppSpacing.md),
         AppButton(
-          label: 'Submit',
+          label: l10n.actionSubmit,
           onPressed: _submitting ? null : _submit,
           loading: _submitting,
           expand: true,

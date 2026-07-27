@@ -1,4 +1,5 @@
 import 'package:cdot_design_system/cdot_design_system.dart';
+import 'package:cdot_l10n/cdot_l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -15,13 +16,14 @@ class KioskSingleAppScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final ThemeData theme = Theme.of(context);
-    final String? pkg = ref
+    final l10n = context.l10n;
+    final String pkg = ref
             .watch(launcherStateProvider)
             .maybeWhen(
               data: (s) => s.kioskConfig?.singleAppPackageName,
               orElse: () => null,
             ) ??
-        'your pinned app';
+        l10n.launcherSingleAppFallback;
     return AppScaffold(
       body: Center(
         child: Padding(
@@ -32,12 +34,12 @@ class KioskSingleAppScreen extends ConsumerWidget {
               const Icon(Icons.lock_outline, size: 48),
               const SizedBox(height: AppSpacing.md),
               Text(
-                'Single-app mode',
+                l10n.launcherSingleAppMode,
                 style: theme.textTheme.headlineMedium,
               ),
               const SizedBox(height: AppSpacing.xs),
               Text(
-                'This device is pinned to $pkg. Contact IT if you need access to other apps.',
+                l10n.launcherSingleAppPinnedTo(pkg),
                 textAlign: TextAlign.center,
                 style: theme.textTheme.bodyLarge?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
@@ -46,7 +48,7 @@ class KioskSingleAppScreen extends ConsumerWidget {
               const SizedBox(height: AppSpacing.xl),
               if (onExit != null)
                 AppButton(
-                  label: 'Admin exit',
+                  label: l10n.launcherAdminExit,
                   variant: AppButtonVariant.secondary,
                   leading: Icons.lock_open,
                   onPressed: onExit,

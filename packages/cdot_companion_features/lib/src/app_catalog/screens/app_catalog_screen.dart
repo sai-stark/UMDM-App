@@ -1,4 +1,5 @@
 import 'package:cdot_design_system/cdot_design_system.dart';
+import 'package:cdot_l10n/cdot_l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -19,22 +20,24 @@ class AppCatalogScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
     final appsAsync = ref.watch(deviceApplicationsProvider);
 
     return AppScaffold(
-      appBar: const AppAppBar(title: 'Apps'),
+      appBar: AppAppBar(title: l10n.appsTitle),
       body: appsAsync.when(
         loading: () => const AppLoadingView(),
         error: (e, _) => AppErrorView(
-          title: DeviceIdentityException.titleFor(e, 'Could not load apps'),
+          title: DeviceIdentityException.titleFor(e, l10n.appsErrorTitle),
           message: e.toString(),
+          retryLabel: l10n.actionRetry,
           onRetry: () => ref.invalidate(deviceApplicationsProvider),
         ),
         data: (apps) {
           if (apps.isEmpty) {
-            return const AppEmptyState(
-              title: 'No applications',
-              message: 'Applications installed on this device will appear here.',
+            return AppEmptyState(
+              title: l10n.appsEmptyTitle,
+              message: l10n.appsEmptyBody,
               icon: Icons.apps_outlined,
             );
           }
@@ -50,10 +53,9 @@ class AppCatalogScreen extends ConsumerWidget {
               children: [
                 Reveal(
                   child: DossierMasthead(
-                    eyebrow: 'Installed apps',
-                    title: '${apps.length} application'
-                        '${apps.length == 1 ? '' : 's'}',
-                    subtitle: 'Reported by this device',
+                    eyebrow: l10n.appsEyebrowInstalled,
+                    title: l10n.appsCount(apps.length),
+                    subtitle: l10n.appsReportedByDevice,
                   ),
                 ),
                 const SizedBox(height: AppSpacing.lg),
@@ -80,7 +82,7 @@ class _AppRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final (label, tone) = _stateTag(app);
+    final (label, tone) = _stateTag(context.l10n, app);
 
     return Padding(
       padding: const EdgeInsets.symmetric(
@@ -139,15 +141,15 @@ class _AppRow extends StatelessWidget {
     );
   }
 
-  (String, DossierTone) _stateTag(DeviceApplication app) {
+  (String, DossierTone) _stateTag(AppLocalizations l10n, DeviceApplication app) {
     switch (app.state) {
       case 'INSTALLED':
-        return ('Installed', DossierTone.success);
+        return (l10n.appStateInstalled, DossierTone.success);
       case 'REMOVED':
       case 'UNINSTALLED':
-        return ('Removed', DossierTone.danger);
+        return (l10n.appStateRemoved, DossierTone.danger);
       case null:
-        return ('Unknown', DossierTone.neutral);
+        return (l10n.valueUnknown, DossierTone.neutral);
       default:
         return (prettyToken(app.state!), DossierTone.neutral);
     }

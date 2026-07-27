@@ -1,5 +1,6 @@
 import 'package:cdot_core/cdot_core.dart';
 import 'package:cdot_design_system/cdot_design_system.dart';
+import 'package:cdot_l10n/cdot_l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -20,16 +21,18 @@ class DeviceInfoScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
     final summaryAsync = ref.watch(deviceSummaryProvider);
     final debugMode = ref.watch(mdmConfigProvider).value?.debugMode ?? false;
 
     return AppScaffold(
-      appBar: const AppAppBar(title: 'Device'),
+      appBar: AppAppBar(title: l10n.deviceScreenTitle),
       body: summaryAsync.when(
         loading: () => const AppLoadingView(),
         error: (e, _) => AppErrorView(
-          title: DeviceIdentityException.titleFor(e, 'Could not load device info'),
+          title: DeviceIdentityException.titleFor(e, l10n.deviceErrorTitle),
           message: e.toString(),
+          retryLabel: l10n.actionRetry,
           onRetry: () => ref.invalidate(deviceSummaryProvider),
         ),
         data: (summary) => RefreshIndicator(
@@ -48,8 +51,9 @@ class _Body extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final posture = summaryPosture(summary);
-    final metrics = summaryMetrics(summary);
+    final l10n = context.l10n;
+    final posture = summaryPosture(l10n, summary);
+    final metrics = summaryMetrics(l10n, summary);
     final network = summary.network;
 
     int step = 0;
@@ -68,8 +72,8 @@ class _Body extends StatelessWidget {
       children: [
         reveal(
           DossierMasthead(
-            eyebrow: 'Managed device',
-            title: deviceTitle(summary),
+            eyebrow: l10n.deviceEyebrowManaged,
+            title: deviceTitle(l10n, summary),
             subtitle: _subtitle(summary),
             statusTone: posture.tone,
           ),
@@ -97,21 +101,21 @@ class _Body extends StatelessWidget {
 
         // ── Reports ─────────────────────────────────────────────────────
         const SizedBox(height: AppSpacing.xl),
-        reveal(const SectionRule(label: 'Reports')),
+        reveal(SectionRule(label: l10n.sectionReports)),
         const SizedBox(height: AppSpacing.xs),
         reveal(
           DossierGroup(
             children: [
               DossierNavRow(
                 icon: Icons.description_rounded,
-                title: 'Device summary',
-                subtitle: 'Full hardware, OS & compliance report',
+                title: l10n.rowDeviceSummaryTitle,
+                subtitle: l10n.rowDeviceSummarySubtitle,
                 onTap: () => context.push(RouteNames.deviceSummary),
               ),
               DossierNavRow(
                 icon: Icons.shield_rounded,
-                title: 'Management profile',
-                subtitle: 'Policies, apps & restrictions from IT',
+                title: l10n.rowManagementProfileTitle,
+                subtitle: l10n.rowManagementProfileSubtitle,
                 onTap: () => context.push(RouteNames.deviceProfile),
               ),
             ],
@@ -120,58 +124,59 @@ class _Body extends StatelessWidget {
 
         // ── Details ─────────────────────────────────────────────────────
         const SizedBox(height: AppSpacing.xl),
-        reveal(const SectionRule(label: 'Details')),
+        reveal(SectionRule(label: l10n.sectionDetails)),
         const SizedBox(height: AppSpacing.xs),
         reveal(
           SpecList(
             items: [
               if (summary.serialNo != null)
-                Spec('Serial', summary.serialNo!, mono: true),
+                Spec(l10n.specSerial, summary.serialNo!, mono: true),
               if (summary.enrollmentTime != null)
                 Spec(
-                  'Enrolled',
-                  DateFormat.yMMMMd().format(summary.enrollmentTime!),
+                  l10n.specEnrolled,
+                  DateFormat.yMMMMd(l10n.localeName)
+                      .format(summary.enrollmentTime!),
                 ),
               if (summary.ownership != null)
-                Spec('Ownership', prettyToken(summary.ownership!)),
+                Spec(l10n.specOwnership, prettyToken(summary.ownership!)),
               if (summary.managementMode != null)
-                Spec('Management', prettyToken(summary.managementMode!)),
+                Spec(l10n.specManagement, prettyToken(summary.managementMode!)),
               if (summary.policyShortName != null)
-                Spec('Policy', summary.policyShortName!),
+                Spec(l10n.specPolicy, summary.policyShortName!),
               if (network?.networkOperatorName != null)
-                Spec('Operator', network!.networkOperatorName!),
+                Spec(l10n.specOperator, network!.networkOperatorName!),
               if (network?.imei != null)
-                Spec('IMEI', network!.imei!, mono: true),
+                Spec(l10n.specImei, network!.imei!, mono: true),
             ],
           ),
         ),
 
         // ── Tools ───────────────────────────────────────────────────────
         const SizedBox(height: AppSpacing.xl),
-        reveal(const SectionRule(label: 'Tools')),
+        reveal(SectionRule(label: l10n.sectionTools)),
         const SizedBox(height: AppSpacing.xs),
         reveal(
           DossierGroup(
             children: [
               DossierNavRow(
                 icon: Icons.location_on_rounded,
-                title: 'Geotracking',
-                subtitle: 'Verify real-time coordinates',
+                title: l10n.rowGeotrackingTitle,
+                subtitle: l10n.rowGeotrackingSubtitle,
                 tone: DossierTone.info,
                 onTap: () => context.push('/device/info/tracking'),
               ),
               DossierNavRow(
                 icon: Icons.verified_user_rounded,
-                title: 'Compliance',
-                subtitle: 'Checks against your policy',
+                title: l10n.rowComplianceTitle,
+                subtitle: l10n.rowComplianceSubtitle,
                 tone: DossierTone.success,
                 onTap: () => context.push(RouteNames.deviceCompliance),
               ),
               if (debugMode)
                 DossierNavRow(
                   icon: Icons.tune_rounded,
-                  title: 'EMM config',
-                  subtitle: 'Inspect corporate restrictions',
+                  title: l10n.rowEmmConfigTitle,
+                  subtitle: l10n.rowEmmConfigSubtitle,
                   tone: DossierTone.neutral,
                   onTap: () => context.push('/device/info/debug-config'),
                 ),

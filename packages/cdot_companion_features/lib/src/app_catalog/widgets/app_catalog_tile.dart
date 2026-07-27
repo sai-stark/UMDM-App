@@ -1,5 +1,6 @@
 import 'package:cdot_core/cdot_core.dart';
 import 'package:cdot_design_system/cdot_design_system.dart';
+import 'package:cdot_l10n/cdot_l10n.dart';
 import 'package:flutter/material.dart';
 
 class AppCatalogTile extends StatelessWidget {
@@ -19,7 +20,7 @@ class AppCatalogTile extends StatelessWidget {
     final ThemeData theme = Theme.of(context);
     return AppCard(
       onTap: onTap,
-      semanticLabel: '${app.name}, ${_statusLabel(app.state)}',
+      semanticLabel: '${app.name}, ${statusLabel(context.l10n, app.state)}',
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -53,22 +54,24 @@ class AppCatalogTile extends StatelessWidget {
     );
   }
 
-  static String _statusLabel(ManagedAppState s) {
+  /// Localized label for a managed-app state — shared by the semantic label and
+  /// the status chip so the two can never disagree.
+  static String statusLabel(AppLocalizations l10n, ManagedAppState s) {
     switch (s) {
       case ManagedAppState.installed:
-        return 'Installed';
+        return l10n.appStateInstalled;
       case ManagedAppState.installing:
-        return 'Installing';
+        return l10n.appStateInstalling;
       case ManagedAppState.available:
-        return 'Available';
+        return l10n.appStateAvailable;
       case ManagedAppState.updateAvailable:
-        return 'Update available';
+        return l10n.appStateUpdateAvailable;
       case ManagedAppState.required:
-        return 'Required';
+        return l10n.appStateRequired;
       case ManagedAppState.blocked:
-        return 'Blocked';
+        return l10n.appStateBlocked;
       case ManagedAppState.failed:
-        return 'Install failed';
+        return l10n.appStateInstallFailed;
     }
   }
 }
@@ -79,52 +82,53 @@ class _StatusChipFor extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     switch (state) {
       case ManagedAppState.installed:
-        return const AppStatusChip(
-          label: 'Installed',
+        return AppStatusChip(
+          label: l10n.appStateInstalled,
           tone: AppStatusTone.success,
           icon: Icons.check_circle,
           compact: true,
         );
       case ManagedAppState.installing:
-        return const AppStatusChip(
-          label: 'Installing',
+        return AppStatusChip(
+          label: l10n.appStateInstalling,
           tone: AppStatusTone.info,
           icon: Icons.download,
           compact: true,
         );
       case ManagedAppState.available:
-        return const AppStatusChip(
-          label: 'Available',
+        return AppStatusChip(
+          label: l10n.appStateAvailable,
           tone: AppStatusTone.neutral,
           icon: Icons.inventory_2_outlined,
           compact: true,
         );
       case ManagedAppState.updateAvailable:
-        return const AppStatusChip(
-          label: 'Update available',
+        return AppStatusChip(
+          label: l10n.appStateUpdateAvailable,
           tone: AppStatusTone.warning,
           icon: Icons.system_update_alt,
           compact: true,
         );
       case ManagedAppState.required:
-        return const AppStatusChip(
-          label: 'Required',
+        return AppStatusChip(
+          label: l10n.appStateRequired,
           tone: AppStatusTone.warning,
           icon: Icons.push_pin_outlined,
           compact: true,
         );
       case ManagedAppState.blocked:
-        return const AppStatusChip(
-          label: 'Blocked',
+        return AppStatusChip(
+          label: l10n.appStateBlocked,
           tone: AppStatusTone.danger,
           icon: Icons.block,
           compact: true,
         );
       case ManagedAppState.failed:
-        return const AppStatusChip(
-          label: 'Failed',
+        return AppStatusChip(
+          label: l10n.appStateFailed,
           tone: AppStatusTone.danger,
           icon: Icons.error_outline,
           compact: true,
@@ -140,44 +144,45 @@ class _ActionButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     switch (state) {
       case ManagedAppState.installed:
         return AppButton(
-          label: 'Open',
+          label: l10n.actionOpen,
           onPressed: onTap,
           variant: AppButtonVariant.secondary,
           size: AppButtonSize.small,
         );
       case ManagedAppState.installing:
-        return const AppButton(
-          label: 'Installing',
+        return AppButton(
+          label: l10n.appStateInstalling,
           loading: true,
           onPressed: null,
           size: AppButtonSize.small,
         );
       case ManagedAppState.updateAvailable:
         return AppButton(
-          label: 'Update',
+          label: l10n.actionUpdate,
           onPressed: onTap,
           size: AppButtonSize.small,
         );
       case ManagedAppState.available:
       case ManagedAppState.required:
         return AppButton(
-          label: 'Install',
+          label: l10n.actionInstall,
           onPressed: onTap,
           size: AppButtonSize.small,
         );
       case ManagedAppState.blocked:
-        return const AppButton(
-          label: 'Blocked',
+        return AppButton(
+          label: l10n.appStateBlocked,
           onPressed: null,
           variant: AppButtonVariant.tertiary,
           size: AppButtonSize.small,
         );
       case ManagedAppState.failed:
         return AppButton(
-          label: 'Retry',
+          label: l10n.actionRetry,
           onPressed: onTap,
           variant: AppButtonVariant.secondary,
           size: AppButtonSize.small,

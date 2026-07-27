@@ -1,4 +1,5 @@
 import 'package:cdot_design_system/cdot_design_system.dart';
+import 'package:cdot_l10n/cdot_l10n.dart';
 import 'package:firebase_app_check/firebase_app_check.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -57,6 +58,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final summaryAsync = ref.watch(deviceSummaryProvider);
 
     return AppScaffold(
@@ -72,8 +74,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             children: [
               SizedBox(height: MediaQuery.of(context).size.height * 0.2),
               AppErrorView(
-                title: DeviceIdentityException.titleFor(e, 'Could not reach your device record'),
+                title: DeviceIdentityException.titleFor(e, l10n.homeErrorTitle),
                 message: e.toString(),
+                retryLabel: l10n.actionRetry,
                 onRetry: () => ref.invalidate(deviceSummaryProvider),
               ),
             ],
@@ -85,8 +88,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   }
 
   Widget _body(BuildContext context, DeviceSummary summary) {
-    final posture = summaryPosture(summary);
-    final metrics = summaryMetrics(summary);
+    final l10n = context.l10n;
+    final posture = summaryPosture(l10n, summary);
+    final metrics = summaryMetrics(l10n, summary);
     final top = MediaQuery.of(context).padding.top;
 
     int step = 0;
@@ -129,34 +133,34 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
         // ── Manage hub ──────────────────────────────────────────────────
         const SizedBox(height: AppSpacing.xl),
-        reveal(const SectionRule(label: 'Manage')),
+        reveal(SectionRule(label: l10n.homeSectionManage)),
         const SizedBox(height: AppSpacing.xs),
         reveal(
           DossierGroup(
             children: [
               DossierNavRow(
                 icon: Icons.smartphone_rounded,
-                title: 'Device details',
-                subtitle: 'Hardware, OS, storage & network',
+                title: l10n.homeDeviceDetailsTitle,
+                subtitle: l10n.homeDeviceDetailsSubtitle,
                 onTap: widget.onOpenDevice,
               ),
               DossierNavRow(
                 icon: Icons.shield_rounded,
-                title: 'Security policy',
-                subtitle: 'What your organization manages',
+                title: l10n.homeSecurityPolicyTitle,
+                subtitle: l10n.homeSecurityPolicySubtitle,
                 onTap: widget.onOpenPolicy,
               ),
               DossierNavRow(
                 icon: Icons.location_on_rounded,
-                title: 'Location',
-                subtitle: 'Geo-tracking status',
+                title: l10n.homeLocationTitle,
+                subtitle: l10n.homeLocationSubtitle,
                 tone: DossierTone.info,
                 onTap: widget.onOpenLocation,
               ),
               DossierNavRow(
                 icon: Icons.support_agent_rounded,
-                title: 'Report an issue',
-                subtitle: 'Contact IT support',
+                title: l10n.homeReportIssueTitle,
+                subtitle: l10n.homeReportIssueSubtitle,
                 tone: DossierTone.neutral,
                 onTap: widget.onReportIssue,
               ),
@@ -168,8 +172,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         const SizedBox(height: AppSpacing.xl),
         reveal(
           SectionRule(
-            label: 'Work apps',
-            trailing: _SeeAll(label: 'Browse', onTap: widget.onSeeAllApps),
+            label: l10n.homeSectionWorkApps,
+            trailing: _SeeAll(
+              label: l10n.homeBrowse,
+              onTap: widget.onSeeAllApps,
+            ),
           ),
         ),
         const SizedBox(height: AppSpacing.sm),
@@ -188,6 +195,7 @@ class _Header extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final l10n = context.l10n;
     final online = (summary.status ?? '').toUpperCase() == 'ONLINE';
 
     return Row(
@@ -224,7 +232,7 @@ class _Header extends StatelessWidget {
                     ),
                   ),
                   Text(
-                    online ? 'YOUR DEVICE · ONLINE' : 'YOUR DEVICE',
+                    online ? l10n.homeYourDeviceOnline : l10n.homeYourDevice,
                     style: theme.textTheme.labelSmall?.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,
                       fontWeight: FontWeight.w700,
@@ -236,7 +244,7 @@ class _Header extends StatelessWidget {
               ),
               const SizedBox(height: 3),
               Text(
-                deviceTitle(summary),
+                deviceTitle(l10n, summary),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: theme.textTheme.titleLarge?.copyWith(
@@ -311,7 +319,7 @@ class _AppsUnavailable extends StatelessWidget {
             const SizedBox(width: AppSpacing.sm),
             Expanded(
               child: Text(
-                'No managed apps available',
+                context.l10n.homeNoManagedApps,
                 style: theme.textTheme.bodyMedium?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
@@ -364,7 +372,9 @@ class _AppCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    app.applicationName ?? app.packageName ?? 'App',
+                    app.applicationName ??
+                        app.packageName ??
+                        context.l10n.homeAppFallbackName,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.bodyMedium?.copyWith(
@@ -394,7 +404,7 @@ class _AppCard extends StatelessWidget {
 // ── Small "see all" action ───────────────────────────────────────────────────
 
 class _SeeAll extends StatelessWidget {
-  const _SeeAll({this.onTap, this.label = 'See all'});
+  const _SeeAll({required this.label, this.onTap});
   final VoidCallback? onTap;
   final String label;
 

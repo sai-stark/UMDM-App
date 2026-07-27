@@ -1,4 +1,5 @@
 import 'package:cdot_design_system/cdot_design_system.dart';
+import 'package:cdot_l10n/cdot_l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -16,15 +17,18 @@ class DeviceSummaryScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
     final summaryAsync = ref.watch(deviceSummaryProvider);
 
     return AppScaffold(
-      appBar: const AppAppBar(title: 'Device summary'),
+      appBar: AppAppBar(title: l10n.deviceSummaryTitle),
       body: summaryAsync.when(
         loading: () => const AppLoadingView(),
         error: (e, _) => AppErrorView(
-          title: DeviceIdentityException.titleFor(e, 'Could not load device summary'),
+          title:
+              DeviceIdentityException.titleFor(e, l10n.deviceSummaryErrorTitle),
           message: e.toString(),
+          retryLabel: l10n.actionRetry,
           onRetry: () => ref.invalidate(deviceSummaryProvider),
         ),
         data: (d) => RefreshIndicator(
@@ -42,6 +46,7 @@ class _Report extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final model = summary.model;
     final software = summary.software;
     final network = summary.network;
@@ -87,8 +92,8 @@ class _Report extends StatelessWidget {
       children: [
         reveal(
           DossierMasthead(
-            eyebrow: 'Device report',
-            title: title.isEmpty ? 'Device' : title,
+            eyebrow: l10n.deviceSummaryEyebrow,
+            title: title.isEmpty ? l10n.deviceScreenTitle : title,
             subtitle: _subtitle(summary),
             statusTone: (summary.status ?? '').toUpperCase() == 'ONLINE'
                 ? DossierTone.success
@@ -100,40 +105,46 @@ class _Report extends StatelessWidget {
 
         if (summary.memory != null || summary.power != null) ...[
           const SizedBox(height: AppSpacing.md),
-          reveal(MetricStrip(metrics: _metrics(summary))),
+          reveal(MetricStrip(metrics: _metrics(l10n, summary))),
         ],
 
         // ── 01 Identity ─────────────────────────────────────────────────
         section(
-          'Identity',
+          l10n.sectionIdentity,
           SpecList(
             items: [
-              Spec('Serial', summary.serialNo ?? '—', mono: true),
-              Spec('Device ID', summary.id, mono: true),
+              Spec(
+                l10n.specSerial,
+                summary.serialNo ?? l10n.valueNone,
+                mono: true,
+              ),
+              Spec(l10n.specDeviceId, summary.id, mono: true),
               if (model?.productName != null)
-                Spec('Product', model!.productName!),
+                Spec(l10n.specProduct, model!.productName!),
               if (model?.deviceType != null)
-                Spec('Form factor', prettyToken(model!.deviceType!)),
+                Spec(l10n.specFormFactor, prettyToken(model!.deviceType!)),
             ],
           ),
         ),
 
         // ── 02 Enrollment ───────────────────────────────────────────────
         section(
-          'Enrollment',
+          l10n.sectionEnrollment,
           SpecList(
             items: [
               if (summary.enrollmentTime != null)
                 Spec(
-                  'Enrolled',
-                  DateFormat.yMMMMd().add_jm().format(summary.enrollmentTime!),
+                  l10n.specEnrolled,
+                  DateFormat.yMMMMd(l10n.localeName)
+                      .add_jm()
+                      .format(summary.enrollmentTime!),
                 ),
               if (summary.ownership != null)
-                Spec('Ownership', prettyToken(summary.ownership!)),
+                Spec(l10n.specOwnership, prettyToken(summary.ownership!)),
               if (summary.managementMode != null)
-                Spec('Management', prettyToken(summary.managementMode!)),
+                Spec(l10n.specManagement, prettyToken(summary.managementMode!)),
               if (summary.policyShortName != null)
-                Spec('Policy', summary.policyShortName!),
+                Spec(l10n.specPolicy, summary.policyShortName!),
             ],
           ),
         ),
@@ -141,26 +152,41 @@ class _Report extends StatelessWidget {
         // ── 03 Software ─────────────────────────────────────────────────
         if (software != null)
           section(
-            'Software',
+            l10n.sectionSoftware,
             SpecList(
               items: [
                 if (software.androidBuildNumber != null)
-                  Spec('Build', software.androidBuildNumber!, mono: true),
+                  Spec(
+                    l10n.specBuild,
+                    software.androidBuildNumber!,
+                    mono: true,
+                  ),
                 if (software.securityPatchLevel != null)
-                  Spec('Security patch', software.securityPatchLevel!),
+                  Spec(l10n.specSecurityPatch, software.securityPatchLevel!),
                 if (software.systemUpdateStatus != null)
                   Spec(
-                    'System update',
+                    l10n.specSystemUpdate,
                     prettyToken(software.systemUpdateStatus!),
                   ),
                 if (software.androidDevicePolicyVersionName != null)
-                  Spec('Policy app', software.androidDevicePolicyVersionName!),
+                  Spec(
+                    l10n.specPolicyApp,
+                    software.androidDevicePolicyVersionName!,
+                  ),
                 if (software.bootloaderVersion != null)
-                  Spec('Bootloader', software.bootloaderVersion!, mono: true),
+                  Spec(
+                    l10n.specBootloader,
+                    software.bootloaderVersion!,
+                    mono: true,
+                  ),
                 if (software.deviceKernelVersion != null)
-                  Spec('Kernel', software.deviceKernelVersion!, mono: true),
+                  Spec(
+                    l10n.specKernel,
+                    software.deviceKernelVersion!,
+                    mono: true,
+                  ),
                 if (software.primaryLanguageCode != null)
-                  Spec('Language', software.primaryLanguageCode!),
+                  Spec(l10n.specLanguage, software.primaryLanguageCode!),
               ],
             ),
           ),
@@ -168,15 +194,15 @@ class _Report extends StatelessWidget {
         // ── 04 Network ──────────────────────────────────────────────────
         if (network != null)
           section(
-            'Network',
+            l10n.sectionNetwork,
             SpecList(
               items: [
                 if (network.networkOperatorName != null)
-                  Spec('Operator', network.networkOperatorName!),
+                  Spec(l10n.specOperator, network.networkOperatorName!),
                 if (network.imei != null)
-                  Spec('IMEI', network.imei!, mono: true),
+                  Spec(l10n.specImei, network.imei!, mono: true),
                 if (network.wifiMacAddress != null)
-                  Spec('Wi-Fi MAC', network.wifiMacAddress!, mono: true),
+                  Spec(l10n.specWifiMac, network.wifiMacAddress!, mono: true),
               ],
             ),
           ),
@@ -184,14 +210,17 @@ class _Report extends StatelessWidget {
         // ── SIM(s) ──────────────────────────────────────────────────────
         for (final sim in network?.sims ?? const <DeviceSimInfo>[])
           section(
-            'SIM · ${(sim.carrierName ?? 'Unknown').toUpperCase()}',
+            l10n.sectionSim(
+              (sim.carrierName ?? l10n.valueUnknown).toUpperCase(),
+            ),
             SpecList(
               items: [
                 if (sim.activationState != null)
-                  Spec('Activation', prettyToken(sim.activationState!)),
+                  Spec(l10n.specActivation, prettyToken(sim.activationState!)),
                 if (sim.configMode != null)
-                  Spec('Config', prettyToken(sim.configMode!)),
-                if (sim.iccId != null) Spec('ICCID', sim.iccId!, mono: true),
+                  Spec(l10n.specConfig, prettyToken(sim.configMode!)),
+                if (sim.iccId != null)
+                  Spec(l10n.specIccid, sim.iccId!, mono: true),
               ],
             ),
           ),
@@ -199,19 +228,22 @@ class _Report extends StatelessWidget {
         // ── Display ─────────────────────────────────────────────────────
         for (final display in summary.displays)
           section(
-            'Display',
+            l10n.sectionDisplay,
             SpecList(
               items: [
                 Spec(
-                  'Resolution',
+                  l10n.specResolution,
                   '${display.width ?? '?'} × ${display.height ?? '?'}',
                 ),
                 if (display.refreshRate != null)
-                  Spec('Refresh rate', '${display.refreshRate} Hz'),
+                  Spec(
+                    l10n.specRefreshRate,
+                    l10n.unitHz('${display.refreshRate}'),
+                  ),
                 if (display.density != null)
-                  Spec('Density', '${display.density} dpi'),
+                  Spec(l10n.specDensity, l10n.unitDpi('${display.density}')),
                 if (display.state != null)
-                  Spec('State', prettyToken(display.state!)),
+                  Spec(l10n.specState, prettyToken(display.state!)),
               ],
             ),
           ),
@@ -219,7 +251,7 @@ class _Report extends StatelessWidget {
         // ── Compliance advisories ───────────────────────────────────────
         if (summary.nonCompliance.isNotEmpty)
           section(
-            'Compliance notes',
+            l10n.sectionComplianceNotes,
             _IssueList(details: summary.nonCompliance),
           ),
       ],
@@ -235,6 +267,7 @@ class _Report extends StatelessWidget {
   }
 
   Widget _posture(BuildContext context, DeviceSummary s) {
+    final l10n = context.l10n;
     final int issues = s.nonCompliance.length;
     final bool compliant = s.policyCompliant ?? true;
     final Widget? tag = s.status == null
@@ -250,10 +283,10 @@ class _Report extends StatelessWidget {
       return PostureBanner(
         tone: DossierTone.success,
         icon: Icons.verified_user_rounded,
-        title: 'Secure & compliant',
+        title: l10n.postureSecureCompliant,
         detail: s.securityPosture != null
-            ? 'Meets policy · ${prettyToken(s.securityPosture!)} posture'
-            : 'Meets every policy requirement',
+            ? l10n.postureMeetsPolicyWith(prettyToken(s.securityPosture!))
+            : l10n.postureMeetsEveryRequirement,
         trailing: tag,
       );
     }
@@ -261,21 +294,21 @@ class _Report extends StatelessWidget {
       return PostureBanner(
         tone: DossierTone.info,
         icon: Icons.info_rounded,
-        title: 'Compliant · $issues advisor${issues == 1 ? 'y' : 'ies'}',
-        detail: 'Minor policy notes below — no action needed',
+        title: l10n.postureCompliantAdvisories(issues),
+        detail: l10n.postureMinorNotesBelow,
         trailing: tag,
       );
     }
     return PostureBanner(
       tone: DossierTone.danger,
       icon: Icons.gpp_maybe_rounded,
-      title: 'Not compliant',
-      detail: '$issues issue${issues == 1 ? '' : 's'} need attention',
+      title: l10n.postureNotCompliant,
+      detail: l10n.postureIssuesNeedAttention(issues),
       trailing: tag,
     );
   }
 
-  List<DossierMetric> _metrics(DeviceSummary s) {
+  List<DossierMetric> _metrics(AppLocalizations l10n, DeviceSummary s) {
     final metrics = <DossierMetric>[];
     final memory = s.memory;
     final power = s.power;
@@ -285,7 +318,7 @@ class _Report extends StatelessWidget {
         metrics.add(
           DossierMetric(
             icon: Icons.memory_rounded,
-            label: 'RAM',
+            label: l10n.metricRam,
             value: '${memory.ramUsedPercent}%',
             fraction: memory.ramUsedPercent! / 100,
             tone: memory.ramUsedPercent! > 85
@@ -302,7 +335,7 @@ class _Report extends StatelessWidget {
         metrics.add(
           DossierMetric(
             icon: Icons.storage_rounded,
-            label: 'Storage',
+            label: l10n.metricStorage,
             value: '${(storage * 100).round()}%',
             fraction: storage,
             tone: storage > 0.85 ? DossierTone.danger : DossierTone.brand,
@@ -322,7 +355,7 @@ class _Report extends StatelessWidget {
           icon: power.isCharging == true
               ? Icons.battery_charging_full_rounded
               : Icons.battery_full_rounded,
-          label: 'Battery',
+          label: l10n.metricBattery,
           value: '$level%',
           fraction: level / 100,
           tone: power.isBatteryLow == true
@@ -330,7 +363,9 @@ class _Report extends StatelessWidget {
               : (power.isCharging == true
                   ? DossierTone.success
                   : DossierTone.brand),
-          caption: power.isCharging == true ? 'Charging' : 'On battery',
+          caption: power.isCharging == true
+              ? l10n.metricCaptionChargingCapitalized
+              : l10n.metricCaptionOnBatteryCapitalized,
         ),
       );
     }
@@ -373,7 +408,7 @@ class _IssueList extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        details[i].settingName ?? 'Setting',
+                        details[i].settingName ?? context.l10n.specSetting,
                         style: theme.textTheme.bodyLarge?.copyWith(
                           fontWeight: FontWeight.w600,
                         ),

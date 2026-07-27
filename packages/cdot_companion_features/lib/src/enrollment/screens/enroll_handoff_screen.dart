@@ -1,4 +1,5 @@
 import 'package:cdot_design_system/cdot_design_system.dart';
+import 'package:cdot_l10n/cdot_l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -25,9 +26,15 @@ class EnrollHandoffScreen extends StatefulWidget {
   State<EnrollHandoffScreen> createState() => _EnrollHandoffScreenState();
 }
 
+/// What went wrong, kept as a value plus optional raw detail so the rendered
+/// message follows the active locale rather than the one in effect when the
+/// failure happened.
+enum _HandoffError { notAnEnrollmentLink, couldNotOpen, launchThrew }
+
 class _EnrollHandoffScreenState extends State<EnrollHandoffScreen> {
   Uri? _enrollUri;
-  String? _error;
+  _HandoffError? _error;
+  String? _errorDetail;
   bool _launching = false;
 
   @override
@@ -38,10 +45,7 @@ class _EnrollHandoffScreenState extends State<EnrollHandoffScreen> {
       _enrollUri = uri;
       WidgetsBinding.instance.addPostFrameCallback((_) => _launch());
     } else {
-      _error =
-          'This QR is not a work-profile enrollment link. Fully-managed device '
-          'codes can only be used during the Android setup wizard after a '
-          'factory reset.';
+      _error = _HandoffError.notAnEnrollmentLink;
     }
   }
 
@@ -51,28 +55,38 @@ class _EnrollHandoffScreenState extends State<EnrollHandoffScreen> {
     setState(() {
       _launching = true;
       _error = null;
+      _errorDetail = null;
     });
     try {
       final ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
       if (!mounted) return;
       if (!ok) {
-        setState(
-          () => _error =
-              'Couldn\'t open the Android enrollment flow. Make sure Android '
-              'Device Policy is available, then try again.',
-        );
+        setState(() => _error = _HandoffError.couldNotOpen);
       }
     } catch (e) {
       if (!mounted) return;
-      setState(() => _error = 'Failed to start enrollment: $e');
+      setState(() {
+        _error = _HandoffError.launchThrew;
+        _errorDetail = e.toString();
+      });
     } finally {
       if (mounted) setState(() => _launching = false);
     }
   }
 
+  String? _errorMessage(AppLocalizations l10n) => switch (_error) {
+        _HandoffError.notAnEnrollmentLink => l10n.handoffInvalidQr,
+        _HandoffError.couldNotOpen => l10n.handoffCouldNotOpen,
+        _HandoffError.launchThrew =>
+          l10n.handoffFailed(_errorDetail ?? l10n.valueUnknown),
+        null => null,
+      };
+
   @override
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
+    final l10n = context.l10n;
+    final errorMessage = _errorMessage(l10n);
 
     return AppScaffold(
       body: SafeArea(
@@ -108,43 +122,30 @@ class _EnrollHandoffScreenState extends State<EnrollHandoffScreen> {
               ),
               const SizedBox(height: AppSpacing.md),
               Text(
-                'Finish enrollment in Android',
+                l10n.handoffHeading,
                 style: theme.textTheme.headlineSmall
                     ?.copyWith(fontWeight: FontWeight.w700),
               ),
               const SizedBox(height: 6),
               Text(
-                'We handed your enrollment code to Android Device Policy, which '
-                'will create your secure work profile.',
+                l10n.handoffBody,
                 style: theme.textTheme.bodyMedium?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
               ),
               const SizedBox(height: AppSpacing.xl),
 
-              const _Step(
-                number: 1,
-                text: 'Follow the on-screen Android setup to create the work '
-                    'profile.',
-              ),
-              const _Step(
-                number: 2,
-                text: 'The managed app reinstalls automatically inside the '
-                    'work profile.',
-              ),
-              const _Step(
-                number: 3,
-                text: 'Open the app from your work profile — it enrols and '
-                    'signs you in automatically.',
-              ),
+              _Step(number: 1, text: l10n.handoffStep1),
+              _Step(number: 2, text: l10n.handoffStep2),
+              _Step(number: 3, text: l10n.handoffStep3),
 
               const Spacer(),
 
-              if (_error != null) ...[
+              if (errorMessage != null) ...[
                 AppErrorView(
-                  title: 'Could not start enrollment',
-                  message: _error!,
-                  retryLabel: 'Try again',
+                  title: l10n.handoffErrorTitle,
+                  message: errorMessage,
+                  retryLabel: l10n.actionTryAgain,
                   onRetry: _enrollUri == null ? null : _launch,
                 ),
                 const SizedBox(height: AppSpacing.md),
@@ -152,14 +153,16 @@ class _EnrollHandoffScreenState extends State<EnrollHandoffScreen> {
 
               if (_enrollUri != null)
                 AppButton(
-                  label: _launching ? 'Opening…' : 'Open Android setup',
+                  label: _launching
+                      ? l10n.handoffOpening
+                      : l10n.handoffOpenSetup,
                   onPressed: _launching ? null : _launch,
                   size: AppButtonSize.large,
                   expand: true,
                 ),
               const SizedBox(height: AppSpacing.sm),
               AppButton(
-                label: 'Choose another method',
+                label: l10n.handoffChooseAnother,
                 onPressed: widget.onCancel,
                 variant: AppButtonVariant.secondary,
                 expand: true,

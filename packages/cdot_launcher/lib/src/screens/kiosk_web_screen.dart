@@ -1,4 +1,5 @@
 import 'package:cdot_design_system/cdot_design_system.dart';
+import 'package:cdot_l10n/cdot_l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -17,6 +18,7 @@ class KioskWebScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final ThemeData theme = Theme.of(context);
+    final l10n = context.l10n;
     final String url = ref
             .watch(launcherStateProvider)
             .maybeWhen(
@@ -27,8 +29,8 @@ class KioskWebScreen extends ConsumerWidget {
     final String org = ref
             .watch(launcherStateProvider)
             .maybeWhen(
-              data: (s) => s.organizationName ?? 'Organization',
-              orElse: () => 'Organization',
+              data: (s) => s.organizationName ?? l10n.launcherOrganization,
+              orElse: () => l10n.launcherOrganization,
             );
     return AppScaffold(
       appBar: AppAppBar(
@@ -37,12 +39,12 @@ class KioskWebScreen extends ConsumerWidget {
           IconButton(
             onPressed: () => ref.invalidate(launcherStateProvider),
             icon: const Icon(Icons.refresh),
-            tooltip: 'Refresh',
+            tooltip: l10n.actionRefresh,
           ),
           IconButton(
             onPressed: onExit,
             icon: const Icon(Icons.lock_outline),
-            tooltip: 'Admin exit',
+            tooltip: l10n.launcherAdminExit,
           ),
         ],
       ),
@@ -83,11 +85,11 @@ class _WebViewPlaceholder extends StatelessWidget {
   Widget build(BuildContext context) {
     return ColoredBox(
       color: Theme.of(context).colorScheme.surfaceContainerHighest,
-      child: const Center(
+      child: Center(
         child: Padding(
-          padding: EdgeInsets.all(AppSpacing.xl),
+          padding: const EdgeInsets.all(AppSpacing.xl),
           child: Text(
-            'Web kiosk placeholder — the native build will embed a WebView here.',
+            context.l10n.launcherWebKioskPlaceholder,
             textAlign: TextAlign.center,
           ),
         ),

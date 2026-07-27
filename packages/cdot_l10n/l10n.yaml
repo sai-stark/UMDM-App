@@ -1,7 +1,6 @@
-arb-dir: lib/l10n
+arb-dir: lib/arb
 template-arb-file: app_en.arb
 output-localization-file: app_localizations.dart
 output-class: AppLocalizations
-synthetic-package: false
-output-dir: lib/l10n/generated
+output-dir: lib/src/generated
 nullable-getter: false

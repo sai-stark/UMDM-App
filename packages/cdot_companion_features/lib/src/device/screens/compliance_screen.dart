@@ -1,4 +1,5 @@
 import 'package:cdot_design_system/cdot_design_system.dart';
+import 'package:cdot_l10n/cdot_l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -15,14 +16,16 @@ class ComplianceScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
     final summaryAsync = ref.watch(deviceSummaryProvider);
     return AppScaffold(
-      appBar: const AppAppBar(title: 'Compliance'),
+      appBar: AppAppBar(title: l10n.complianceTitle),
       body: summaryAsync.when(
         loading: () => const AppLoadingView(),
         error: (e, _) => AppErrorView(
-          title: DeviceIdentityException.titleFor(e, 'Could not load compliance'),
+          title: DeviceIdentityException.titleFor(e, l10n.complianceErrorTitle),
           message: e.toString(),
+          retryLabel: l10n.actionRetry,
           onRetry: () => ref.invalidate(deviceSummaryProvider),
         ),
         data: (summary) => RefreshIndicator(
@@ -40,7 +43,8 @@ class _Body extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final posture = summaryPosture(summary);
+    final l10n = context.l10n;
+    final posture = summaryPosture(l10n, summary);
     final issues = summary.nonCompliance;
 
     int step = 0;
@@ -74,7 +78,9 @@ class _Body extends StatelessWidget {
           )
         else ...[
           const SizedBox(height: AppSpacing.xl),
-          reveal(SectionRule(label: 'Details · ${issues.length}')),
+          reveal(
+            SectionRule(label: l10n.complianceDetailsCount(issues.length)),
+          ),
           const SizedBox(height: AppSpacing.xs),
           reveal(_IssueList(details: issues)),
         ],
@@ -96,14 +102,14 @@ class _AllClear extends StatelessWidget {
         ),
         const SizedBox(height: AppSpacing.sm),
         Text(
-          'No compliance issues',
+          context.l10n.complianceNoIssuesTitle,
           style: theme.textTheme.titleMedium?.copyWith(
             fontWeight: FontWeight.w700,
           ),
         ),
         const SizedBox(height: 2),
         Text(
-          'This device meets every policy requirement.',
+          context.l10n.complianceNoIssuesBody,
           textAlign: TextAlign.center,
           style: theme.textTheme.bodyMedium?.copyWith(
             color: theme.colorScheme.onSurfaceVariant,
@@ -148,7 +154,7 @@ class _IssueList extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        details[i].settingName ?? 'Setting',
+                        details[i].settingName ?? context.l10n.specSetting,
                         style: theme.textTheme.bodyLarge?.copyWith(
                           fontWeight: FontWeight.w600,
                         ),

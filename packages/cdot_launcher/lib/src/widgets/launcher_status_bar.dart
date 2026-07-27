@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:cdot_design_system/cdot_design_system.dart';
+import 'package:cdot_l10n/cdot_l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -106,14 +107,14 @@ class _LauncherStatusBarState extends ConsumerState<LauncherStatusBar> {
                 _wifiIcon(wifi),
                 size: 18,
                 color: theme.colorScheme.onSurfaceVariant,
-                semanticLabel: _wifiLabel(wifi),
+                semanticLabel: _wifiLabel(context.l10n, wifi),
               ),
               const SizedBox(width: AppSpacing.sm),
               if (battery != null) ...[
                 Text(
                   '$battery%',
                   style: theme.textTheme.labelMedium,
-                  semanticsLabel: 'Battery $battery percent',
+                  semanticsLabel: context.l10n.launcherBatteryPercent(battery),
                 ),
                 const SizedBox(width: AppSpacing.xxs),
               ],
@@ -122,8 +123,8 @@ class _LauncherStatusBarState extends ConsumerState<LauncherStatusBar> {
                 size: 18,
                 color: theme.colorScheme.onSurfaceVariant,
                 semanticLabel: battery == null
-                    ? 'Battery level unknown'
-                    : 'Battery $battery percent',
+                    ? context.l10n.launcherBatteryUnknown
+                    : context.l10n.launcherBatteryPercent(battery),
               ),
               const SizedBox(width: AppSpacing.sm),
               Text(time, style: theme.textTheme.titleMedium),
@@ -139,9 +140,9 @@ class _LauncherStatusBarState extends ConsumerState<LauncherStatusBar> {
     return wifi ? Icons.wifi : Icons.wifi_off;
   }
 
-  String _wifiLabel(bool? wifi) {
-    if (wifi == null) return 'Wi-Fi status unknown';
-    return wifi ? 'Wi-Fi connected' : 'Wi-Fi disconnected';
+  String _wifiLabel(AppLocalizations l10n, bool? wifi) {
+    if (wifi == null) return l10n.launcherWifiUnknown;
+    return wifi ? l10n.launcherWifiConnected : l10n.launcherWifiDisconnected;
   }
 
   IconData _batteryIcon(int? pct) {

@@ -1,5 +1,6 @@
 import 'package:cdot_core/cdot_core.dart';
 import 'package:cdot_design_system/cdot_design_system.dart';
+import 'package:cdot_l10n/cdot_l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -12,13 +13,14 @@ class AppDetailScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
     final ManagedApp? app = findAppById(ref, id);
     if (app == null) {
-      return const AppScaffold(
-        appBar: AppAppBar(title: 'App'),
+      return AppScaffold(
+        appBar: AppAppBar(title: l10n.appDetailTitle),
         body: AppEmptyState(
-          title: 'App not found',
-          message: 'The app you tried to open no longer exists.',
+          title: l10n.appNotFoundTitle,
+          message: l10n.appNotFoundBody,
           icon: Icons.search_off,
         ),
       );
@@ -70,19 +72,22 @@ class AppDetailScreen extends ConsumerWidget {
                   Text(app.longDescription!, style: theme.textTheme.bodyLarge),
                 ],
                 const SizedBox(height: AppSpacing.lg),
-                const AppSectionHeader(label: 'Details'),
-                _DetailRow(label: 'Version', value: app.version ?? '—'),
+                AppSectionHeader(label: l10n.sectionDetails),
                 _DetailRow(
-                  label: 'Size',
-                  value: _formatBytes(app.sizeBytes),
+                  label: l10n.specVersion,
+                  value: app.version ?? l10n.valueNone,
                 ),
                 _DetailRow(
-                  label: 'Package',
+                  label: l10n.specSize,
+                  value: _formatBytes(l10n, app.sizeBytes),
+                ),
+                _DetailRow(
+                  label: l10n.specPackage,
                   value: app.packageName,
                 ),
                 if (app.permissions.isNotEmpty) ...[
                   const SizedBox(height: AppSpacing.sm),
-                  const AppSectionHeader(label: 'Permissions'),
+                  AppSectionHeader(label: l10n.sectionPermissions),
                   for (final p in app.permissions)
                     AppListTile(
                       title: p,
@@ -100,7 +105,8 @@ class AppDetailScreen extends ConsumerWidget {
             child: Padding(
               padding: const EdgeInsets.all(AppSpacing.md),
               child: AppButton(
-                label: app.isInstalled ? 'Open' : 'Install',
+                label:
+                    app.isInstalled ? l10n.actionOpen : l10n.actionInstall,
                 onPressed: () => controller.install(app.id),
                 expand: true,
                 size: AppButtonSize.large,
@@ -112,8 +118,8 @@ class AppDetailScreen extends ConsumerWidget {
     );
   }
 
-  String _formatBytes(int? bytes) {
-    if (bytes == null) return '—';
+  String _formatBytes(AppLocalizations l10n, int? bytes) {
+    if (bytes == null) return l10n.valueNone;
     if (bytes < 1024) return '$bytes B';
     final kb = bytes / 1024;
     if (kb < 1024) return '${kb.toStringAsFixed(0)} KB';

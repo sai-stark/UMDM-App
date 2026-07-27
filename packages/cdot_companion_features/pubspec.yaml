@@ -14,6 +14,8 @@ dependencies:
     path: ../cdot_core
   cdot_design_system:
     path: ../cdot_design_system
+  cdot_l10n:
+    path: ../cdot_l10n
   cdot_security:
     path: ../cdot_security
   flutter_riverpod: ^2.5.1

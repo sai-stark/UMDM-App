@@ -1,4 +1,5 @@
 import 'package:cdot_design_system/cdot_design_system.dart';
+import 'package:cdot_l10n/cdot_l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
@@ -19,9 +20,12 @@ class LockedScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
+    final l10n = context.l10n;
     final String unlockLabel = unlocksAt == null
-        ? 'Unlocks when policy allows'
-        : 'Unlocks at ${DateFormat.Hm().format(unlocksAt!)}';
+        ? l10n.launcherUnlocksWhenPolicyAllows
+        : l10n.launcherUnlocksAt(
+            DateFormat.Hm(l10n.localeName).format(unlocksAt!),
+          );
 
     return AppScaffold(
       body: Center(
@@ -40,8 +44,8 @@ class LockedScreen extends StatelessWidget {
                 const SizedBox(height: AppSpacing.md),
                 Text(
                   organizationName == null
-                      ? 'Device locked'
-                      : '${organizationName!} — device locked',
+                      ? l10n.launcherDeviceLocked
+                      : l10n.launcherDeviceLockedWithOrg(organizationName!),
                   style: theme.textTheme.headlineMedium,
                   textAlign: TextAlign.center,
                 ),
@@ -68,7 +72,7 @@ class LockedScreen extends StatelessWidget {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                'Need help?',
+                                l10n.launcherNeedHelp,
                                 style: theme.textTheme.labelMedium,
                               ),
                               Text(

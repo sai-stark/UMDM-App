@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:cdot_design_system/cdot_design_system.dart';
+import 'package:cdot_l10n/cdot_l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -204,6 +205,9 @@ class _LocationDetailsScreenState extends ConsumerState<LocationDetailsScreen>
     }
   }
 
+  String _bodyOrUnknown(String? value, AppLocalizations l10n) =>
+      value ?? l10n.locationUnknownError;
+
   void _reauthenticateAndSync() {
     PayloadService.resetSession();
     _fetchLocation();
@@ -220,13 +224,13 @@ class _LocationDetailsScreenState extends ConsumerState<LocationDetailsScreen>
       final ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
       if (!ok && mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Could not open a maps app.')),
+          SnackBar(content: Text(context.l10n.locationMapsUnavailable)),
         );
       }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Could not open maps: $e')),
+          SnackBar(content: Text(context.l10n.locationMapsError('$e'))),
         );
       }
     }
@@ -234,60 +238,62 @@ class _LocationDetailsScreenState extends ConsumerState<LocationDetailsScreen>
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     return AppScaffold(
       appBar: AppAppBar(
-        title: 'Geotracking Diagnostics',
+        title: l10n.locationTitle,
         actions: [
           IconButton(
             icon: const Icon(Icons.refresh),
+            tooltip: l10n.actionRefresh,
             onPressed: _state == _LocationScreenState.fetching ? null : _fetchLocation,
           ),
         ],
       ),
-      body: _buildBody(),
+      body: _buildBody(l10n),
     );
   }
 
-  Widget _buildBody() {
+  Widget _buildBody(AppLocalizations l10n) {
     switch (_state) {
       case _LocationScreenState.permissionPending:
         return _buildActionView(
           icon: Icons.location_on_outlined,
-          title: 'Location Access Required',
-          description: 'CDOT MDM uses location signals to ensure compliance and corporate resource protection.',
-          buttonLabel: 'Enable Location',
+          title: l10n.locationPermissionRequiredTitle,
+          description: l10n.locationPermissionRequiredBody,
+          buttonLabel: l10n.locationPermissionRequiredAction,
           onTap: _requestPermission,
         );
       case _LocationScreenState.permissionDenied:
         return _buildActionView(
           icon: Icons.wrong_location,
-          title: 'Permission Denied',
-          description: 'Location access was denied. Please allow location permissions to use geotracking diagnostics.',
-          buttonLabel: 'Retry Permission Request',
+          title: l10n.locationPermissionDeniedTitle,
+          description: l10n.locationPermissionDeniedBody,
+          buttonLabel: l10n.locationPermissionDeniedAction,
           onTap: _requestPermission,
         );
       case _LocationScreenState.permissionDeniedForever:
         return _buildActionView(
           icon: Icons.gpp_bad,
-          title: 'Permission Blocked',
-          description: 'Location permission is blocked permanently. Please enable it in system app settings.',
-          buttonLabel: 'Open App Settings',
+          title: l10n.locationPermissionBlockedTitle,
+          description: l10n.locationPermissionBlockedBody,
+          buttonLabel: l10n.locationPermissionBlockedAction,
           onTap: _locationService.openAppSettings,
         );
       case _LocationScreenState.serviceDisabled:
         return _buildActionView(
           icon: Icons.location_off,
-          title: 'GPS Service Disabled',
-          description: 'System location services are currently turned off. Please turn them on in your settings.',
-          buttonLabel: 'Enable Location Services',
+          title: l10n.locationServiceDisabledTitle,
+          description: l10n.locationServiceDisabledBody,
+          buttonLabel: l10n.locationServiceDisabledAction,
           onTap: _locationService.openLocationSettings,
         );
       case _LocationScreenState.sessionExpired:
         return _buildActionView(
           icon: Icons.lock_clock,
-          title: 'Secure Session Expired',
-          description: 'Your short-lived DPoP-bound access token (2-minute lifetime) has expired on the EMM server. Re-authenticate to perform a fresh cryptographic handoff.',
-          buttonLabel: 'Authenticate & Re-Login',
+          title: l10n.locationSessionExpiredTitle,
+          description: l10n.locationSessionExpiredBody,
+          buttonLabel: l10n.locationSessionExpiredAction,
           onTap: _reauthenticateAndSync,
           accentColor: AppColors.danger,
         );
@@ -295,7 +301,7 @@ class _LocationDetailsScreenState extends ConsumerState<LocationDetailsScreen>
         return const AppLoadingView();
       case _LocationScreenState.acquired:
       case _LocationScreenState.locationError:
-        return _buildTelemetryPanel();
+        return _buildTelemetryPanel(l10n);
     }
   }
 
@@ -335,7 +341,7 @@ class _LocationDetailsScreenState extends ConsumerState<LocationDetailsScreen>
     );
   }
 
-  Widget _buildTelemetryPanel() {
+  Widget _buildTelemetryPanel(AppLocalizations l10n) {
     final theme = Theme.of(context);
     final geo = _lastGeoData;
     final debugMode = _config?.debugMode ?? false;
@@ -353,7 +359,9 @@ class _LocationDetailsScreenState extends ConsumerState<LocationDetailsScreen>
                   const SizedBox(width: AppSpacing.sm),
                   Expanded(
                     child: Text(
-                      'Failed to acquire location: ${_errorMessage ?? "Unknown error"}',
+                      l10n.locationFetchFailed(
+                        _bodyOrUnknown(_errorMessage, l10n),
+                      ),
                       style: theme.textTheme.bodyMedium?.copyWith(color: AppColors.danger),
                     ),
                   ),
@@ -363,43 +371,55 @@ class _LocationDetailsScreenState extends ConsumerState<LocationDetailsScreen>
           ),
           const SizedBox(height: AppSpacing.md),
         ],
-        AppSectionHeader(label: 'GPS Coordinates'),
+        AppSectionHeader(label: l10n.locationSectionCoordinates),
         AppCard(
           child: Column(
             children: [
               AppListTile(
-                title: 'Latitude',
-                subtitle: geo != null ? '${geo.latitude}' : '—',
+                title: l10n.locationLatitude,
+                subtitle: geo != null ? '${geo.latitude}' : l10n.valueNone,
                 leading: const Icon(Icons.explore),
               ),
               AppListTile(
-                title: 'Longitude',
-                subtitle: geo != null ? '${geo.longitude}' : '—',
+                title: l10n.locationLongitude,
+                subtitle: geo != null ? '${geo.longitude}' : l10n.valueNone,
                 leading: const Icon(Icons.explore_outlined),
               ),
               // Accuracy is a diagnostic metric — debug builds only.
               if (debugMode)
                 AppListTile(
-                  title: 'Accuracy',
-                  subtitle: geo != null ? '${geo.accuracy?.toStringAsFixed(1)} meters' : '—',
+                  title: l10n.locationAccuracy,
+                  subtitle: geo != null
+                      ? l10n.unitMeters(
+                          geo.accuracy?.toStringAsFixed(1) ?? l10n.valueNone,
+                        )
+                      : l10n.valueNone,
                   leading: const Icon(Icons.gps_fixed),
                 ),
             ],
           ),
         ),
         const SizedBox(height: AppSpacing.md),
-        AppSectionHeader(label: 'Altitude & Speed'),
+        AppSectionHeader(label: l10n.locationSectionAltitudeSpeed),
         AppCard(
           child: Column(
             children: [
               AppListTile(
-                title: 'Altitude',
-                subtitle: geo != null ? '${geo.altitude?.toStringAsFixed(1)} meters' : '—',
+                title: l10n.locationAltitude,
+                subtitle: geo != null
+                    ? l10n.unitMeters(
+                        geo.altitude?.toStringAsFixed(1) ?? l10n.valueNone,
+                      )
+                    : l10n.valueNone,
                 leading: const Icon(Icons.height),
               ),
               AppListTile(
-                title: 'Speed',
-                subtitle: geo != null ? '${geo.speed?.toStringAsFixed(1)} m/s' : '—',
+                title: l10n.locationSpeed,
+                subtitle: geo != null
+                    ? l10n.unitMetersPerSecond(
+                        geo.speed?.toStringAsFixed(1) ?? l10n.valueNone,
+                      )
+                    : l10n.valueNone,
                 leading: const Icon(Icons.speed),
               ),
             ],
@@ -409,8 +429,8 @@ class _LocationDetailsScreenState extends ConsumerState<LocationDetailsScreen>
           const SizedBox(height: AppSpacing.md),
           AppCard(
             child: AppListTile(
-              title: 'View in Maps',
-              subtitle: 'Open these coordinates in your maps app',
+              title: l10n.locationViewInMaps,
+              subtitle: l10n.locationViewInMapsSubtitle,
               leading: const Icon(Icons.map_outlined),
               trailing: const Icon(Icons.open_in_new),
               onTap: () => _openInMaps(geo),
@@ -419,10 +439,10 @@ class _LocationDetailsScreenState extends ConsumerState<LocationDetailsScreen>
         ],
         if (geo?.reversedAddress != null) ...[
           const SizedBox(height: AppSpacing.md),
-          AppSectionHeader(label: 'Geocoded Address'),
+          AppSectionHeader(label: l10n.locationSectionGeocoded),
           AppCard(
             child: AppListTile(
-              title: 'Resolved Address',
+              title: l10n.locationResolvedAddress,
               subtitle: geo!.reversedAddress!,
               leading: const Icon(Icons.home_outlined),
             ),

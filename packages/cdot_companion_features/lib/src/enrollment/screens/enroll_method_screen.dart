@@ -1,5 +1,6 @@
 import 'package:cdot_core/cdot_core.dart';
 import 'package:cdot_design_system/cdot_design_system.dart';
+import 'package:cdot_l10n/cdot_l10n.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -23,6 +24,7 @@ class EnrollMethodScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final ThemeData theme = Theme.of(context);
+    final l10n = context.l10n;
     final top = MediaQuery.of(context).padding.top;
 
     return AppScaffold(
@@ -82,7 +84,7 @@ class EnrollMethodScreen extends ConsumerWidget {
                 const SizedBox(height: AppSpacing.md),
 
                 Text(
-                  'Enroll your device',
+                  l10n.enrollTitle,
                   style: theme.textTheme.headlineSmall?.copyWith(
                     color: Colors.white,
                     fontWeight: FontWeight.w700,
@@ -90,7 +92,7 @@ class EnrollMethodScreen extends ConsumerWidget {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  'Choose how you want to connect to your organization.',
+                  l10n.enrollSubtitle,
                   style: theme.textTheme.bodyMedium?.copyWith(
                     color: Colors.white70,
                   ),
@@ -107,9 +109,9 @@ class EnrollMethodScreen extends ConsumerWidget {
                 const SizedBox(height: AppSpacing.sm),
                 _MethodCard(
                   icon: Icons.qr_code_scanner_rounded,
-                  title: 'Scan QR code',
-                  body: 'Point the camera at the QR code provided by IT.',
-                  badge: 'Recommended',
+                  title: l10n.enrollQrTitle,
+                  body: l10n.enrollQrBody,
+                  badge: l10n.enrollQrBadge,
                   badgeColor: const Color(0xFF6366F1),
                   onTap: () {
                     ref.read(selectedEnrollmentMethodProvider.notifier).state =
@@ -120,8 +122,8 @@ class EnrollMethodScreen extends ConsumerWidget {
                 const SizedBox(height: AppSpacing.md),
                 _MethodCard(
                   icon: Icons.link_rounded,
-                  title: 'Enter enrollment URL',
-                  body: 'Type the enrollment URL sent to you by IT.',
+                  title: l10n.enrollUrlOptionTitle,
+                  body: l10n.enrollUrlOptionBody,
                   onTap: () {
                     ref.read(selectedEnrollmentMethodProvider.notifier).state =
                         EnrollmentType.enrollmentToken;
@@ -250,9 +252,10 @@ class _SkipEnrollmentButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
+    final l10n = context.l10n;
     return Semantics(
       button: true,
-      label: 'Skip enrollment, debug only',
+      label: l10n.enrollSkipDebugSemantic,
       child: InkWell(
         onTap: onTap,
         borderRadius: AppRadii.mediumAll,
@@ -280,7 +283,7 @@ class _SkipEnrollmentButton extends StatelessWidget {
               const SizedBox(width: AppSpacing.xs),
               Flexible(
                 child: Text(
-                  'Skip enrollment (debug)',
+                  l10n.enrollSkipDebug,
                   style: theme.textTheme.labelLarge?.copyWith(
                     color: AppColors.warning,
                     fontWeight: FontWeight.w700,

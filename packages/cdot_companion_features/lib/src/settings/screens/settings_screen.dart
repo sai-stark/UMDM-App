@@ -1,4 +1,5 @@
 import 'package:cdot_design_system/cdot_design_system.dart';
+import 'package:cdot_l10n/cdot_l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -26,8 +27,10 @@ class SettingsScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
     final themeMode = ref.watch(themeModeProvider);
     final locale = ref.watch(localeProvider);
+    final localeNotifier = ref.read(localeProvider.notifier);
     final prefs = ref.watch(notificationPrefsProvider);
     final prefsNotifier = ref.read(notificationPrefsProvider.notifier);
     final config = ref.watch(mdmConfigProvider).value;
@@ -56,7 +59,7 @@ class SettingsScreen extends ConsumerWidget {
         );
 
     return AppScaffold(
-      appBar: const AppAppBar(title: 'Settings'),
+      appBar: AppAppBar(title: l10n.settingsTitle),
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -72,7 +75,7 @@ class SettingsScreen extends ConsumerWidget {
                 reveal(const _AccountCard()),
                 reveal(
                   block(
-                    'Appearance',
+                    l10n.settingsSectionAppearance,
                     DossierGroup(
                       dividerIndent: _controlIndent,
                       children: [
@@ -87,41 +90,30 @@ class SettingsScreen extends ConsumerWidget {
                 ),
                 reveal(
                   block(
-                    'Language',
+                    l10n.settingsSectionLanguage,
                     DossierGroup(
                       dividerIndent: _controlIndent,
                       children: [
                         _RadioRow<Locale?>(
                           icon: Icons.translate_rounded,
-                          title: 'System default',
+                          title: l10n.languageSystemDefault,
                           value: null,
                           group: locale,
-                          onChanged: (v) =>
-                              ref.read(localeProvider.notifier).state = v,
+                          onChanged: localeNotifier.set,
                         ),
                         _RadioRow<Locale?>(
                           icon: Icons.language_rounded,
-                          title: 'English',
+                          title: l10n.languageEnglish,
                           value: const Locale('en'),
                           group: locale,
-                          onChanged: (v) =>
-                              ref.read(localeProvider.notifier).state = v,
+                          onChanged: localeNotifier.set,
                         ),
                         _RadioRow<Locale?>(
                           icon: Icons.language_rounded,
-                          title: 'हिन्दी (Hindi)',
+                          title: l10n.languageHindi,
                           value: const Locale('hi'),
                           group: locale,
-                          onChanged: (v) =>
-                              ref.read(localeProvider.notifier).state = v,
-                        ),
-                        _RadioRow<Locale?>(
-                          icon: Icons.language_rounded,
-                          title: 'తెలుగు (Telugu)',
-                          value: const Locale('te'),
-                          group: locale,
-                          onChanged: (v) =>
-                              ref.read(localeProvider.notifier).state = v,
+                          onChanged: localeNotifier.set,
                         ),
                       ],
                     ),
@@ -129,14 +121,14 @@ class SettingsScreen extends ConsumerWidget {
                 ),
                 reveal(
                   block(
-                    'Notifications',
+                    l10n.settingsSectionNotifications,
                     DossierGroup(
                       dividerIndent: _controlIndent,
                       children: [
                         for (final entry in prefs.entries)
                           _ToggleRow(
                             icon: _iconForNotif(entry.key),
-                            title: _labelFor(entry.key),
+                            title: _labelFor(l10n, entry.key),
                             value: entry.value,
                             onChanged: (_) => prefsNotifier.toggle(entry.key),
                           ),
@@ -146,23 +138,24 @@ class SettingsScreen extends ConsumerWidget {
                 ),
                 reveal(
                   block(
-                    'Data & Sync',
+                    l10n.settingsSectionDataSync,
                     DossierGroup(
                       children: [
                         DossierNavRow(
                           icon: Icons.sync_rounded,
-                          title: 'Last synced',
-                          subtitle: _formatLastSynced(lastSynced),
+                          title: l10n.settingsLastSynced,
+                          subtitle: _formatLastSynced(l10n, lastSynced),
                           tone: DossierTone.neutral,
                           trailing: const SizedBox.shrink(),
                         ),
                         DossierNavRow(
                           icon: Icons.timelapse_rounded,
-                          title: 'Sync interval',
+                          title: l10n.settingsSyncInterval,
                           subtitle: config != null
-                              ? 'Cached data refreshes every '
-                                  '${config.syncIntervalSec}s'
-                              : '—',
+                              ? l10n.settingsSyncIntervalValue(
+                                  config.syncIntervalSec,
+                                )
+                              : l10n.valueNone,
                           tone: DossierTone.neutral,
                           trailing: const SizedBox.shrink(),
                         ),
@@ -172,28 +165,28 @@ class SettingsScreen extends ConsumerWidget {
                 ),
                 reveal(
                   block(
-                    'About',
+                    l10n.settingsSectionAbout,
                     DossierGroup(
                       children: [
                         DossierNavRow(
                           icon: Icons.info_outline_rounded,
-                          title: 'About this app',
-                          subtitle: 'C-DOT MDM v1.0.0',
+                          title: l10n.settingsAboutThisApp,
+                          subtitle: l10n.settingsAppVersion,
                           onTap: onAboutTap,
                         ),
                         if (onSecurityDebugTap != null)
                           DossierNavRow(
                             icon: Icons.security_rounded,
-                            title: 'Security debug',
-                            subtitle: 'Keystore, DPoP & integrity (debug)',
+                            title: l10n.settingsSecurityDebug,
+                            subtitle: l10n.settingsSecurityDebugSubtitle,
                             tone: DossierTone.warning,
                             onTap: onSecurityDebugTap,
                           ),
                         if (debugMode && onNetworkLogsTap != null)
                           DossierNavRow(
                             icon: Icons.network_ping_rounded,
-                            title: 'Network logs',
-                            subtitle: 'Raw payloads & connection history',
+                            title: l10n.settingsNetworkLogs,
+                            subtitle: l10n.settingsNetworkLogsSubtitle,
                             tone: DossierTone.neutral,
                             onTap: onNetworkLogsTap,
                           ),
@@ -228,7 +221,7 @@ class SettingsScreen extends ConsumerWidget {
                   AppSpacing.sm + bottom,
                 ),
                 child: AppButton(
-                  label: 'UnEnroll',
+                  label: l10n.settingsUnenroll,
                   onPressed: onSignOut,
                   variant: AppButtonVariant.destructive,
                   expand: true,
@@ -243,31 +236,31 @@ class SettingsScreen extends ConsumerWidget {
 
   /// Human-friendly "time ago" for the last successful sync, with the absolute
   /// local time in parentheses. "Never" when nothing has been fetched yet.
-  static String _formatLastSynced(DateTime? at) {
-    if (at == null) return 'Never — no data fetched yet';
+  static String _formatLastSynced(AppLocalizations l10n, DateTime? at) {
+    if (at == null) return l10n.lastSyncedNever;
     final diff = DateTime.now().difference(at);
     final String ago;
     if (diff.inSeconds < 60) {
-      ago = 'Just now';
+      ago = l10n.lastSyncedJustNow;
     } else if (diff.inMinutes < 60) {
-      ago = '${diff.inMinutes} min ago';
+      ago = l10n.lastSyncedMinutes(diff.inMinutes);
     } else if (diff.inHours < 24) {
-      ago = '${diff.inHours} hr ago';
+      ago = l10n.lastSyncedHours(diff.inHours);
     } else {
-      ago = '${diff.inDays} day${diff.inDays == 1 ? '' : 's'} ago';
+      ago = l10n.lastSyncedDays(diff.inDays);
     }
     final local = at.toLocal();
     String two(int n) => n.toString().padLeft(2, '0');
     final stamp = '${two(local.day)}/${two(local.month)} '
         '${two(local.hour)}:${two(local.minute)}';
-    return '$ago  ·  $stamp';
+    return l10n.lastSyncedStamp(ago, stamp);
   }
 
-  static String _labelFor(String key) => switch (key) {
-        'announcements' => 'Announcements',
-        'compliance' => 'Compliance reminders',
-        'app_updates' => 'App update alerts',
-        'maintenance' => 'Maintenance windows',
+  static String _labelFor(AppLocalizations l10n, String key) => switch (key) {
+        'announcements' => l10n.notifAnnouncements,
+        'compliance' => l10n.notifCompliance,
+        'app_updates' => l10n.notifAppUpdates,
+        'maintenance' => l10n.notifMaintenance,
         _ => key,
       };
 
@@ -319,14 +312,14 @@ class _AccountCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Account',
+                    context.l10n.settingsAccount,
                     style: theme.textTheme.titleMedium?.copyWith(
                       fontWeight: FontWeight.w700,
                     ),
                   ),
                   const SizedBox(height: 1),
                   Text(
-                    'User details not available',
+                    context.l10n.settingsAccountUnavailable,
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,
                     ),
@@ -351,10 +344,11 @@ class _ThemeSegmentedRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    const opts = [
-      (ThemeMode.system, Icons.brightness_auto_rounded, 'Auto'),
-      (ThemeMode.light, Icons.light_mode_rounded, 'Light'),
-      (ThemeMode.dark, Icons.dark_mode_rounded, 'Dark'),
+    final l10n = context.l10n;
+    final opts = [
+      (ThemeMode.system, Icons.brightness_auto_rounded, l10n.themeAuto),
+      (ThemeMode.light, Icons.light_mode_rounded, l10n.themeLight),
+      (ThemeMode.dark, Icons.dark_mode_rounded, l10n.themeDark),
     ];
 
     return Padding(

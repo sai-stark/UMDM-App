@@ -15,8 +15,8 @@ abstract final class AppTypography {
     final Color secondary =
         isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight;
 
-    // `google_fonts` pulls Inter with Latin + Cyrillic. For Devanagari/Telugu
-    // we fall back to platform defaults which ship the correct script.
+    // `google_fonts` pulls Inter with Latin + Cyrillic. Hindi (Devanagari)
+    // falls back to the platform default, which ships the correct script.
     final base = GoogleFonts.interTextTheme();
 
     return TextTheme(

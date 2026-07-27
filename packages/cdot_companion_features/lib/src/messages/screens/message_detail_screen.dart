@@ -1,4 +1,5 @@
 import 'package:cdot_design_system/cdot_design_system.dart';
+import 'package:cdot_l10n/cdot_l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -26,22 +27,23 @@ class _MessageDetailScreenState extends ConsumerState<MessageDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final message = ref
         .watch(mockMessagesProvider.notifier)
         .byId(widget.id);
     if (message == null) {
-      return const AppScaffold(
-        appBar: AppAppBar(title: 'Message'),
+      return AppScaffold(
+        appBar: AppAppBar(title: l10n.messageTitle),
         body: AppEmptyState(
-          title: 'Message not found',
-          message: 'This message may have been removed.',
+          title: l10n.messageNotFoundTitle,
+          message: l10n.messageNotFoundBody,
           icon: Icons.mail_outline,
         ),
       );
     }
     final ThemeData theme = Theme.of(context);
     return AppScaffold(
-      appBar: const AppAppBar(title: 'Message'),
+      appBar: AppAppBar(title: l10n.messageTitle),
       body: ListView(
         padding: const EdgeInsets.all(AppSpacing.md),
         children: [
@@ -49,7 +51,9 @@ class _MessageDetailScreenState extends ConsumerState<MessageDetailScreen> {
           const SizedBox(height: AppSpacing.xs),
           Text(message.sender, style: theme.textTheme.labelMedium),
           Text(
-            DateFormat.yMMMMd().add_jm().format(message.sentAt),
+            DateFormat.yMMMMd(l10n.localeName)
+                .add_jm()
+                .format(message.sentAt),
             style: theme.textTheme.labelMedium?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
             ),
@@ -60,8 +64,8 @@ class _MessageDetailScreenState extends ConsumerState<MessageDetailScreen> {
             const SizedBox(height: AppSpacing.xl),
             AppButton(
               label: message.acknowledged
-                  ? 'Acknowledged'
-                  : 'Acknowledge',
+                  ? l10n.messageAcknowledged
+                  : l10n.messageAcknowledge,
               onPressed: message.acknowledged
                   ? null
                   : () => ref

@@ -1,4 +1,5 @@
 import 'package:cdot_design_system/cdot_design_system.dart';
+import 'package:cdot_l10n/cdot_l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -15,15 +16,17 @@ class ProfileDetailScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
     final profileAsync = ref.watch(deviceProfileProvider);
 
     return AppScaffold(
-      appBar: const AppAppBar(title: 'Management profile'),
+      appBar: AppAppBar(title: l10n.profileTitle),
       body: profileAsync.when(
         loading: () => const AppLoadingView(),
         error: (e, _) => AppErrorView(
-          title: DeviceIdentityException.titleFor(e, 'Could not load profile'),
+          title: DeviceIdentityException.titleFor(e, l10n.profileErrorTitle),
           message: e.toString(),
+          retryLabel: l10n.actionRetry,
           onRetry: () => ref.invalidate(deviceProfileProvider),
         ),
         data: (p) => RefreshIndicator(
@@ -41,6 +44,7 @@ class _Report extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final common = profile.commonSettings;
     final themePolicy = profile.theme;
     final passcode = profile.passcode;
@@ -82,8 +86,8 @@ class _Report extends StatelessWidget {
       children: [
         reveal(
           DossierMasthead(
-            eyebrow: 'Management profile',
-            title: profile.name ?? 'Profile',
+            eyebrow: l10n.profileTitle,
+            title: profile.name ?? l10n.profileFallbackName,
             subtitle: profile.description,
             statusTone: published ? DossierTone.success : DossierTone.warning,
           ),
@@ -92,32 +96,41 @@ class _Report extends StatelessWidget {
         reveal(_posture(context)),
 
         // ── Support ─────────────────────────────────────────────────────
-        if (_hasSupport) section('Support', _SupportBlock(profile: profile)),
+        if (_hasSupport)
+          section(l10n.sectionSupport, _SupportBlock(profile: profile)),
 
         // ── General settings ────────────────────────────────────────────
         if (common != null)
           section(
-            'General settings',
+            l10n.sectionGeneralSettings,
             SpecList(
               items: [
                 if (common.defaultAppPerms != null)
-                  Spec('App permissions', prettyToken(common.defaultAppPerms!)),
+                  Spec(
+                    l10n.specAppPermissions,
+                    prettyToken(common.defaultAppPerms!),
+                  ),
                 if (common.disableScreenCapture != null)
                   Spec(
-                    'Screen capture',
-                    common.disableScreenCapture! ? 'Blocked' : 'Allowed',
+                    l10n.specScreenCapture,
+                    common.disableScreenCapture!
+                        ? l10n.valueBlocked
+                        : l10n.valueAllowed,
                   ),
                 if (common.systemUpdate != null)
-                  Spec('System updates', prettyToken(common.systemUpdate!)),
+                  Spec(
+                    l10n.specSystemUpdates,
+                    prettyToken(common.systemUpdate!),
+                  ),
                 if (common.systemUpdateScheduleFrom != null &&
                     common.systemUpdateScheduleTo != null)
                   Spec(
-                    'Update window',
+                    l10n.specUpdateWindow,
                     '${common.systemUpdateScheduleFrom} – ${common.systemUpdateScheduleTo}',
                   ),
                 if (common.freezePeriods.isNotEmpty)
                   Spec(
-                    'Freeze periods',
+                    l10n.specFreezePeriods,
                     common.freezePeriods
                         .map(
                           (f) =>
@@ -132,18 +145,18 @@ class _Report extends StatelessWidget {
         // ── Appearance ──────────────────────────────────────────────────
         if (themePolicy != null)
           section(
-            'Appearance',
+            l10n.sectionAppearance,
             SpecList(
               items: [
                 if (themePolicy.iconSize != null)
-                  Spec('Icon size', prettyToken(themePolicy.iconSize!)),
+                  Spec(l10n.specIconSize, prettyToken(themePolicy.iconSize!)),
                 if (themePolicy.screenOrientation != null)
                   Spec(
-                    'Orientation',
+                    l10n.specOrientation,
                     prettyToken(themePolicy.screenOrientation!),
                   ),
                 if (themePolicy.screenSignature != null)
-                  Spec('Signature', themePolicy.screenSignature!),
+                  Spec(l10n.specSignature, themePolicy.screenSignature!),
               ],
             ),
           ),
@@ -151,14 +164,14 @@ class _Report extends StatelessWidget {
         // ── Passcode ────────────────────────────────────────────────────
         if (passcode != null)
           section(
-            'Passcode',
+            l10n.sectionPasscode,
             SpecList(
               items: [
                 if (passcode.complexity != null)
-                  Spec('Complexity', prettyToken(passcode.complexity!)),
+                  Spec(l10n.specComplexity, prettyToken(passcode.complexity!)),
                 if (passcode.strongAuthRequiredTimeout != null)
                   Spec(
-                    'Strong-auth timeout',
+                    l10n.specStrongAuthTimeout,
                     prettyToken(passcode.strongAuthRequiredTimeout!),
                   ),
               ],
@@ -168,14 +181,14 @@ class _Report extends StatelessWidget {
         // ── Managed apps ────────────────────────────────────────────────
         if (profile.applications.isNotEmpty)
           section(
-            'Managed apps · ${profile.applications.length}',
+            l10n.sectionManagedApps(profile.applications.length),
             _AppList(apps: profile.applications),
           ),
 
         // ── Restrictions ────────────────────────────────────────────────
         if (restrictions != null && restrictions.entries.isNotEmpty)
           section(
-            'Restrictions',
+            l10n.sectionRestrictions,
             _RestrictionGrid(entries: restrictions.entries),
           ),
       ],
@@ -187,20 +200,24 @@ class _Report extends StatelessWidget {
       (profile.longSupportMessage ?? '').isNotEmpty;
 
   Widget _posture(BuildContext context) {
+    final l10n = context.l10n;
     final published = (profile.status ?? '').toUpperCase() == 'PUBLISHED';
     final detail = [
       if (profile.version != null) 'v${profile.version}',
-      if (profile.deviceCount != null) '${profile.deviceCount} devices',
+      if (profile.deviceCount != null)
+        l10n.profileDeviceCount(profile.deviceCount!),
       if (profile.modificationTime != null)
-        'updated ${DateFormat.yMMMd().format(profile.modificationTime!)}',
+        l10n.profileUpdatedOn(
+          DateFormat.yMMMd(l10n.localeName).format(profile.modificationTime!),
+        ),
     ].join('  ·  ');
 
     return PostureBanner(
       tone: DossierTone.brand,
       icon: Icons.verified_rounded,
       title: profile.managementMode != null
-          ? '${profile.managementMode} · managed by your organization'
-          : 'Managed by your organization',
+          ? l10n.profileManagedByOrgWithMode(profile.managementMode!)
+          : l10n.profileManagedByOrg,
       detail: detail.isEmpty ? null : detail,
       trailing: profile.status != null
           ? DossierTag(
@@ -278,7 +295,7 @@ class _AppRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final (label, tone) = _install(app.installType);
+    final (label, tone) = _install(context.l10n, app.installType);
 
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
@@ -289,7 +306,9 @@ class _AppRow extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  app.applicationName ?? app.packageName ?? 'App',
+                  app.applicationName ??
+                      app.packageName ??
+                      context.l10n.appDetailTitle,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.bodyLarge?.copyWith(
@@ -321,18 +340,20 @@ class _AppRow extends StatelessWidget {
     );
   }
 
-  (String, DossierTone) _install(String? type) {
+  (String, DossierTone) _install(AppLocalizations l10n, String? type) {
     switch (type) {
       case 'FORCE_INSTALLED':
-        return ('Required', DossierTone.info);
+        return (l10n.installTypeRequired, DossierTone.info);
       case 'INSTALL_REMOVABLE':
-        return ('Installed', DossierTone.success);
+        return (l10n.installTypeInstalled, DossierTone.success);
       case 'AVAILABLE':
-        return ('Available', DossierTone.neutral);
+        return (l10n.installTypeAvailable, DossierTone.neutral);
       case 'BLOCKED':
-        return ('Blocked', DossierTone.danger);
+        return (l10n.installTypeBlocked, DossierTone.danger);
+      case null:
+        return (l10n.valueUnknown, DossierTone.neutral);
       default:
-        return (prettyToken(type ?? 'Unknown'), DossierTone.neutral);
+        return (prettyToken(type), DossierTone.neutral);
     }
   }
 }

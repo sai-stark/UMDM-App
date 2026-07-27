@@ -1,5 +1,6 @@
 import 'package:cdot_core/cdot_core.dart';
 import 'package:cdot_design_system/cdot_design_system.dart';
+import 'package:cdot_l10n/cdot_l10n.dart';
 import 'package:flutter/material.dart';
 
 import 'app_tile.dart';
@@ -27,9 +28,9 @@ class AppGrid extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (apps.isEmpty) {
-      return const AppEmptyState(
-        title: 'No apps yet',
-        message: 'Your administrator has not assigned any apps.',
+      return AppEmptyState(
+        title: context.l10n.launcherNoAppsTitle,
+        message: context.l10n.launcherNoAppsBody,
         icon: Icons.apps_outlined,
       );
     }

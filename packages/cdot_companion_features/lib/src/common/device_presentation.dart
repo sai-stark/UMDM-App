@@ -1,3 +1,4 @@
+import 'package:cdot_l10n/cdot_l10n.dart';
 import 'package:flutter/material.dart';
 
 import '../device/models/device_summary.dart';
@@ -15,7 +16,7 @@ class Posture {
   final String detail;
 }
 
-Posture summaryPosture(DeviceSummary s) {
+Posture summaryPosture(AppLocalizations l10n, DeviceSummary s) {
   final int issues = s.nonCompliance.length;
   final bool compliant = s.policyCompliant ?? true;
 
@@ -23,31 +24,31 @@ Posture summaryPosture(DeviceSummary s) {
     return Posture(
       DossierTone.success,
       Icons.verified_user_rounded,
-      'Secure & compliant',
+      l10n.postureSecureCompliant,
       s.securityPosture != null
-          ? 'Meets policy · ${prettyToken(s.securityPosture!)} posture'
-          : 'Meets every policy requirement',
+          ? l10n.postureMeetsPolicyWith(prettyToken(s.securityPosture!))
+          : l10n.postureMeetsEveryRequirement,
     );
   }
   if (compliant) {
     return Posture(
       DossierTone.info,
       Icons.info_rounded,
-      'Compliant · $issues advisor${issues == 1 ? 'y' : 'ies'}',
-      'Minor policy notes — no action needed',
+      l10n.postureCompliantAdvisories(issues),
+      l10n.postureMinorNotes,
     );
   }
   return Posture(
     DossierTone.danger,
     Icons.gpp_maybe_rounded,
-    'Not compliant',
-    '$issues issue${issues == 1 ? '' : 's'} need attention',
+    l10n.postureNotCompliant,
+    l10n.postureIssuesNeedAttention(issues),
   );
 }
 
 /// RAM / Storage / Battery readouts, built only from the fields the backend
 /// actually returned (omitted otherwise — never faked).
-List<DossierMetric> summaryMetrics(DeviceSummary s) {
+List<DossierMetric> summaryMetrics(AppLocalizations l10n, DeviceSummary s) {
   final metrics = <DossierMetric>[];
   final memory = s.memory;
   final power = s.power;
@@ -57,7 +58,7 @@ List<DossierMetric> summaryMetrics(DeviceSummary s) {
     metrics.add(
       DossierMetric(
         icon: Icons.memory_rounded,
-        label: 'RAM',
+        label: l10n.metricRam,
         value: '$pct%',
         fraction: pct / 100,
         tone: pct > 85 ? DossierTone.danger : DossierTone.brand,
@@ -73,11 +74,11 @@ List<DossierMetric> summaryMetrics(DeviceSummary s) {
     metrics.add(
       DossierMetric(
         icon: Icons.storage_rounded,
-        label: 'Storage',
+        label: l10n.metricStorage,
         value: '${(storage * 100).round()}%',
         fraction: storage,
         tone: storage > 0.85 ? DossierTone.danger : DossierTone.brand,
-        caption: 'used',
+        caption: l10n.metricCaptionUsed,
       ),
     );
   }
@@ -89,7 +90,7 @@ List<DossierMetric> summaryMetrics(DeviceSummary s) {
         icon: power.isCharging == true
             ? Icons.battery_charging_full_rounded
             : Icons.battery_full_rounded,
-        label: 'Battery',
+        label: l10n.metricBattery,
         value: '$level%',
         fraction: level / 100,
         tone: power.isBatteryLow == true
@@ -97,7 +98,9 @@ List<DossierMetric> summaryMetrics(DeviceSummary s) {
             : (power.isCharging == true
                 ? DossierTone.success
                 : DossierTone.brand),
-        caption: power.isCharging == true ? 'charging' : 'on battery',
+        caption: power.isCharging == true
+            ? l10n.metricCaptionCharging
+            : l10n.metricCaptionOnBattery,
       ),
     );
   }
@@ -105,12 +108,12 @@ List<DossierMetric> summaryMetrics(DeviceSummary s) {
 }
 
 /// Friendly device title from the model info, e.g. "Google Pixel 7".
-String deviceTitle(DeviceSummary s) {
+String deviceTitle(AppLocalizations l10n, DeviceSummary s) {
   final parts = [
     prettyToken(s.model?.manufacturer ?? ''),
     s.model?.modelName ?? '',
   ].where((e) => e.isNotEmpty).join(' ').trim();
-  return parts.isEmpty ? 'Managed device' : parts;
+  return parts.isEmpty ? l10n.deviceFallbackName : parts;
 }
 
 String formatBytes(int bytes) {

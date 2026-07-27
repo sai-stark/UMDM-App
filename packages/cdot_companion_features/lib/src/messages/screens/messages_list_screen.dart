@@ -1,5 +1,6 @@
 import 'package:cdot_core/cdot_core.dart';
 import 'package:cdot_design_system/cdot_design_system.dart';
+import 'package:cdot_l10n/cdot_l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -17,16 +18,17 @@ class MessagesListScreen extends ConsumerWidget {
     final notifier = ref.read(mockMessagesProvider.notifier);
     final unreadCount = messages.where((m) => !m.read).length;
     final ThemeData theme = Theme.of(context);
+    final l10n = context.l10n;
 
     return AppScaffold(
       appBar: AppAppBar(
-        title: 'Messages',
+        title: l10n.messagesTitle,
         actions: [
           if (unreadCount > 0)
             Padding(
               padding: const EdgeInsets.only(right: AppSpacing.md),
               child: AppStatusChip(
-                label: '$unreadCount new',
+                label: l10n.messagesUnreadCount(unreadCount),
                 tone: AppStatusTone.info,
                 icon: Icons.mark_email_unread_outlined,
                 compact: true,
@@ -35,17 +37,17 @@ class MessagesListScreen extends ConsumerWidget {
         ],
       ),
       body: messages.isEmpty
-          ? const AppEmptyState(
-              title: 'No messages yet',
-              message: 'Announcements from IT will appear here.',
+          ? AppEmptyState(
+              title: l10n.messagesEmptyTitle,
+              message: l10n.messagesEmptyBody,
               icon: Icons.mail_outline,
             )
           : CustomScrollView(
               slivers: [
                 // ── Unread section ──────────────────────────────────
                 if (messages.any((m) => !m.read)) ...[
-                  const SliverToBoxAdapter(
-                    child: AppSectionHeader(label: 'Unread'),
+                  SliverToBoxAdapter(
+                    child: AppSectionHeader(label: l10n.messagesSectionUnread),
                   ),
                   SliverPadding(
                     padding: const EdgeInsets.symmetric(
@@ -77,7 +79,7 @@ class MessagesListScreen extends ConsumerWidget {
                                 ),
                                 const SizedBox(width: AppSpacing.xs),
                                 Text(
-                                  'Mark read',
+                                  l10n.messagesMarkRead,
                                   style: theme.textTheme.labelMedium?.copyWith(
                                     color: AppColors.brandPrimary,
                                     fontWeight: FontWeight.w600,
@@ -102,8 +104,8 @@ class MessagesListScreen extends ConsumerWidget {
 
                 // ── Read section ─────────────────────────────────────
                 if (messages.any((m) => m.read)) ...[
-                  const SliverToBoxAdapter(
-                    child: AppSectionHeader(label: 'Earlier'),
+                  SliverToBoxAdapter(
+                    child: AppSectionHeader(label: l10n.messagesSectionEarlier),
                   ),
                   SliverPadding(
                     padding: const EdgeInsets.symmetric(
@@ -141,13 +143,16 @@ class _MessageTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
-    final String when = DateFormat.MMMd().add_jm().format(message.sentAt);
+    final l10n = context.l10n;
+    final String when =
+        DateFormat.MMMd(l10n.localeName).add_jm().format(message.sentAt);
     final bool unread = !message.read;
 
     return AppCard(
       onTap: onTap,
-      semanticLabel:
-          '${unread ? 'Unread' : 'Read'} message from ${message.sender}: ${message.subject}',
+      semanticLabel: unread
+          ? l10n.messageSemanticUnread(message.sender, message.subject)
+          : l10n.messageSemanticRead(message.sender, message.subject),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -194,15 +199,15 @@ class _MessageTile extends StatelessWidget {
                     ),
                     const SizedBox(width: AppSpacing.xs),
                     if (message.priority == MessagePriority.urgent)
-                      const AppStatusChip(
-                        label: 'Urgent',
+                      AppStatusChip(
+                        label: l10n.messagePriorityUrgent,
                         tone: AppStatusTone.danger,
                         icon: Icons.priority_high,
                         compact: true,
                       )
                     else if (message.priority == MessagePriority.important)
-                      const AppStatusChip(
-                        label: 'Important',
+                      AppStatusChip(
+                        label: l10n.messagePriorityImportant,
                         tone: AppStatusTone.warning,
                         icon: Icons.campaign_outlined,
                         compact: true,
