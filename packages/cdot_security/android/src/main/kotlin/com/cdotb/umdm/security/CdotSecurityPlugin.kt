@@ -11,6 +11,9 @@ class CdotSecurityPlugin : FlutterPlugin {
     private var appStateChannel: MethodChannel? = null
     private var appStateReporter: AppStateReporter? = null
 
+    /** Managed config, provisioning state and SSAID — see [ManagedDeviceChannel]. */
+    private var managedDeviceChannels: List<MethodChannel> = emptyList()
+
     override fun onAttachedToEngine(binding: FlutterPlugin.FlutterPluginBinding) {
         val keystore = KeystoreDpopService(binding.applicationContext)
         keystoreService = keystore
@@ -23,6 +26,11 @@ class CdotSecurityPlugin : FlutterPlugin {
         appStateChannel = MethodChannel(binding.binaryMessenger, CHANNEL_APP_STATES).apply {
             setMethodCallHandler(appState)
         }
+
+        managedDeviceChannels = ManagedDeviceChannel.register(
+            binding.binaryMessenger,
+            binding.applicationContext,
+        )
     }
 
     override fun onDetachedFromEngine(binding: FlutterPlugin.FlutterPluginBinding) {
@@ -33,6 +41,9 @@ class CdotSecurityPlugin : FlutterPlugin {
         appStateChannel?.setMethodCallHandler(null)
         appStateChannel = null
         appStateReporter = null
+
+        for (channel in managedDeviceChannels) channel.setMethodCallHandler(null)
+        managedDeviceChannels = emptyList()
     }
 
     private companion object {

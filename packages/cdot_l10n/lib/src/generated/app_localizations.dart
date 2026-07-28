@@ -974,6 +974,72 @@ abstract class AppLocalizations {
   /// **'Reported by this device'**
   String get appsReportedByDevice;
 
+  /// No description provided for @appsSectionWork.
+  ///
+  /// In en, this message translates to:
+  /// **'Work apps · {count}'**
+  String appsSectionWork(int count);
+
+  /// No description provided for @appsWorkCaption.
+  ///
+  /// In en, this message translates to:
+  /// **'Pushed by your organisation\'s profile.'**
+  String get appsWorkCaption;
+
+  /// No description provided for @appsSectionUnsynced.
+  ///
+  /// In en, this message translates to:
+  /// **'Not synced · {count}'**
+  String appsSectionUnsynced(int count);
+
+  /// No description provided for @appsUnsyncedCaption.
+  ///
+  /// In en, this message translates to:
+  /// **'On this device, not yet in the console inventory.'**
+  String get appsUnsyncedCaption;
+
+  /// No description provided for @appsSectionAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All apps · {count}'**
+  String appsSectionAll(int count);
+
+  /// No description provided for @appsSystemShow.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Show 1 system app} other{Show {count} system apps}}'**
+  String appsSystemShow(int count);
+
+  /// No description provided for @appsSystemHide.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide system apps'**
+  String get appsSystemHide;
+
+  /// No description provided for @appsTagNotSynced.
+  ///
+  /// In en, this message translates to:
+  /// **'Not synced'**
+  String get appsTagNotSynced;
+
+  /// No description provided for @appsTagNotOnDevice.
+  ///
+  /// In en, this message translates to:
+  /// **'Not on device'**
+  String get appsTagNotOnDevice;
+
+  /// No description provided for @appsTagSystem.
+  ///
+  /// In en, this message translates to:
+  /// **'System'**
+  String get appsTagSystem;
+
+  /// No description provided for @appsTagDisabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Disabled'**
+  String get appsTagDisabled;
+
   /// No description provided for @appStateInstalled.
   ///
   /// In en, this message translates to:
@@ -1346,12 +1412,6 @@ abstract class AppLocalizations {
   /// **'Language'**
   String get settingsSectionLanguage;
 
-  /// No description provided for @languageSystemDefault.
-  ///
-  /// In en, this message translates to:
-  /// **'System default'**
-  String get languageSystemDefault;
-
   /// No description provided for @languageEnglish.
   ///
   /// In en, this message translates to:
@@ -1361,7 +1421,7 @@ abstract class AppLocalizations {
   /// No description provided for @languageHindi.
   ///
   /// In en, this message translates to:
-  /// **'हिन्दी (Hindi)'**
+  /// **'हिन्दी'**
   String get languageHindi;
 
   /// No description provided for @settingsSectionNotifications.
@@ -2311,6 +2371,60 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Wi-Fi disconnected'**
   String get launcherWifiDisconnected;
+
+  /// No description provided for @bgLocationRequiredTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Location access is required'**
+  String get bgLocationRequiredTitle;
+
+  /// No description provided for @bgLocationRequiredBody.
+  ///
+  /// In en, this message translates to:
+  /// **'This device reports its location to C-DoT device management. Choose \"Allow all the time\" so reporting continues when the app is closed.'**
+  String get bgLocationRequiredBody;
+
+  /// No description provided for @bgLocationGrantAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow location access'**
+  String get bgLocationGrantAction;
+
+  /// No description provided for @bgLocationPermanentlyDeniedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Location access is turned off for this app. Open settings and set Location to \"Allow all the time\".'**
+  String get bgLocationPermanentlyDeniedBody;
+
+  /// No description provided for @bgLocationOpenAppSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Open app settings'**
+  String get bgLocationOpenAppSettings;
+
+  /// No description provided for @bgLocationServicesOffTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Location is switched off'**
+  String get bgLocationServicesOffTitle;
+
+  /// No description provided for @bgLocationServicesOffBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn on Location in your device settings so this device can report where it is.'**
+  String get bgLocationServicesOffBody;
+
+  /// No description provided for @bgLocationOpenLocationSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Open location settings'**
+  String get bgLocationOpenLocationSettings;
+
+  /// No description provided for @bgLocationWhyFooter.
+  ///
+  /// In en, this message translates to:
+  /// **'Your location is sent to your organisation\'s device management server. It is not shared with anyone else.'**
+  String get bgLocationWhyFooter;
 }
 
 class _AppLocalizationsDelegate

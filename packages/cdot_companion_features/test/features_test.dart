@@ -86,8 +86,11 @@ void main() {
     await tester.pumpWidget(_wrap(const SettingsScreen()));
     await tester.pumpAndSettle();
     expect(find.text('English'), findsOneWidget);
-    expect(find.text('हिन्दी (Hindi)'), findsOneWidget);
+    expect(find.text('हिन्दी'), findsOneWidget);
     expect(find.text('తెలుగు (Telugu)'), findsNothing);
+    // Two shipped languages, one binary control — no system-default option to
+    // leave the app in a language the user never chose.
+    expect(find.text('System default'), findsNothing);
   });
 
   testWidgets('SettingsScreen renders in Hindi when the locale is hi',
@@ -104,7 +107,7 @@ void main() {
     expect(find.text('Settings'), findsNothing);
   });
 
-  testWidgets('tapping a language row switches the rendered strings',
+  testWidgets('the language toggle switches the rendered strings',
       (tester) async {
     await tester.pumpWidget(
       ProviderScope(
@@ -126,11 +129,17 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Settings'), findsOneWidget);
 
-    await tester.tap(find.text('हिन्दी (Hindi)'));
+    await tester.tap(find.text('हिन्दी'));
     await tester.pumpAndSettle();
 
     expect(find.text('सेटिंग्स'), findsOneWidget);
     expect(find.text('Settings'), findsNothing);
+
+    // Both languages stay on screen, so the way back is the other half of the
+    // same control — not a hunt through a picker in a script you can't read.
+    await tester.tap(find.text('English'));
+    await tester.pumpAndSettle();
+    expect(find.text('Settings'), findsOneWidget);
   });
 
   testWidgets(

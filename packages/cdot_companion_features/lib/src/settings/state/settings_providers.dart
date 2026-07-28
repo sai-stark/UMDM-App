@@ -6,22 +6,28 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// User-selected theme mode. Persisted to platform storage in a later phase.
 final themeModeProvider = StateProvider<ThemeMode>((ref) => ThemeMode.system);
 
-/// Selected locale. `null` means follow system.
+/// Selected app language. Always one of [kSupportedLocales].
 ///
-/// Backed by [LocaleController] so the choice survives a restart — a picker
-/// that forgets on relaunch reads as "language change not working" just as much
-/// as one that never applied.
+/// The app ships two languages and English is the default, so there is no
+/// "follow the system" state to represent: whatever the device is set to, the
+/// app opens in English until someone flips the toggle. Backed by
+/// [LocaleController] so the choice survives a restart — a language switch that
+/// forgets on relaunch reads as "language change not working" just as much as
+/// one that never applied.
 final localeProvider =
-    StateNotifierProvider<LocaleController, Locale?>((ref) => LocaleController());
+    StateNotifierProvider<LocaleController, Locale>((ref) => LocaleController());
 
-/// Holds the locale override and mirrors it into [SharedPreferences].
+/// Holds the selected language and mirrors it into [SharedPreferences].
 ///
-/// The initial state is `null` (follow system) and the stored value is applied
-/// as soon as the async read resolves, so the first frame never blocks on disk.
-class LocaleController extends StateNotifier<Locale?> {
-  LocaleController() : super(null) {
+/// The initial state is [defaultLocale] and the stored value is applied as soon
+/// as the async read resolves, so the first frame never blocks on disk.
+class LocaleController extends StateNotifier<Locale> {
+  LocaleController() : super(defaultLocale) {
     _restore();
   }
+
+  /// The language a fresh install starts in.
+  static const Locale defaultLocale = Locale('en');
 
   static const String _prefsKey = 'settings.locale';
 
@@ -36,21 +42,17 @@ class LocaleController extends StateNotifier<Locale?> {
       if (!kSupportedLocales.contains(restored)) return;
       if (mounted) state = restored;
     } catch (_) {
-      // Storage unavailable (tests, restricted profile) — stay on system default.
+      // Storage unavailable (tests, restricted profile) — stay on the default.
     }
   }
 
-  /// Applies [locale] immediately and persists it. `null` clears the override
-  /// and falls back to the system language.
-  Future<void> set(Locale? locale) async {
+  /// Applies [locale] immediately and persists it.
+  Future<void> set(Locale locale) async {
+    if (!kSupportedLocales.contains(locale)) return;
     state = locale;
     try {
       final prefs = await SharedPreferences.getInstance();
-      if (locale == null) {
-        await prefs.remove(_prefsKey);
-      } else {
-        await prefs.setString(_prefsKey, locale.languageCode);
-      }
+      await prefs.setString(_prefsKey, locale.languageCode);
     } catch (_) {
       // Best-effort persistence; the in-memory switch has already happened.
     }

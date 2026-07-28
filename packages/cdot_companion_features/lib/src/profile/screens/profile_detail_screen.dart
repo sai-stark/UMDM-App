@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+import '../../app_catalog/widgets/app_icon.dart';
 import '../../common/error_presentation.dart';
 import '../../common/widgets/dossier.dart';
 import '../../device/state/device_summary_providers.dart';
@@ -283,6 +284,8 @@ class _AppList extends StatelessWidget {
           if (i > 0)
             Divider(
               height: 1,
+              // Aligned under the row title, past the icon tile.
+              indent: 36 + AppSpacing.sm,
               color: theme.colorScheme.outline.withValues(alpha: 0.12),
             ),
           _AppRow(app: apps[i]),
@@ -301,18 +304,25 @@ class _AppRow extends StatelessWidget {
     final theme = Theme.of(context);
     final (label, tone) = _install(context.l10n, app.installType);
 
+    final name = app.applicationName ??
+        app.packageName ??
+        context.l10n.appDetailTitle;
+
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
       child: Row(
         children: [
+          // The device's own launcher icon, where the package is installed
+          // here; a monogram otherwise. Smaller than the apps screen's tile —
+          // this is a policy list, and the artwork is supporting evidence.
+          AppIcon(packageName: app.packageName, label: name, size: 36),
+          const SizedBox(width: AppSpacing.sm),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  app.applicationName ??
-                      app.packageName ??
-                      context.l10n.appDetailTitle,
+                  name,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.bodyLarge?.copyWith(

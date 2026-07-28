@@ -73,7 +73,7 @@ class AppConstants {
   /// It is Keycloak's own clock — the one that judges every DPoP `iat` — so it
   /// is the right second opinion. Overridable via managed config
   /// (`time_api_path`); empty skips it and leaves the device clock.
-  static const String keycloakTimePath = '/api/admin/keycloak/time';
+  static const String keycloakTimePath = '/api/admin/keycloak/tim';
 
   /// How long a resolved time sample is reused before the chain runs again.
   static const int timeSyncMaxAgeSec = 900;
@@ -84,11 +84,26 @@ class AppConstants {
   // When neither is available the screens surface an error rather than showing
   // another device's data.
 
-  /// How often the tracking loop posts a location telemetry payload, in
-  /// seconds. Overridable via managed config (`polling_interval_sec`).
-  static const int defaultPollingIntervalSec = 30;
+  /// How often the background tracking service takes a fix and posts
+  /// telemetry. Five minutes is the shipping default: the service runs for as
+  /// long as the device is on, so a tighter loop costs battery all day rather
+  /// than only while a screen is open. Overridable via managed config
+  /// (`polling_interval_sec`) anywhere in the range below.
+  static const int defaultPollingIntervalSec = 300;
   static const int minPollingIntervalSec = 10;
-  static const int maxPollingIntervalSec = 300;
+  static const int maxPollingIntervalSec = 3600;
+
+  // ── Background tracking service ──────────────────────────────────────────
+  /// Notification channel and id for the location foreground service. Android
+  /// requires a visible, ongoing notification for the whole time the service
+  /// runs; these identify it.
+  static const String trackingNotificationChannelId = 'cdot_umdm_tracking';
+  static const int trackingNotificationId = 20260728;
+
+  /// Grace period before the service gives up on a location fix and posts
+  /// without one. Deliberately longer than [locationTimeoutSec]: a cold GPS
+  /// start after boot is slower than a warm fix on an open screen.
+  static const int backgroundLocationTimeoutSec = 45;
 
   /// Baseline for how long the tracking loop tolerates going without a
   /// *successful* request before it expires the session.

@@ -88,43 +88,44 @@ void main() {
         ),
         SpoofConfidence.medium,
       );
+    });
+
+    test('weak signals never add up to a block', () {
+      // Every context signal at once is still not evidence that this fix was
+      // faked, and must not cost the user their location reporting.
       expect(
-        LocationSpoofDetector.scoreSignals(
-          const {SpoofSignal.mockPermissionHolder},
-        ),
-        SpoofConfidence.medium,
+        LocationSpoofDetector.scoreSignals(const {
+          SpoofSignal.mockPermissionHolder,
+          SpoofSignal.sensorAnomaly,
+          SpoofSignal.developerOptions,
+        }),
+        SpoofConfidence.low,
       );
     });
 
-    test('two independent suspicious signals together are high', () {
+    test('an idle spoofer alongside context signals stays medium', () {
       expect(
         LocationSpoofDetector.scoreSignals(const {
           SpoofSignal.knownSpooferInstalled,
           SpoofSignal.mockPermissionHolder,
-        }),
-        SpoofConfidence.high,
-      );
-    });
-
-    test('a spoofer installed plus a synthetic-looking reading is high', () {
-      expect(
-        LocationSpoofDetector.scoreSignals(const {
-          SpoofSignal.knownSpooferInstalled,
           SpoofSignal.sensorAnomaly,
         }),
-        SpoofConfidence.high,
+        SpoofConfidence.medium,
       );
     });
 
     test('context-only signals stay low', () {
-      expect(
-        LocationSpoofDetector.scoreSignals(const {SpoofSignal.developerOptions}),
-        SpoofConfidence.low,
-      );
-      expect(
-        LocationSpoofDetector.scoreSignals(const {SpoofSignal.sensorAnomaly}),
-        SpoofConfidence.low,
-      );
+      for (final signal in const [
+        SpoofSignal.developerOptions,
+        SpoofSignal.sensorAnomaly,
+        SpoofSignal.mockPermissionHolder,
+      ]) {
+        expect(
+          LocationSpoofDetector.scoreSignals({signal}),
+          SpoofConfidence.low,
+          reason: '$signal is context, not evidence',
+        );
+      }
     });
 
     test('low and none never block; high always does', () {
@@ -155,10 +156,11 @@ void main() {
       expect(LocationSpoofDetector.hasSensorAnomaly(_fix()), isFalse);
     });
 
-    test('zero accuracy is an anomaly on its own', () {
+    test('zero accuracy alone is not an anomaly', () {
+      // Network and fused-provider fixes report 0 on several devices.
       expect(
         LocationSpoofDetector.hasSensorAnomaly(_fix(accuracy: 0)),
-        isTrue,
+        isFalse,
       );
     });
 
@@ -251,6 +253,22 @@ void main() {
       );
     });
 
+    test('an ordinary device with developer options on is not accused', () async {
+      // The everyday case on a test or engineering device. It must stay silent:
+      // `low` is never surfaced, and never blocks.
+      _mockNative({
+        ..._cleanNative,
+        'developerOptionsEnabled': true,
+        // Preinstalled apps declaring the legacy permission are commonplace.
+        'mockPermissionApps': ['com.oem.someservice'],
+      });
+      final report = await LocationSpoofDetector(channel: _channel).detect(_fix());
+
+      expect(report.confidence, SpoofConfidence.low);
+      expect(report.blocked(), isFalse);
+      expect(report.blocked(strict: true), isFalse);
+    });
+
     test('a native failure never takes location reporting down', () async {
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(_channel, (call) async {
@@ -341,6 +359,37 @@ void main() {
         _fix(at: start.add(const Duration(minutes: 2))),
       );
       expect(back.confidence, SpoofConfidence.none);
+    });
+
+    test('a coarse fix is never compared against', () async {
+      _mockNative(_cleanNative);
+      final detector = LocationSpoofDetector(channel: _channel);
+
+      final start = DateTime(2026, 7, 27, 10);
+      // A cell-tower fix, kilometres wide.
+      await detector.detect(_fix(accuracy: 3000, at: start));
+
+      // The GPS lock that follows lands 8 km away — real movement of the error
+      // bar, not of the device.
+      final locked = await detector.detect(
+        _fix(latitude: 28.6859, at: start.add(const Duration(seconds: 30))),
+      );
+
+      expect(locked.confidence, SpoofConfidence.none);
+    });
+
+    test('two fixes seconds apart are not compared', () async {
+      _mockNative(_cleanNative);
+      final detector = LocationSpoofDetector(channel: _channel);
+
+      final start = DateTime(2026, 7, 27, 10);
+      await detector.detect(_fix(at: start));
+
+      final burst = await detector.detect(
+        _fix(latitude: 28.6339, at: start.add(const Duration(seconds: 2))),
+      );
+
+      expect(burst.confidence, SpoofConfidence.none);
     });
 
     test('distance is measured on the great circle', () {

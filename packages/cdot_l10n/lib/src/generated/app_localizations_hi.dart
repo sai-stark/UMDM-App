@@ -508,6 +508,54 @@ class AppLocalizationsHi extends AppLocalizations {
   String get appsReportedByDevice => 'इस डिवाइस द्वारा रिपोर्ट किया गया';
 
   @override
+  String appsSectionWork(int count) {
+    return 'कार्य ऐप्स · $count';
+  }
+
+  @override
+  String get appsWorkCaption => 'आपके संगठन की प्रोफ़ाइल द्वारा भेजे गए।';
+
+  @override
+  String appsSectionUnsynced(int count) {
+    return 'सिंक नहीं · $count';
+  }
+
+  @override
+  String get appsUnsyncedCaption =>
+      'इस डिवाइस पर मौजूद, पर कंसोल सूची में अभी नहीं।';
+
+  @override
+  String appsSectionAll(int count) {
+    return 'सभी ऐप्स · $count';
+  }
+
+  @override
+  String appsSystemShow(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count सिस्टम ऐप्स दिखाएँ',
+      one: '1 सिस्टम ऐप दिखाएँ',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get appsSystemHide => 'सिस्टम ऐप्स छिपाएँ';
+
+  @override
+  String get appsTagNotSynced => 'सिंक नहीं';
+
+  @override
+  String get appsTagNotOnDevice => 'डिवाइस पर नहीं';
+
+  @override
+  String get appsTagSystem => 'सिस्टम';
+
+  @override
+  String get appsTagDisabled => 'निष्क्रिय';
+
+  @override
   String get appStateInstalled => 'इंस्टॉल';
 
   @override
@@ -705,10 +753,7 @@ class AppLocalizationsHi extends AppLocalizations {
   String get settingsSectionLanguage => 'भाषा';
 
   @override
-  String get languageSystemDefault => 'सिस्टम डिफ़ॉल्ट';
-
-  @override
-  String get languageEnglish => 'English (अंग्रेज़ी)';
+  String get languageEnglish => 'English';
 
   @override
   String get languageHindi => 'हिन्दी';
@@ -1289,4 +1334,35 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get launcherWifiDisconnected => 'Wi-Fi डिस्कनेक्टेड';
+
+  @override
+  String get bgLocationRequiredTitle => 'स्थान की अनुमति आवश्यक है';
+
+  @override
+  String get bgLocationRequiredBody =>
+      'यह डिवाइस अपना स्थान C-DoT डिवाइस प्रबंधन को भेजता है। ऐप बंद होने पर भी रिपोर्टिंग जारी रहे, इसके लिए \"हमेशा अनुमति दें\" चुनें।';
+
+  @override
+  String get bgLocationGrantAction => 'स्थान की अनुमति दें';
+
+  @override
+  String get bgLocationPermanentlyDeniedBody =>
+      'इस ऐप के लिए स्थान की अनुमति बंद है। सेटिंग्स खोलें और स्थान को \"हमेशा अनुमति दें\" पर सेट करें।';
+
+  @override
+  String get bgLocationOpenAppSettings => 'ऐप सेटिंग्स खोलें';
+
+  @override
+  String get bgLocationServicesOffTitle => 'स्थान बंद है';
+
+  @override
+  String get bgLocationServicesOffBody =>
+      'डिवाइस अपना स्थान भेज सके, इसके लिए अपनी डिवाइस सेटिंग्स में स्थान चालू करें।';
+
+  @override
+  String get bgLocationOpenLocationSettings => 'स्थान सेटिंग्स खोलें';
+
+  @override
+  String get bgLocationWhyFooter =>
+      'आपका स्थान आपके संगठन के डिवाइस प्रबंधन सर्वर को भेजा जाता है। इसे किसी और के साथ साझा नहीं किया जाता।';
 }

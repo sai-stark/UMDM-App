@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Native strings. These cannot come from the Dart ARB catalogue: the
+    notification channel is created before any Flutter isolate exists, so
+    Android resource qualifiers are the only localisation available here.
+    Keep in step with packages/cdot_l10n/lib/arb/.
+-->
+<resources>
+    <string name="tracking_channel_name">Location reporting</string>
+    <string name="tracking_channel_description">Shown while this device is reporting its location to C-DoT device management.</string>
+</resources>

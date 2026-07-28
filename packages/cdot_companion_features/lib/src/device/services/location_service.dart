@@ -75,21 +75,29 @@ class LocationService {
   /// without either having to remember to ask. The service does not decide what
   /// to do about a spoofed fix — callers hold the managed configuration that
   /// says how strict to be, and check `geo.spoofReport.blocked(...)`.
+  ///
+  /// Set [inForegroundService] when the caller is already running inside a
+  /// location foreground service, as the background tracking isolate is.
+  /// Geolocator would otherwise raise a second ongoing notification of its own
+  /// for the duration of every fix, and the user would see two.
   Future<GeoData> getCurrentPosition({
     Duration timeout = const Duration(seconds: 10),
     bool enableGeocoding = false,
     bool detectSpoofing = true,
+    bool inForegroundService = false,
   }) async {
     final position = await Geolocator.getCurrentPosition(
       locationSettings: AndroidSettings(
         accuracy: LocationAccuracy.best,
         timeLimit: timeout,
-        foregroundNotificationConfig: const ForegroundNotificationConfig(
-          notificationTitle: 'Secure Location Tracking Active',
-          notificationText: 'CDOT MDM is monitoring device location in compliance with security guidelines.',
-          enableWakeLock: true,
-          setOngoing: true,
-        ),
+        foregroundNotificationConfig: inForegroundService
+            ? null
+            : const ForegroundNotificationConfig(
+                notificationTitle: 'Secure Location Tracking Active',
+                notificationText: 'CDOT MDM is monitoring device location in compliance with security guidelines.',
+                enableWakeLock: true,
+                setOngoing: true,
+              ),
       ),
     );
 

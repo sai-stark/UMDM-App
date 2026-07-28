@@ -96,25 +96,8 @@ class SettingsScreen extends ConsumerWidget {
                     DossierGroup(
                       dividerIndent: _controlIndent,
                       children: [
-                        _RadioRow<Locale?>(
-                          icon: Icons.translate_rounded,
-                          title: l10n.languageSystemDefault,
-                          value: null,
-                          group: locale,
-                          onChanged: localeNotifier.set,
-                        ),
-                        _RadioRow<Locale?>(
-                          icon: Icons.language_rounded,
-                          title: l10n.languageEnglish,
-                          value: const Locale('en'),
-                          group: locale,
-                          onChanged: localeNotifier.set,
-                        ),
-                        _RadioRow<Locale?>(
-                          icon: Icons.language_rounded,
-                          title: l10n.languageHindi,
-                          value: const Locale('hi'),
-                          group: locale,
+                        _LanguageToggleRow(
+                          value: locale,
                           onChanged: localeNotifier.set,
                         ),
                       ],
@@ -416,61 +399,126 @@ class _ThemeSegmentedRow extends StatelessWidget {
   }
 }
 
-// ── Radio row ────────────────────────────────────────────────────────────────
+// ── Language toggle ──────────────────────────────────────────────────────────
 
-class _RadioRow<T> extends StatelessWidget {
-  const _RadioRow({
-    required this.icon,
-    required this.title,
-    required this.value,
-    required this.group,
-    required this.onChanged,
-  });
+/// Two-state language switch: English or हिन्दी, nothing else.
+///
+/// A list of radio rows is the right control for an open-ended set; with two
+/// shipped languages and English as the default it was three rows to express
+/// one binary choice. Both languages stay visible and labelled in their own
+/// script, so the control never depends on colour alone to say which is live.
+class _LanguageToggleRow extends StatelessWidget {
+  const _LanguageToggleRow({required this.value, required this.onChanged});
 
-  final IconData icon;
-  final String title;
-  final T value;
-  final T group;
-  final ValueChanged<T> onChanged;
+  final Locale value;
+  final ValueChanged<Locale> onChanged;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final bool selected = value == group;
+    final l10n = context.l10n;
 
-    return InkWell(
-      onTap: () => onChanged(value),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.md,
-          vertical: AppSpacing.sm + 2,
-        ),
-        child: Row(
-          children: [
-            Icon(
-              icon,
+    return Padding(
+      padding: const EdgeInsets.all(AppSpacing.sm),
+      child: Row(
+        children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
+            child: Icon(
+              Icons.translate_rounded,
               size: 20,
-              color: selected
-                  ? AppColors.brandPrimary
-                  : theme.colorScheme.onSurfaceVariant,
+              color: theme.colorScheme.onSurfaceVariant,
             ),
-            const SizedBox(width: AppSpacing.sm),
-            Expanded(
-              child: Text(
-                title,
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: selected ? AppColors.brandPrimary : null,
-                  fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+          ),
+          const SizedBox(width: AppSpacing.sm),
+          Expanded(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: theme.colorScheme.surfaceContainerHighest,
+                borderRadius: AppRadii.mediumAll,
+                border: Border.all(
+                  color: theme.colorScheme.outline.withValues(alpha: 0.24),
+                ),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.all(3),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: _LanguageSegment(
+                        label: l10n.languageEnglish,
+                        selected: value.languageCode == 'en',
+                        onTap: () => onChanged(const Locale('en')),
+                      ),
+                    ),
+                    Expanded(
+                      child: _LanguageSegment(
+                        label: l10n.languageHindi,
+                        selected: value.languageCode == 'hi',
+                        onTap: () => onChanged(const Locale('hi')),
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ),
-            if (selected)
-              const Icon(
-                Icons.check_rounded,
-                size: 18,
-                color: AppColors.brandPrimary,
-              ),
-          ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _LanguageSegment extends StatelessWidget {
+  const _LanguageSegment({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final reduce = MediaQuery.maybeOf(context)?.disableAnimations ?? false;
+
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: label,
+      excludeSemantics: true,
+      child: InkWell(
+        onTap: selected ? null : onTap,
+        borderRadius: AppRadii.smallAll,
+        child: AnimatedContainer(
+          duration: reduce ? Duration.zero : AppMotion.micro,
+          curve: AppMotion.standardCurve,
+          // 42 + the 3dp track padding on each side clears the 48dp target.
+          height: 42,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: selected ? theme.colorScheme.surface : Colors.transparent,
+            borderRadius: AppRadii.smallAll,
+            border: selected
+                ? Border.all(
+                    color: AppColors.brandPrimary.withValues(alpha: 0.45),
+                  )
+                : null,
+          ),
+          child: Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: selected
+                  ? AppColors.brandPrimary
+                  : theme.colorScheme.onSurfaceVariant,
+              fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+            ),
+          ),
         ),
       ),
     );

@@ -9,6 +9,27 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.READ_PHONE_STATE" />
 
+    <!--
+        Background tracking service.
+
+        RECEIVE_BOOT_COMPLETED lets telemetry resume after a reboot with nobody
+        opening the app. Android only delivers that broadcast once the user has
+        unlocked the device at least once since boot, and never to an app in
+        the stopped state (installed but never launched, or force-stopped), so
+        one manual first run is still required after install.
+
+        POST_NOTIFICATIONS (Android 13+) is what makes the mandatory ongoing
+        foreground-service notification visible. Denying it does not stop the
+        service, but it does hide the disclosure that tracking is running —
+        which is the whole point of that notification.
+
+        WAKE_LOCK keeps the CPU up long enough to acquire a fix and post it
+        with the screen off.
+    -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+
     <!-- QR enrollment scanning -->
     <uses-permission android:name="android.permission.CAMERA" />
 
@@ -94,6 +115,24 @@
             android:name="com.baseflow.geolocator.GeolocatorPlayServicesLocationBinder"
             android:exported="false"
             android:foregroundServiceType="location" />
+
+        <!--
+            The background telemetry service. The plugin declares this service
+            but not its type; from Android 14 a foreground service must declare
+            a type in the manifest, and starting one whose type is missing
+            throws MissingForegroundServiceTypeException at runtime. "location"
+            is the type that pairs with FOREGROUND_SERVICE_LOCATION above, and
+            it is one of the types Android still permits to be started from a
+            BOOT_COMPLETED receiver.
+
+            stopWithTask=false (already set by the plugin) is what keeps the
+            service alive when the user swipes the app off the recents list.
+        -->
+        <service
+            android:name="id.flutter.flutter_background_service.BackgroundService"
+            android:exported="false"
+            android:foregroundServiceType="location"
+            tools:replace="android:exported" />
 
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->

@@ -23,7 +23,10 @@ class CdotMdmApp extends ConsumerWidget {
       // Run the post-enrollment agent handshake once (Phases 3–5: DPoP key +
       // agentId event → integrity assembly → hardened handoff).
       ref.watch(agentHandshakeProvider);
-      ref.watch(trackingSyncProvider);
+      // Telemetry itself runs in the foreground service's isolate, not here.
+      // This only makes sure that service is up and forwards managed-config
+      // changes to it — see BackgroundTrackingService.
+      ref.watch(backgroundTrackingProvider);
       // Activate the managed-config delegation pipeline. Subscribes to
       // ACTION_APPLICATION_RESTRICTIONS_CHANGED and auto-resolves wildcards.
       ref.watch(managedConfigProvider);
@@ -52,13 +55,19 @@ class CdotMdmApp extends ConsumerWidget {
       ],
       supportedLocales: kSupportedLocales,
       builder: (context, child) {
+        final Widget content = child ?? const SizedBox.shrink();
         return MediaQuery(
           data: MediaQuery.of(context).copyWith(
             textScaler: MediaQuery.textScalerOf(context).clamp(
               maxScaleFactor: 2.0,
             ),
           ),
-          child: child ?? const SizedBox.shrink(),
+          // Only once enrolled: the enrollment screens themselves have no
+          // reason to demand location, and asking before the user knows what
+          // this app is would be the wrong order.
+          child: enrolled
+              ? BackgroundLocationGate(child: content)
+              : content,
         );
       },
     );

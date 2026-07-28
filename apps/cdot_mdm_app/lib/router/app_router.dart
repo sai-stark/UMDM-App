@@ -244,6 +244,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                   onNetworkLogsTap: () =>
                       context.push(RouteNames.networkLogs),
                   onSignOut: () {
+                    // Stops the foreground service and clears the durable
+                    // enrollment flag. Without this the service would keep
+                    // reporting a signed-out device's location, and would
+                    // restart itself on the next boot.
+                    BackgroundTrackingService.markUnenrolled();
                     ref.read(enrollmentCompleteProvider.notifier).state = false;
                     context.go(RouteNames.enrollMethod);
                   },

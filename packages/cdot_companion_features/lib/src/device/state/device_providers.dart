@@ -6,14 +6,13 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../config/app_config.dart';
-import '../config/constants.dart';
-import '../models/geo_payload.dart';
+import '../services/background_tracking_service.dart';
 import '../services/clock_sync_service.dart';
 import '../services/data_cache_service.dart';
-import '../services/location_service.dart';
 import '../services/location_spoof_detector.dart';
 import '../services/mdm_config_service.dart';
 import '../services/payload_service.dart';
+import '../services/tracking_sync_controller.dart';
 
 /// Emits each time Android broadcasts ACTION_APPLICATION_RESTRICTIONS_CHANGED,
 /// i.e. the EMM pushed a new managed configuration. Drives the live refresh of
@@ -121,176 +120,36 @@ final agentHandshakeProvider = FutureProvider<bool>((ref) async {
   return PayloadService(config).performHandoff();
 });
 
-/// Controls the active background tracking loop and posting telemetry payloads.
+/// Ensures the background telemetry service is up, and relays managed-config
+/// changes to it.
 ///
-/// The loop only starts once **both** preconditions hold:
+/// The loop itself does **not** run here. It lives in the foreground service's
+/// own isolate — see [BackgroundTrackingService] — because that is the only
+/// place it survives the app being backgrounded, swiped away or rebooted, and
+/// because a second copy in this isolate would hold a second [PayloadService]
+/// session that neither side could see.
 ///
-///  * the managed configuration has resolved — otherwise the controller would
-///    be built from [AppConfig.defaults] and run at the default 30s cadence
-///    instead of the `polling_interval_sec` the EMM pushed, and
-///  * the agent handshake has completed — telemetry is DPoP-bound, so posting
-///    before the handoff has no access token, earns a 401, and trips the
-///    session-expiry path straight back to the login screen.
-///
-/// Watching the handshake also means a re-enrollment rebuilds this provider and
-/// gives us a fresh, started controller — without it, a session expiry left the
-/// stopped controller in place and telemetry never resumed until an app restart.
-final trackingSyncProvider = Provider<TrackingSyncController>((ref) {
-  final configAsync = ref.watch(mdmConfigProvider);
-  final handshake = ref.watch(agentHandshakeProvider);
-  final ready = configAsync.hasValue && handshake.valueOrNull == true;
+/// What this provider still owns is the relay: the
+/// `ACTION_APPLICATION_RESTRICTIONS_CHANGED` broadcast is received by an
+/// Activity-scoped receiver the service cannot subscribe to, so a newly pushed
+/// `polling_interval_sec` reaches the loop only if the UI forwards it.
+final backgroundTrackingProvider = FutureProvider<bool>((ref) async {
+  final config = await ref.watch(mdmConfigProvider.future);
 
-  final controller = TrackingSyncController(
-    configAsync.value ?? AppConfig.defaults(),
-    autoStart: ready,
+  await BackgroundTrackingService.markEnrolled();
+  BackgroundTrackingService.reloadConfig();
+
+  debugPrint(
+    '[BackgroundTracking] service ensured — cadence '
+    '${config.pollingIntervalSec}s, auto-refresh ${config.autoRefreshEnabled}.',
   );
-
-  ref.onDispose(controller.dispose);
-
-  return controller;
+  return BackgroundTrackingService.isRunning();
 });
 
-class TrackingSyncController {
-  TrackingSyncController(this.config, {bool autoStart = true}) {
-    if (autoStart && config.autoRefreshEnabled) {
-      start();
-    }
-  }
-
-  final AppConfig config;
-  Timer? _timer;
-  Timer? _watchdogTimer;
-  bool _isRunning = false;
-
-  /// Guards against a second post starting while the previous one is still
-  /// retrying. With `retry_count` back-offs a single [_syncNow] can outlive a
-  /// short `polling_interval_sec`, and overlapping posts would both stack up
-  /// requests and reorder telemetry.
-  bool _syncInFlight = false;
-
-  late final _locationService =
-      LocationService(extraSpoofPackages: config.spoofAppPackages);
-
-  /// How long without a *successful* request before the session is treated as
-  /// dead.
-  ///
-  /// This must always stay comfortably above the posting interval: the
-  /// watchdog's job is to notice a loop that has stalled, not to expire a
-  /// session that is simply waiting for its next scheduled slot. The previous
-  /// flat 120s meant any `polling_interval_sec` above 120 (the config allows up
-  /// to [AppConstants.maxPollingIntervalSec] = 300) was killed mid-wait: the
-  /// device posted exactly once, the watchdog stopped both timers, and the user
-  /// was logged out ~2 minutes later.
-  Duration get _idleTimeout {
-    const floor = Duration(seconds: AppConstants.sessionIdleTimeoutSec);
-    final headroom = config.pollingInterval * 2 +
-        const Duration(seconds: AppConstants.sessionIdleGraceSec);
-    return headroom > floor ? headroom : floor;
-  }
-
-  void start() {
-    if (_isRunning) return;
-    _isRunning = true;
-
-    debugPrint(
-      '[TrackingSync] starting — posting every '
-      '${config.pollingIntervalSec}s, session idle timeout '
-      '${_idleTimeout.inSeconds}s.',
-    );
-
-    _syncNow();
-    // A fixed-cadence periodic timer keeps posts on the configured wall-clock
-    // schedule; `_syncInFlight` drops a tick rather than letting posts overlap.
-    _timer = Timer.periodic(config.pollingInterval, (_) => _syncNow());
-
-    _watchdogTimer = Timer.periodic(
-      const Duration(seconds: AppConstants.sessionWatchdogTickSec),
-      (_) {
-        final lastTime = PayloadService.lastRequestTime;
-        if (lastTime == null) return;
-
-        final elapsed = DateTime.now().difference(lastTime);
-        if (elapsed >= _idleTimeout) {
-          debugPrint(
-            '[TrackingSync] no successful request for ${elapsed.inSeconds}s '
-            '(timeout ${_idleTimeout.inSeconds}s) — expiring session.',
-          );
-          stop();
-          PayloadService.resetSession();
-          PayloadService.onSessionExpired?.call();
-        }
-      },
-    );
-  }
-
-  void stop() {
-    _timer?.cancel();
-    _timer = null;
-    _watchdogTimer?.cancel();
-    _watchdogTimer = null;
-    _isRunning = false;
-  }
-
-  void dispose() {
-    stop();
-  }
-
-  Future<void> _syncNow() async {
-    if (_syncInFlight) {
-      debugPrint(
-        '[TrackingSync] previous post still in flight — skipping this tick.',
-      );
-      return;
-    }
-    _syncInFlight = true;
-    try {
-      // A denied permission is not a reason to stop reporting: we still post
-      // on schedule, and `location_status` in the payload explains the missing
-      // coordinates.
-      var status = await _locationService.checkStatus();
-
-      GeoData? geo;
-      SpoofReport? spoofReport;
-      if (status == LocationPermissionStatus.granted) {
-        try {
-          final fix = await _locationService.getCurrentPosition(
-            enableGeocoding: config.enableGeocoding,
-          );
-          spoofReport = fix.spoofReport;
-
-          // A fix the detector doesn't believe is never posted as a location.
-          // The post itself still goes out — dropping it would look identical
-          // to a device that is simply offline, and the backend would lose the
-          // one thing it most needs to know.
-          if (spoofReport?.blocked(strict: config.strictSpoofBlocking) ?? false) {
-            status = LocationPermissionStatus.spoofDetected;
-            debugPrint(
-              '[TrackingSync] fix REJECTED as spoofed ($spoofReport) — '
-              'posting without geo_data.',
-            );
-          } else {
-            geo = fix;
-          }
-        } catch (e) {
-          debugPrint('[TrackingSync] location fix failed ($e) — posting without geo_data.');
-        }
-      } else {
-        debugPrint('[TrackingSync] location ${status.wireName} — posting without geo_data.');
-      }
-
-      final payloadService = PayloadService(config);
-      final payload = payloadService.buildPayload(
-        geo: geo,
-        locationStatus: status,
-        spoofReport: spoofReport,
-      );
-
-
-      await payloadService.post(payload);
-    } catch (e) {
-      debugPrint('[TrackingSync] telemetry sync failed: $e');
-    } finally {
-      _syncInFlight = false;
-    }
-  }
-}
+/// The most recent pass of the background loop, as reported by the service.
+///
+/// This is how screens show telemetry state without posting anything
+/// themselves. Null until the service reports its first cycle.
+final lastTrackingCycleProvider = StreamProvider<TrackingCycleResult>((ref) {
+  return BackgroundTrackingService.cycles();
+});

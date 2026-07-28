@@ -509,6 +509,54 @@ class AppLocalizationsEn extends AppLocalizations {
   String get appsReportedByDevice => 'Reported by this device';
 
   @override
+  String appsSectionWork(int count) {
+    return 'Work apps · $count';
+  }
+
+  @override
+  String get appsWorkCaption => 'Pushed by your organisation\'s profile.';
+
+  @override
+  String appsSectionUnsynced(int count) {
+    return 'Not synced · $count';
+  }
+
+  @override
+  String get appsUnsyncedCaption =>
+      'On this device, not yet in the console inventory.';
+
+  @override
+  String appsSectionAll(int count) {
+    return 'All apps · $count';
+  }
+
+  @override
+  String appsSystemShow(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Show $count system apps',
+      one: 'Show 1 system app',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get appsSystemHide => 'Hide system apps';
+
+  @override
+  String get appsTagNotSynced => 'Not synced';
+
+  @override
+  String get appsTagNotOnDevice => 'Not on device';
+
+  @override
+  String get appsTagSystem => 'System';
+
+  @override
+  String get appsTagDisabled => 'Disabled';
+
+  @override
   String get appStateInstalled => 'Installed';
 
   @override
@@ -704,13 +752,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsSectionLanguage => 'Language';
 
   @override
-  String get languageSystemDefault => 'System default';
-
-  @override
   String get languageEnglish => 'English';
 
   @override
-  String get languageHindi => 'हिन्दी (Hindi)';
+  String get languageHindi => 'हिन्दी';
 
   @override
   String get settingsSectionNotifications => 'Notifications';
@@ -1287,4 +1332,35 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get launcherWifiDisconnected => 'Wi-Fi disconnected';
+
+  @override
+  String get bgLocationRequiredTitle => 'Location access is required';
+
+  @override
+  String get bgLocationRequiredBody =>
+      'This device reports its location to C-DoT device management. Choose \"Allow all the time\" so reporting continues when the app is closed.';
+
+  @override
+  String get bgLocationGrantAction => 'Allow location access';
+
+  @override
+  String get bgLocationPermanentlyDeniedBody =>
+      'Location access is turned off for this app. Open settings and set Location to \"Allow all the time\".';
+
+  @override
+  String get bgLocationOpenAppSettings => 'Open app settings';
+
+  @override
+  String get bgLocationServicesOffTitle => 'Location is switched off';
+
+  @override
+  String get bgLocationServicesOffBody =>
+      'Turn on Location in your device settings so this device can report where it is.';
+
+  @override
+  String get bgLocationOpenLocationSettings => 'Open location settings';
+
+  @override
+  String get bgLocationWhyFooter =>
+      'Your location is sent to your organisation\'s device management server. It is not shared with anyone else.';
 }

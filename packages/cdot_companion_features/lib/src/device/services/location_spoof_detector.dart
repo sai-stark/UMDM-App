@@ -182,6 +182,13 @@ class LocationSpoofDetector {
   /// Below this the timing noise between two fixes dominates the ratio.
   static const double _minDisplacementM = 1000;
 
+  /// Both fixes must be at least this precise before the distance between them
+  /// says anything about how far the device actually moved.
+  static const double _maxComparableAccuracyM = 100;
+
+  /// Two fixes seconds apart make the implied speed hostage to timestamp jitter.
+  static const Duration _minComparableGap = Duration(seconds: 5);
+
   /// Beyond this gap a large displacement is ordinary travel, not a teleport.
   static const Duration _maxComparableGap = Duration(minutes: 10);
 
@@ -267,7 +274,8 @@ class LocationSpoofDetector {
     // check — otherwise one accepted spoof would make every later real fix
     // look like a teleport away from it.
     if (report.confidence != SpoofConfidence.high) {
-      _lastTrustedFix = _Fix(fix.latitude, fix.longitude, fix.timestamp);
+      _lastTrustedFix =
+          _Fix(fix.latitude, fix.longitude, fix.timestamp, fix.accuracy);
     }
 
     if (report.confidence != SpoofConfidence.none) {
@@ -279,12 +287,19 @@ class LocationSpoofDetector {
 
   /// Scores the collected [signals].
   ///
-  /// * **high** — the OS flagged the fix, a mock provider is live, or the
-  ///   device teleported. Also two independent medium signals together: a
-  ///   spoofer installed *and* holding the mock permission is no longer a
-  ///   coincidence.
-  /// * **medium** — spoofing capability present, not observably in use.
-  /// * **low** — only context (developer options) or a lone odd reading.
+  /// Only signals that show spoofing **in use** can block a fix. Everything
+  /// else is reported and left alone: a wrong "your location is fake" verdict
+  /// costs a real user their location reporting entirely, so the bar for it is
+  /// evidence, not opportunity.
+  ///
+  /// * **high** — the OS flagged the fix, a mock provider the user installed is
+  ///   live, or the device teleported.
+  /// * **medium** — a known spoofing app is installed but idle. Warns; the EMM
+  ///   can escalate this to a block with `strict_spoof_blocking`.
+  /// * **low** — context only, never shown to the user: developer options,
+  ///   an odd sensor reading, or an app holding the legacy mock permission.
+  ///   None of these mean anything on their own, and combining weak signals to
+  ///   manufacture a strong one is how false accusations happen.
   @visibleForTesting
   static SpoofConfidence scoreSignals(Set<SpoofSignal> signals) {
     const conclusive = {
@@ -295,53 +310,56 @@ class LocationSpoofDetector {
     };
     if (signals.any(conclusive.contains)) return SpoofConfidence.high;
 
-    const suspicious = {
-      SpoofSignal.knownSpooferInstalled,
+    if (signals.contains(SpoofSignal.knownSpooferInstalled)) {
+      return SpoofConfidence.medium;
+    }
+
+    const context = {
       SpoofSignal.mockPermissionHolder,
+      SpoofSignal.sensorAnomaly,
+      SpoofSignal.developerOptions,
     };
-    final suspiciousCount = signals.where(suspicious.contains).length;
+    if (signals.any(context.contains)) return SpoofConfidence.low;
 
-    // A spoofer installed *and* a sensor reading that looks synthetic is the
-    // same story told twice — treat it as caught in the act.
-    if (suspiciousCount >= 2 ||
-        (suspiciousCount == 1 && signals.contains(SpoofSignal.sensorAnomaly))) {
-      return SpoofConfidence.high;
-    }
-    if (suspiciousCount == 1) return SpoofConfidence.medium;
-
-    if (signals.contains(SpoofSignal.sensorAnomaly) ||
-        signals.contains(SpoofSignal.developerOptions)) {
-      return SpoofConfidence.low;
-    }
     return SpoofConfidence.none;
   }
 
-  /// Real GNSS hardware reports a non-zero horizontal accuracy and a fractional
-  /// altitude. Several fake-GPS apps leave both at exactly zero, along with
-  /// speed and heading, because they only ever fill in latitude and longitude.
+  /// A reading real GNSS hardware does not produce: latitude and longitude
+  /// filled in and every other field left at exactly zero, which is what a
+  /// fake-GPS app that only sets coordinates looks like.
+  ///
+  /// Zero accuracy on its own is *not* enough. Network and fused-provider fixes
+  /// legitimately report 0 on several devices, and treating that as evidence
+  /// flagged ordinary indoor use.
   @visibleForTesting
   static bool hasSensorAnomaly(SpoofObservation fix) {
     final accuracy = fix.accuracy;
-    // Exactly zero accuracy means "no error at all", which no receiver claims.
-    if (accuracy != null && accuracy == 0) return true;
-
-    final altitude = fix.altitude;
-    final speed = fix.speed;
-    final heading = fix.heading;
-    final allZero = altitude == 0 && speed == 0 && heading == 0;
-    return allZero && accuracy != null && accuracy <= 1;
+    if (accuracy == null || accuracy > 1) return false;
+    return fix.altitude == 0 && fix.speed == 0 && fix.heading == 0;
   }
 
   /// Implied ground speed since the last trusted fix, when it exceeds
   /// [_maxPlausibleSpeedMps]. Null when the movement is possible, or when
-  /// there is nothing meaningful to compare against.
+  /// there is nothing trustworthy enough to compare against.
+  ///
+  /// Two fixes only get compared when both are precise. A cell-tower fix can
+  /// land kilometres from the truth, so the GPS lock that follows it looks like
+  /// a jump — and the device would be accused of spoofing for doing nothing but
+  /// acquiring a better signal.
   double? _implausibleSpeed(SpoofObservation fix) {
     final previous = _lastTrustedFix;
     if (previous == null) return null;
 
+    final previousAccuracy = previous.accuracy;
+    final accuracy = fix.accuracy;
+    if (previousAccuracy == null || previousAccuracy > _maxComparableAccuracyM) {
+      return null;
+    }
+    if (accuracy == null || accuracy > _maxComparableAccuracyM) return null;
+
     final elapsed = fix.timestamp.difference(previous.at);
     // A clock that ran backwards is its own problem; don't infer speed from it.
-    if (elapsed <= Duration.zero || elapsed > _maxComparableGap) return null;
+    if (elapsed < _minComparableGap || elapsed > _maxComparableGap) return null;
 
     final metres = distanceMetres(
       previous.latitude,
@@ -349,7 +367,12 @@ class LocationSpoofDetector {
       fix.latitude,
       fix.longitude,
     );
-    if (metres < _minDisplacementM) return null;
+    // The displacement has to clear the error bars of both fixes before it
+    // counts as movement at all.
+    if (metres < _minDisplacementM ||
+        metres < (previousAccuracy + accuracy) * 2) {
+      return null;
+    }
 
     final speed = metres / (elapsed.inMilliseconds / 1000);
     return speed > _maxPlausibleSpeedMps ? speed : null;
@@ -409,8 +432,12 @@ class LocationSpoofDetector {
 }
 
 class _Fix {
-  const _Fix(this.latitude, this.longitude, this.at);
+  const _Fix(this.latitude, this.longitude, this.at, this.accuracy);
   final double latitude;
   final double longitude;
   final DateTime at;
+
+  /// Carried so the next comparison can tell real movement from a fix that was
+  /// simply imprecise.
+  final double? accuracy;
 }

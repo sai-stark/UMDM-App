@@ -1,18 +1,15 @@
 package com.cdotb.umdm.companion
 
+import android.app.NotificationChannel
+import android.app.NotificationManager
 import android.app.admin.DevicePolicyManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
-import android.content.RestrictionsManager
 import android.os.Build
 import android.os.Bundle
-import android.os.Environment
 import android.os.Parcelable
-import android.os.StatFs
-import android.provider.Settings
-import android.util.Log
 import androidx.enterprise.feedback.KeyedAppState
 import androidx.enterprise.feedback.KeyedAppStatesReporter
 import io.flutter.embedding.android.FlutterActivity
@@ -22,12 +19,26 @@ import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterActivity() {
 
-    private val MDM_CHANNEL = "com.cdot.guard_device_track/mdm_config"
-    private val STORAGE_CHANNEL = "com.cdot.guard_device_track/storage"
     private val MDM_FEEDBACK_CHANNEL = "com.cdot.guard_device_track/mdm_feedback"
     private val DELEGATE_CONFIG_CHANNEL = "com.cdot.guard_device_track/delegate_config"
     private val RESTRICTIONS_EVENT_CHANNEL = "com.cdot.guard_device_track/restrictions_changed"
-    private val PROVISIONING_TAG = "Provisioning"
+
+    /**
+     * Channel the location foreground service posts its ongoing notification
+     * to. Must match `AppConstants.trackingNotificationChannelId` in Dart.
+     *
+     * The background-service plugin only creates a channel of its own when no
+     * id is configured, so this one is ours to create — and a foreground
+     * service posting to a channel that does not exist shows no notification at
+     * all, which would leave tracking running with no disclosure.
+     *
+     * Created here rather than from the service because it has to exist before
+     * `startForeground` runs, and the service's own Dart isolate does not start
+     * until after that. Channels persist once created, and the app must be
+     * opened by hand at least once before the service can ever boot-start, so
+     * doing it on the UI path is enough.
+     */
+    private val TRACKING_CHANNEL_ID = "cdot_umdm_tracking"
 
     // EventChannel sink — kept so the BroadcastReceiver can push events to Dart.
     private var restrictionsSink: EventChannel.EventSink? = null
@@ -41,11 +52,38 @@ class MainActivity : FlutterActivity() {
         }
     }
 
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        createTrackingNotificationChannel()
+    }
+
+    /**
+     * IMPORTANCE_LOW: the notification must be visible for as long as tracking
+     * runs, but it is a standing disclosure, not an alert — it should never
+     * make a sound or peek over what the user is doing.
+     */
+    private fun createTrackingNotificationChannel() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+        val manager = getSystemService(NotificationManager::class.java) ?: return
+        val channel = NotificationChannel(
+            TRACKING_CHANNEL_ID,
+            getString(R.string.tracking_channel_name),
+            NotificationManager.IMPORTANCE_LOW,
+        ).apply {
+            description = getString(R.string.tracking_channel_description)
+            setShowBadge(false)
+        }
+        manager.createNotificationChannel(channel)
+    }
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
 
         // ── GPS spoof detection — native environment signals ──────────────────
         LocationSpoofChannel.register(flutterEngine.dartExecutor.binaryMessenger, this)
+
+        // ── Installed apps — package manager inventory + launcher icons ───────
+        InstalledAppsChannel.register(flutterEngine.dartExecutor.binaryMessenger, this)
 
         // ── Delegate Config — read/write other apps' managed configs ──────────
         MethodChannel(
@@ -113,103 +151,13 @@ class MainActivity : FlutterActivity() {
             }
         })
 
-        // ── MDM Managed Configurations ─────────────────────────
-        MethodChannel(
-            flutterEngine.dartExecutor.binaryMessenger,
-            MDM_CHANNEL
-        ).setMethodCallHandler { call, result ->
-            when (call.method) {
-                "getManagedConfig" -> {
-                    try {
-                        val rm = getSystemService(Context.RESTRICTIONS_SERVICE)
-                                as RestrictionsManager
-                        val bundle = rm.applicationRestrictions
-                        val map = mutableMapOf<String, Any?>()
-                        bundle?.keySet()?.forEach { key -> map[key] = bundle.get(key) }
-                        result.success(map)
-                    } catch (e: Exception) {
-                        result.error("MDM_ERROR", e.message, null)
-                    }
-                }
-
-                // Detects whether this app is running inside a DPC-managed work
-                // profile (profile owner) or on a fully-managed device (device
-                // owner). This is the ground truth for "already enrolled" — it
-                // holds even before managed-config credentials have propagated,
-                // so the enrollment flow can be skipped entirely.
-                "getProvisioningState" -> {
-                    try {
-                        val dpm = getSystemService(Context.DEVICE_POLICY_SERVICE)
-                                as DevicePolicyManager
-                        val admins = dpm.activeAdmins ?: emptyList()
-                        var profileOwner = false
-                        var deviceOwner = false
-                        for (admin in admins) {
-                            val pkg = admin.packageName
-                            val po = dpm.isProfileOwnerApp(pkg)
-                            val dvo = dpm.isDeviceOwnerApp(pkg)
-                            if (po) profileOwner = true
-                            if (dvo) deviceOwner = true
-                            Log.d(PROVISIONING_TAG, "activeAdmin pkg=$pkg profileOwner=$po deviceOwner=$dvo")
-                        }
-                        Log.d(
-                            PROVISIONING_TAG,
-                            "result adminCount=${admins.size} profileOwner=$profileOwner deviceOwner=$deviceOwner"
-                        )
-                        result.success(
-                            mapOf(
-                                "profileOwner" to profileOwner,
-                                "deviceOwner" to deviceOwner
-                            )
-                        )
-                    } catch (e: Exception) {
-                        Log.e(PROVISIONING_TAG, "getProvisioningState failed", e)
-                        result.error("PROVISIONING_ERROR", e.message, null)
-                    }
-                }
-
-                else -> result.notImplemented()
-            }
-        }
-
-        // ── Storage info — total & available internal storage ─
-        MethodChannel(
-            flutterEngine.dartExecutor.binaryMessenger,
-            STORAGE_CHANNEL
-        ).setMethodCallHandler { call, result ->
-            when (call.method) {
-                "getStorageInfo" -> {
-                    try {
-                        val stat = StatFs(Environment.getDataDirectory().path)
-                        result.success(
-                            mapOf(
-                                "total"     to stat.blockCountLong * stat.blockSizeLong,
-                                "available" to stat.availableBlocksLong * stat.blockSizeLong
-                            )
-                        )
-                    } catch (e: Exception) {
-                        result.error("STORAGE_ERROR", e.message, null)
-                    }
-                }
-
-                // SSAID — a per-app-signing-key, per-device stable id. Survives
-                // uninstall/reinstall (same signing key); only changes on factory
-                // reset or a new user profile. Used to derive a stable agentId.
-                "getAndroidId" -> {
-                    try {
-                        val ssaid = Settings.Secure.getString(
-                            contentResolver,
-                            Settings.Secure.ANDROID_ID
-                        )
-                        result.success(ssaid)
-                    } catch (e: Exception) {
-                        result.error("ANDROID_ID_ERROR", e.message, null)
-                    }
-                }
-
-                else -> result.notImplemented()
-            }
-        }
+        // Managed config (`mdm_config`), provisioning state and SSAID
+        // (`storage`) are deliberately NOT registered here. They live in
+        // `ManagedDeviceChannel` inside the cdot_security plugin, because the
+        // headless telemetry service builds its own FlutterEngine and only
+        // receives plugin-registered handlers — an Activity-scoped copy would
+        // leave a boot-started run reading built-in defaults instead of the
+        // EMM's managed configuration.
 
         // ── MDM Feedback — writes Play Integrity Token to Keyed App States ─────────
         MethodChannel(

@@ -159,12 +159,16 @@
         android:restrictionType="integer"
         android:defaultValue="0" />
 
-    <!-- Auto-refresh polling interval in seconds [10–300] -->
+    <!--
+        How often the background tracking service takes a fix and posts
+        telemetry, in seconds [10–3600]. The service runs whenever the device
+        is on, so this is an all-day battery cost; 300 is the shipping default.
+    -->
     <restriction
         android:key="polling_interval_sec"
         android:title="Polling Interval (seconds)"
         android:restrictionType="integer"
-        android:defaultValue="30" />
+        android:defaultValue="300" />
 
     <!-- Toggle auto-refresh globally -->
     <restriction

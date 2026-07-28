@@ -129,7 +129,8 @@ class AppConfig {
     this.ntpServers = AppConstants.defaultNtpServers,
     this.ntpTimeoutSec = AppConstants.defaultNtpTimeoutSec,
     this.timeApiPath = AppConstants.keycloakTimePath,
-    this.timeApiUrlOverride,
+    // TODO: revert to `this.timeApiUrlOverride,` after testing.
+    this.timeApiUrlOverride = 'http://172.29.3.56:8080/uemb/api/admin/keycloak/tim',
     this.timeApiTimeoutSec,
     this.userEmail,
     this.authToken,

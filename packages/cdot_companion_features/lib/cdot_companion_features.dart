@@ -21,9 +21,14 @@ export 'src/home/state/home_providers.dart';
 // App catalog
 export 'src/app_catalog/screens/app_catalog_screen.dart';
 export 'src/app_catalog/screens/app_detail_screen.dart';
+export 'src/app_catalog/models/installed_app.dart';
+export 'src/app_catalog/services/installed_apps_service.dart';
 export 'src/app_catalog/state/catalog_providers.dart';
+export 'src/app_catalog/state/installed_apps_providers.dart';
+export 'src/app_catalog/widgets/app_icon.dart';
 
 // Device
+export 'src/device/screens/background_location_gate.dart';
 export 'src/device/screens/compliance_screen.dart';
 export 'src/device/screens/device_info_screen.dart';
 export 'src/device/screens/device_summary_screen.dart';
@@ -34,6 +39,8 @@ export 'src/device/models/device_summary.dart';
 export 'src/device/state/device_providers.dart';
 export 'src/device/state/device_summary_providers.dart';
 export 'src/device/config/app_config.dart';
+export 'src/device/services/background_tracking_service.dart';
+export 'src/device/services/tracking_sync_controller.dart';
 export 'src/device/services/clock_sync_service.dart';
 export 'src/device/services/connectivity_service.dart';
 export 'src/device/services/data_cache_service.dart';

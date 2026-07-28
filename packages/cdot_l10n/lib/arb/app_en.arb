@@ -207,6 +207,29 @@
     "placeholders": { "count": { "type": "int" } }
   },
   "appsReportedByDevice": "Reported by this device",
+  "appsSectionWork": "Work apps · {count}",
+  "@appsSectionWork": {
+    "placeholders": { "count": { "type": "int" } }
+  },
+  "appsWorkCaption": "Pushed by your organisation's profile.",
+  "appsSectionUnsynced": "Not synced · {count}",
+  "@appsSectionUnsynced": {
+    "placeholders": { "count": { "type": "int" } }
+  },
+  "appsUnsyncedCaption": "On this device, not yet in the console inventory.",
+  "appsSectionAll": "All apps · {count}",
+  "@appsSectionAll": {
+    "placeholders": { "count": { "type": "int" } }
+  },
+  "appsSystemShow": "{count, plural, =1{Show 1 system app} other{Show {count} system apps}}",
+  "@appsSystemShow": {
+    "placeholders": { "count": { "type": "int" } }
+  },
+  "appsSystemHide": "Hide system apps",
+  "appsTagNotSynced": "Not synced",
+  "appsTagNotOnDevice": "Not on device",
+  "appsTagSystem": "System",
+  "appsTagDisabled": "Disabled",
   "appStateInstalled": "Installed",
   "appStateRemoved": "Removed",
   "appStateInstalling": "Installing",
@@ -288,9 +311,8 @@
   "themeLight": "Light",
   "themeDark": "Dark",
   "settingsSectionLanguage": "Language",
-  "languageSystemDefault": "System default",
   "languageEnglish": "English",
-  "languageHindi": "हिन्दी (Hindi)",
+  "languageHindi": "हिन्दी",
   "settingsSectionNotifications": "Notifications",
   "notifAnnouncements": "Announcements",
   "notifCompliance": "Compliance reminders",
@@ -512,5 +534,15 @@
   },
   "launcherWifiUnknown": "Wi-Fi status unknown",
   "launcherWifiConnected": "Wi-Fi connected",
-  "launcherWifiDisconnected": "Wi-Fi disconnected"
+  "launcherWifiDisconnected": "Wi-Fi disconnected",
+
+  "bgLocationRequiredTitle": "Location access is required",
+  "bgLocationRequiredBody": "This device reports its location to C-DoT device management. Choose \"Allow all the time\" so reporting continues when the app is closed.",
+  "bgLocationGrantAction": "Allow location access",
+  "bgLocationPermanentlyDeniedBody": "Location access is turned off for this app. Open settings and set Location to \"Allow all the time\".",
+  "bgLocationOpenAppSettings": "Open app settings",
+  "bgLocationServicesOffTitle": "Location is switched off",
+  "bgLocationServicesOffBody": "Turn on Location in your device settings so this device can report where it is.",
+  "bgLocationOpenLocationSettings": "Open location settings",
+  "bgLocationWhyFooter": "Your location is sent to your organisation's device management server. It is not shared with anyone else."
 }

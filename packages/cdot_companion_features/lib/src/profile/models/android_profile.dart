@@ -215,6 +215,7 @@ class ApplicationPolicy {
     this.installType,
     this.defaultPermission,
     this.disabled,
+    this.modificationTime,
   });
 
   final String? applicationName;
@@ -224,6 +225,11 @@ class ApplicationPolicy {
   final String? defaultPermission;
   final bool? disabled;
 
+  /// When this policy was last edited. A profile can carry several policies for
+  /// the same package (one per published version); this is what picks the one
+  /// actually in force.
+  final DateTime? modificationTime;
+
   factory ApplicationPolicy.fromJson(Map<String, dynamic> json) {
     return ApplicationPolicy(
       applicationName: json['applicationName'] as String?,
@@ -232,6 +238,7 @@ class ApplicationPolicy {
       installType: json['installType'] as String?,
       defaultPermission: json['defaultPermission'] as String?,
       disabled: json['disabled'] as bool?,
+      modificationTime: _parseDate(json['modificationTime']),
     );
   }
 }

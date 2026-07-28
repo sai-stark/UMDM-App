@@ -2,8 +2,10 @@ package com.cdotb.umdm.companion
 
 import android.app.AppOpsManager
 import android.content.Context
+import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.os.Build
+import android.os.SystemClock
 import android.provider.Settings
 import android.util.Log
 import io.flutter.plugin.common.BinaryMessenger
@@ -28,6 +30,9 @@ class LocationSpoofChannel(private val context: Context) : MethodChannel.MethodC
     companion object {
         const val CHANNEL = "com.cdot.guard_device_track/location_spoof"
         private const val TAG = "SpoofDetect"
+
+        /** How long a package sweep stays good for. */
+        private const val CACHE_MS = 60_000L
 
         /** Registers the handler on [messenger]. */
         fun register(messenger: BinaryMessenger, context: Context) {
@@ -54,82 +59,134 @@ class LocationSpoofChannel(private val context: Context) : MethodChannel.MethodC
         }
     }
 
-    private fun inspect(watchlist: List<String>): Map<String, Any?> = mapOf(
-        "mockLocationApps" to mockLocationApps(),
-        "mockPermissionApps" to mockPermissionApps(),
-        "legacyMockSettingEnabled" to legacyMockSettingEnabled(),
-        "spoofAppsFound" to installedFrom(watchlist),
-        "developerOptionsEnabled" to developerOptionsEnabled(),
-        "sdkInt" to Build.VERSION.SDK_INT,
-    )
+    /** Result of the last full scan, and when it was taken. */
+    private var cached: Map<String, Any?>? = null
+    private var cachedAt = 0L
 
-    /**
-     * Packages currently *selected* as the system's mock location provider
-     * (Developer options → "Select mock location app").
-     *
-     * Marshmallow removed `ALLOW_MOCK_LOCATION`; the selection now lives in
-     * app-ops as `OPSTR_MOCK_LOCATION`, which is where we read it from. A
-     * non-empty result means the OS is willing to accept injected fixes right
-     * now — the strongest signal available short of the mock flag itself.
-     */
-    private fun mockLocationApps(): List<String> {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return emptyList()
+    private fun inspect(watchlist: List<String>): Map<String, Any?> {
+        // The package sweep is IPC-heavy and the telemetry loop asks for it
+        // every polling interval. Nothing here changes without the user walking
+        // through Settings, so a short cache costs no accuracy worth having.
+        val now = SystemClock.elapsedRealtime()
+        cached?.let { if (now - cachedAt < CACHE_MS) return it }
 
-        val appOps = context.getSystemService(Context.APP_OPS_SERVICE) as? AppOpsManager
-            ?: return emptyList()
-        val pm = context.packageManager
-        val found = mutableListOf<String>()
-
-        for (app in installedApplications()) {
-            // Our own package holds the op on some OEM builds; it is not a spoofer.
-            if (app.packageName == context.packageName) continue
-            val mode = try {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                    appOps.unsafeCheckOpNoThrow(
-                        AppOpsManager.OPSTR_MOCK_LOCATION, app.uid, app.packageName
-                    )
-                } else {
-                    @Suppress("DEPRECATION")
-                    appOps.checkOpNoThrow(
-                        AppOpsManager.OPSTR_MOCK_LOCATION, app.uid, app.packageName
-                    )
-                }
-            } catch (e: Exception) {
-                // A package that disappeared mid-scan, or an OEM app-ops stub.
-                continue
-            }
-            if (mode == AppOpsManager.MODE_ALLOWED) {
-                found.add(app.packageName)
-                Log.w(TAG, "mock location app active: ${label(pm, app.packageName)}")
-            }
-        }
-        return found
+        val packages = scanPackages(watchlist)
+        val result = packages + mapOf(
+            "legacyMockSettingEnabled" to legacyMockSettingEnabled(),
+            "developerOptionsEnabled" to developerOptionsEnabled(),
+            "sdkInt" to Build.VERSION.SDK_INT,
+        )
+        cached = result
+        cachedAt = now
+        return result
     }
 
     /**
-     * Packages that merely *declare* `ACCESS_MOCK_LOCATION`. Weaker than
-     * [mockLocationApps] — declaring it is not the same as being selected — so
-     * the Dart side scores it accordingly.
+     * One pass over the user-installed apps, collecting every package signal.
+     *
+     * **System apps are skipped deliberately.** `checkOpNoThrow(OPSTR_MOCK_LOCATION)`
+     * returns `MODE_ALLOWED` for system and privileged packages on most builds
+     * regardless of what the user selected in Developer options, and plenty of
+     * preinstalled OEM apps still declare the legacy `ACCESS_MOCK_LOCATION`
+     * permission. Including them meant a completely clean device reported an
+     * active mock provider. A mock location app the user actually chose is, by
+     * definition, one they installed.
      */
-    private fun mockPermissionApps(): List<String> {
+    private fun scanPackages(watchlist: List<String>): Map<String, Any?> {
         val pm = context.packageManager
-        val found = mutableListOf<String>()
-        for (app in installedApplications()) {
-            if (app.packageName == context.packageName) continue
-            val requested = try {
-                pm.getPackageInfo(app.packageName, PackageManager.GET_PERMISSIONS)
-                    .requestedPermissions
-            } catch (e: PackageManager.NameNotFoundException) {
-                null
-            } catch (e: Exception) {
-                null
-            } ?: continue
+        val appOps = context.getSystemService(Context.APP_OPS_SERVICE) as? AppOpsManager
 
-            if (requested.any { it == "android.permission.ACCESS_MOCK_LOCATION" }) {
-                found.add(app.packageName)
+        val mockLocationApps = mutableListOf<String>()
+        val mockPermissionApps = mutableListOf<String>()
+        val spoofAppsFound = mutableListOf<String>()
+        val watched = watchlist.toHashSet()
+
+        for (app in installedApplications()) {
+            val pkg = app.packageName
+            if (pkg == context.packageName) continue
+            if (isSystemApp(app)) continue
+
+            if (watched.contains(pkg)) {
+                spoofAppsFound.add(pkg)
+                Log.w(TAG, "known spoofing app installed: $pkg")
+            }
+
+            // Only an app that declares the permission can be picked as the
+            // system's mock location provider, so this gates the app-ops check
+            // as well as standing as its own (weak) signal.
+            if (!declaresMockPermission(pm, pkg)) continue
+            mockPermissionApps.add(pkg)
+
+            if (appOps != null && isMockOpAllowed(appOps, app)) {
+                mockLocationApps.add(pkg)
+                Log.w(TAG, "mock location app active: ${label(pm, pkg)}")
             }
         }
-        return found
+
+        // A watchlisted package the sweep could not see (package visibility, or
+        // it hid itself from the installed list) is still worth asking for
+        // directly by name.
+        for (pkg in watchlist) {
+            if (!spoofAppsFound.contains(pkg) && isInstalled(pm, pkg)) {
+                spoofAppsFound.add(pkg)
+                Log.w(TAG, "known spoofing app installed: $pkg")
+            }
+        }
+
+        return mapOf(
+            "mockLocationApps" to mockLocationApps,
+            "mockPermissionApps" to mockPermissionApps,
+            "spoofAppsFound" to spoofAppsFound,
+        )
+    }
+
+    /** Preinstalled or a system app updated from Play — never a user's choice. */
+    private fun isSystemApp(app: ApplicationInfo): Boolean =
+        (app.flags and ApplicationInfo.FLAG_SYSTEM) != 0 ||
+            (app.flags and ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) != 0
+
+    private fun declaresMockPermission(pm: PackageManager, pkg: String): Boolean {
+        val requested = try {
+            pm.getPackageInfo(pkg, PackageManager.GET_PERMISSIONS).requestedPermissions
+        } catch (e: Exception) {
+            null
+        } ?: return false
+        return requested.any { it == "android.permission.ACCESS_MOCK_LOCATION" }
+    }
+
+    /**
+     * Whether [app] is the provider the OS will currently accept injected fixes
+     * from. Marshmallow removed `ALLOW_MOCK_LOCATION`; the selection moved into
+     * app-ops as `OPSTR_MOCK_LOCATION`.
+     */
+    private fun isMockOpAllowed(appOps: AppOpsManager, app: ApplicationInfo): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return false
+        return try {
+            val mode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                appOps.unsafeCheckOpNoThrow(
+                    AppOpsManager.OPSTR_MOCK_LOCATION, app.uid, app.packageName
+                )
+            } else {
+                @Suppress("DEPRECATION")
+                appOps.checkOpNoThrow(
+                    AppOpsManager.OPSTR_MOCK_LOCATION, app.uid, app.packageName
+                )
+            }
+            mode == AppOpsManager.MODE_ALLOWED
+        } catch (e: Exception) {
+            // A package that disappeared mid-scan, or an OEM app-ops stub.
+            false
+        }
+    }
+
+    private fun isInstalled(pm: PackageManager, pkg: String): Boolean = try {
+        pm.getPackageInfo(pkg, 0)
+        true
+    } catch (e: PackageManager.NameNotFoundException) {
+        false
+    } catch (e: Exception) {
+        // Visibility denied; treat as not installed rather than guessing.
+        false
     }
 
     /** Pre-Marshmallow global switch. Absent (and always "0") on API 23+. */
@@ -143,30 +200,6 @@ class LocationSpoofChannel(private val context: Context) : MethodChannel.MethodC
         } catch (e: Exception) {
             false
         }
-    }
-
-    /**
-     * Which of the known-spoofer [watchlist] packages are installed.
-     *
-     * Queried one by one rather than by scanning the installed list, so it
-     * still works when package visibility is restricted to the `<queries>`
-     * entries in the manifest.
-     */
-    private fun installedFrom(watchlist: List<String>): List<String> {
-        val pm = context.packageManager
-        val found = mutableListOf<String>()
-        for (pkg in watchlist) {
-            try {
-                pm.getPackageInfo(pkg, 0)
-                found.add(pkg)
-                Log.w(TAG, "known spoofing app installed: $pkg")
-            } catch (e: PackageManager.NameNotFoundException) {
-                // Not installed — the ordinary case.
-            } catch (e: Exception) {
-                // Visibility denied; treat as not installed rather than guessing.
-            }
-        }
-        return found
     }
 
     /** Developer options being on is not itself spoofing — it is context. */
