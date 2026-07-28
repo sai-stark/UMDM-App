@@ -26,6 +26,14 @@ class _Palette {
   final Color tint;
 }
 
+/// Foreground colour + tinted surface for [tone], so screens outside this file
+/// (e.g. the Home briefing) can speak the same semantic-colour dialect.
+({Color fg, Color tint}) dossierPalette(
+    BuildContext context, DossierTone tone) {
+  final p = _palette(context, tone);
+  return (fg: p.fg, tint: p.tint);
+}
+
 _Palette _palette(BuildContext context, DossierTone tone) {
   final theme = Theme.of(context);
   final bool dark = theme.brightness == Brightness.dark;

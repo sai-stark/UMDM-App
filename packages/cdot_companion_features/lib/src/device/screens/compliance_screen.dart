@@ -4,9 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../common/device_presentation.dart';
+import '../../common/error_presentation.dart';
 import '../../common/widgets/dossier.dart';
 import '../models/device_summary.dart';
-import '../services/uemb_api_client.dart';
 import '../state/device_summary_providers.dart';
 
 /// Compliance verdict for this device, derived from the live UEM summary —
@@ -20,17 +20,20 @@ class ComplianceScreen extends ConsumerWidget {
     final summaryAsync = ref.watch(deviceSummaryProvider);
     return AppScaffold(
       appBar: AppAppBar(title: l10n.complianceTitle),
-      body: summaryAsync.when(
-        loading: () => const AppLoadingView(),
-        error: (e, _) => AppErrorView(
-          title: DeviceIdentityException.titleFor(e, l10n.complianceErrorTitle),
-          message: e.toString(),
-          retryLabel: l10n.actionRetry,
-          onRetry: () => ref.invalidate(deviceSummaryProvider),
-        ),
-        data: (summary) => RefreshIndicator(
-          onRefresh: () async => ref.invalidate(deviceSummaryProvider),
-          child: _Body(summary: summary),
+      body: RefreshIndicator(
+        onRefresh: () => retryDeviceData(ref),
+        child: summaryAsync.when(
+          loading: () => AppLoadingView(
+            shape: LoadingShape.dossier,
+            semanticsLabel: l10n.commonLoading,
+          ),
+          error: (e, _) => ErrorPresentation.view(
+            l10n,
+            e,
+            fallbackTitle: l10n.complianceErrorTitle,
+            onRetry: () => retryDeviceData(ref),
+          ),
+          data: (summary) => _Body(summary: summary),
         ),
       ),
     );

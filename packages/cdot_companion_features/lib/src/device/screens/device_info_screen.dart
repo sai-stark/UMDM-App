@@ -7,9 +7,9 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import '../../common/device_presentation.dart';
+import '../../common/error_presentation.dart';
 import '../../common/widgets/dossier.dart';
 import '../models/device_summary.dart';
-import '../services/uemb_api_client.dart';
 import '../state/device_providers.dart';
 import '../state/device_summary_providers.dart';
 
@@ -27,17 +27,20 @@ class DeviceInfoScreen extends ConsumerWidget {
 
     return AppScaffold(
       appBar: AppAppBar(title: l10n.deviceScreenTitle),
-      body: summaryAsync.when(
-        loading: () => const AppLoadingView(),
-        error: (e, _) => AppErrorView(
-          title: DeviceIdentityException.titleFor(e, l10n.deviceErrorTitle),
-          message: e.toString(),
-          retryLabel: l10n.actionRetry,
-          onRetry: () => ref.invalidate(deviceSummaryProvider),
-        ),
-        data: (summary) => RefreshIndicator(
-          onRefresh: () async => ref.invalidate(deviceSummaryProvider),
-          child: _Body(summary: summary, debugMode: debugMode),
+      body: RefreshIndicator(
+        onRefresh: () => retryDeviceData(ref),
+        child: summaryAsync.when(
+          loading: () => AppLoadingView(
+            shape: LoadingShape.dossier,
+            semanticsLabel: l10n.commonLoading,
+          ),
+          error: (e, _) => ErrorPresentation.view(
+            l10n,
+            e,
+            fallbackTitle: l10n.deviceErrorTitle,
+            onRetry: () => retryDeviceData(ref),
+          ),
+          data: (summary) => _Body(summary: summary, debugMode: debugMode),
         ),
       ),
     );

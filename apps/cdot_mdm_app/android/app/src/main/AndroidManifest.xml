@@ -1,4 +1,5 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
     <!-- Location & Telemetry permissions -->
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
@@ -10,6 +11,18 @@
 
     <!-- QR enrollment scanning -->
     <uses-permission android:name="android.permission.CAMERA" />
+
+    <!--
+        GPS spoof detection needs to see which apps are installed and which one
+        (if any) the system has selected as its mock location provider. On
+        Android 11+ package visibility is filtered by default, which would make
+        every spoofing app invisible to us. This app is an enterprise device
+        management client distributed by the EMM, which is a permitted use of
+        the broad query permission; the <queries> block below keeps the curated
+        watchlist working even on builds where the permission is stripped.
+    -->
+    <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES"
+        tools:ignore="QueryAllPackagesPermission" />
     <uses-feature
         android:name="android.hardware.camera"
         android:required="false" />
@@ -21,6 +34,27 @@
             <action android:name="android.intent.action.VIEW" />
             <data android:scheme="https" />
         </intent>
+
+        <!-- Known GPS spoofing apps. Kept in sync with the default watchlist in
+             location_spoof_detector.dart; the EMM can extend that list at
+             runtime via the spoof_app_packages managed configuration, which
+             QUERY_ALL_PACKAGES above covers. -->
+        <package android:name="com.lexa.fakegps" />
+        <package android:name="com.incorporateapps.fakegps.fre" />
+        <package android:name="com.incorporateapps.fakegps" />
+        <package android:name="com.blogspot.newapphorizons.fakegps" />
+        <package android:name="com.theappninjas.fakegpsjoystick" />
+        <package android:name="com.rosteam.gpsemulator" />
+        <package android:name="com.fakegps.mock" />
+        <package android:name="com.gsmartstudio.fakegps" />
+        <package android:name="com.evezzon.fakegps" />
+        <package android:name="com.fake.gps.location.changer" />
+        <package android:name="com.hola.gpslocation" />
+        <package android:name="com.just4funtools.fakegpslocationprofessional" />
+        <package android:name="com.lkr.fakelocation" />
+        <package android:name="com.app.fakegps" />
+        <package android:name="ru.gavrikov.mocklocations" />
+        <package android:name="com.txy.androidfakelocation" />
     </queries>
 
     <application

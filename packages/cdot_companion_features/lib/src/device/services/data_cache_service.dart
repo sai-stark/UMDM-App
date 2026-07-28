@@ -21,8 +21,13 @@ class DataCacheService {
 
   static const String _tsSuffix = '::ts';
   static const String _lastSyncedKey = 'cache::last_synced';
+  static const String _deviceIdKey = 'cache::device_id';
 
   SharedPreferences? _prefs;
+
+  /// Keys whose next [readFresh] is answered as a miss. Populated by
+  /// [bypassFreshOnce] and consumed one key per read.
+  final Set<String> _bypassFresh = <String>{};
 
   Future<SharedPreferences?> get _sp async {
     if (_prefs != null) return _prefs;
@@ -34,8 +39,37 @@ class DataCacheService {
     }
   }
 
+  /// Makes the next [readFresh] for every currently cached key report a miss,
+  /// so a refresh the user explicitly asked for reaches the network instead of
+  /// being handed an entry that is still inside its TTL.
+  ///
+  /// The stored entries are deliberately left in place: a refresh that fails
+  /// again can still fall back to [readStale] rather than leaving the screen
+  /// with nothing. The bypass is consumed by the read that follows it, one key
+  /// at a time, so the background polling loop keeps its cache.
+  Future<void> bypassFreshOnce() async {
+    final sp = await _sp;
+    if (sp == null) return;
+    _bypassFresh.addAll(
+      sp.getKeys().where(
+            (k) =>
+                k.startsWith('cache::') &&
+                k != _lastSyncedKey &&
+                !k.endsWith(_tsSuffix),
+          ),
+    );
+    debugPrint(
+      '[DataCache] fresh-read bypass armed for ${_bypassFresh.length} key(s).',
+    );
+  }
+
   /// Cached JSON for [key] when present and younger than [ttl]; null otherwise.
   Future<Map<String, dynamic>?> readFresh(String key, Duration ttl) async {
+    if (_bypassFresh.remove(key)) {
+      debugPrint(
+          '[DataCache] "$key" fresh read bypassed — user asked to refresh.');
+      return null;
+    }
     final sp = await _sp;
     if (sp == null) return null;
     final writtenAt = sp.getInt('$key$_tsSuffix');
@@ -64,6 +98,60 @@ class DataCacheService {
     } catch (e) {
       debugPrint('[DataCache] write failed for "$key": $e');
     }
+  }
+
+  /// Drops every cached console response and the last-synced stamp.
+  ///
+  /// Used on unenroll: once the device is no longer managed, keeping its
+  /// profile, applications and summary on disk is residual data about a
+  /// relationship that has ended — and it would be served straight back to
+  /// whoever enrolls next.
+  Future<void> clear() async {
+    final sp = await _sp;
+    if (sp == null) return;
+    final keys = sp.getKeys().where((k) => k.startsWith('cache::')).toList();
+    for (final key in keys) {
+      await sp.remove(key);
+    }
+    _bypassFresh.clear();
+    debugPrint('[DataCache] cleared ${keys.length} key(s).');
+  }
+
+  /// Drops the cached [SharedPreferences] handle so the next call re-reads it.
+  ///
+  /// Only needed in tests: `setMockInitialValues` swaps the store out from under
+  /// a handle this singleton would otherwise hold for the life of the process.
+  @visibleForTesting
+  void resetHandleForTest() => _prefs = null;
+
+  /// Stores the backend device UUID this cache is keyed on.
+  ///
+  /// Every entry here is filed under `cache::<kind>::<deviceId>`, and the id
+  /// itself only ever lived in [PayloadService] as a static field, which the
+  /// process loses when the app is killed. That made the whole cache
+  /// unreachable on a cold start: with no id there is no key to look under, so
+  /// an offline launch reported "no internet" while a complete copy of the last
+  /// sync sat on disk.
+  ///
+  /// Filed under the `cache::` prefix on purpose, so [clear] drops it on
+  /// unenroll along with everything it keys.
+  Future<void> rememberDeviceId(String deviceId) async {
+    final sp = await _sp;
+    if (sp == null || deviceId.isEmpty) return;
+    if (sp.getString(_deviceIdKey) == deviceId) return;
+    try {
+      await sp.setString(_deviceIdKey, deviceId);
+      debugPrint('[DataCache] device id remembered for offline starts.');
+    } catch (e) {
+      debugPrint('[DataCache] could not store device id: $e');
+    }
+  }
+
+  /// The device UUID from the last session, or null if none was ever stored.
+  Future<String?> lastKnownDeviceId() async {
+    final sp = await _sp;
+    final id = sp?.getString(_deviceIdKey);
+    return (id == null || id.isEmpty) ? null : id;
   }
 
   /// When the app last successfully fetched and stored any console data.

@@ -9,6 +9,14 @@ import 'server_clock.dart';
 /// or the `/token` request itself).
 typedef AccessTokenProvider = Future<String?> Function();
 
+/// Called once, with the refusing [response], immediately before a rejected
+/// proof is re-signed and retried. The place to correct anything the next
+/// proof is built from — in this app, the clock its `iat` is stamped with.
+///
+/// Awaited, so the retry sees whatever it changed. Must not throw: a hook that
+/// fails cannot be allowed to swallow the retry.
+typedef DpopRetryHook = Future<void> Function(Response<dynamic> response);
+
 /// Dio interceptor implementing RFC 9449 (DPoP) for outgoing HTTP traffic.
 ///
 /// On every request, attaches a freshly-minted DPoP proof header. When an
@@ -32,6 +40,7 @@ class DpopInterceptor extends Interceptor {
     required this.proofBuilder,
     required this.nonceCache,
     required this.accessTokenProvider,
+    this.onProofRejected,
   });
 
   static const String _retriedKey = 'cdot_security.dpop.retried';
@@ -40,6 +49,9 @@ class DpopInterceptor extends Interceptor {
   final DpopProofBuilder proofBuilder;
   final DpopNonceCache nonceCache;
   final AccessTokenProvider accessTokenProvider;
+
+  /// Runs just before the single retry below. See [DpopRetryHook].
+  final DpopRetryHook? onProofRejected;
 
   @override
   Future<void> onRequest(
@@ -106,6 +118,16 @@ class DpopInterceptor extends Interceptor {
       // rather than loop on stale state.
       handler.next(err);
       return;
+    }
+
+    // Give the app a chance to fix what the next proof is built from — the
+    // clock, above all — before it is signed. Swallowed on failure: the retry
+    // is still worth making with whatever the hook managed to change.
+    final hook = onProofRejected;
+    if (hook != null) {
+      try {
+        await hook(response);
+      } catch (_) {}
     }
 
     try {

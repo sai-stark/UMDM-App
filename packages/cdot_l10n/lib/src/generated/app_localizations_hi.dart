@@ -15,6 +15,23 @@ class AppLocalizationsHi extends AppLocalizations {
   String get launcherTitle => 'सी-डॉट लॉन्चर';
 
   @override
+  String get commonLoading => 'सामग्री लोड हो रही है';
+
+  @override
+  String get errorOfflineTitle => 'इंटरनेट कनेक्शन नहीं है';
+
+  @override
+  String get errorOfflineMessage =>
+      'यह डिवाइस इंटरनेट से कनेक्ट नहीं है। वाई-फ़ाई या मोबाइल डेटा से कनेक्ट करें, फिर पुनः प्रयास करें।';
+
+  @override
+  String get errorTimeoutTitle => 'अनुरोध का समय समाप्त हुआ';
+
+  @override
+  String get errorTimeoutMessage =>
+      'प्रबंधन सर्वर ने समय पर उत्तर नहीं दिया। अपना कनेक्शन जाँचें और फिर से कोशिश करें।';
+
+  @override
   String get actionRetry => 'पुनः प्रयास करें';
 
   @override
@@ -95,11 +112,11 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get postureMinorNotes =>
-      'मामूली नीति टिप्पणियाँ — किसी कार्रवाई की ज़रूरत नहीं';
+      'मामूली नीति टिप्पणियाँ, किसी कार्रवाई की ज़रूरत नहीं';
 
   @override
   String get postureMinorNotesBelow =>
-      'नीचे मामूली नीति टिप्पणियाँ — किसी कार्रवाई की ज़रूरत नहीं';
+      'नीचे मामूली नीति टिप्पणियाँ, किसी कार्रवाई की ज़रूरत नहीं';
 
   @override
   String get postureNotCompliant => 'अनुपालन में नहीं';
@@ -146,37 +163,51 @@ class AppLocalizationsHi extends AppLocalizations {
   String get homeErrorTitle => 'आपका डिवाइस रिकॉर्ड नहीं मिल सका';
 
   @override
-  String get homeYourDevice => 'आपका डिवाइस';
+  String get homeGreetingMorning => 'सुप्रभात';
 
   @override
-  String get homeYourDeviceOnline => 'आपका डिवाइस · ऑनलाइन';
+  String get homeGreetingAfternoon => 'नमस्कार';
 
   @override
-  String get homeSectionManage => 'प्रबंधन';
+  String get homeGreetingEvening => 'शुभ संध्या';
 
   @override
-  String get homeDeviceDetailsTitle => 'डिवाइस विवरण';
+  String homeSyncedAgo(String ago) {
+    return '$ago सिंक हुआ';
+  }
 
   @override
-  String get homeDeviceDetailsSubtitle => 'हार्डवेयर, OS, स्टोरेज और नेटवर्क';
+  String get homeNotSyncedYet => 'अभी तक सिंक नहीं हुआ';
 
   @override
-  String get homeSecurityPolicyTitle => 'सुरक्षा नीति';
+  String get homeAllSetTitle => 'सब कुछ ठीक है';
 
   @override
-  String get homeSecurityPolicySubtitle => 'आपका संगठन क्या प्रबंधित करता है';
+  String get homeAllSetDetail =>
+      'हर नीति जाँच पास हुई। आज आपके लिए कुछ नहीं है।';
 
   @override
-  String get homeLocationTitle => 'स्थान';
+  String homeNeedsYouTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count चीज़ों पर ध्यान दें',
+      one: '1 चीज़ पर ध्यान दें',
+    );
+    return '$_temp0';
+  }
 
   @override
-  String get homeLocationSubtitle => 'जियो-ट्रैकिंग स्थिति';
+  String get homeNeedsYouDetail => 'अनुपालन बनाए रखने के लिए इन्हें ठीक करें';
 
   @override
-  String get homeReportIssueTitle => 'समस्या दर्ज करें';
+  String get homeProtectedSince => 'सुरक्षित है';
 
   @override
-  String get homeReportIssueSubtitle => 'IT सहायता से संपर्क करें';
+  String get homeSectionNeedsYou => 'आपका ध्यान चाहिए';
+
+  @override
+  String get homeSectionShortcuts => 'शॉर्टकट';
 
   @override
   String get homeSectionWorkApps => 'कार्य ऐप्स';
@@ -185,13 +216,70 @@ class AppLocalizationsHi extends AppLocalizations {
   String get homeBrowse => 'ब्राउज़ करें';
 
   @override
-  String get homeSeeAll => 'सभी देखें';
+  String get homeReviewAll => 'सभी देखें';
 
   @override
   String get homeNoManagedApps => 'कोई प्रबंधित ऐप उपलब्ध नहीं';
 
   @override
   String get homeAppFallbackName => 'ऐप';
+
+  @override
+  String get homeActionPolicyFallbackTitle => 'एक नीति सेटिंग पर ध्यान चाहिए';
+
+  @override
+  String get homeActionPolicyFallbackDetail =>
+      'आपके संगठन की नीति से मेल नहीं खाती';
+
+  @override
+  String get homeActionStorageTitle => 'कुछ स्टोरेज खाली करें';
+
+  @override
+  String homeActionStorageDetail(int percent) {
+    return '$percent% स्टोरेज इस्तेमाल में है';
+  }
+
+  @override
+  String get homeActionBatteryTitle => 'डिवाइस चार्ज करें';
+
+  @override
+  String homeActionBatteryDetail(int level) {
+    return 'बैटरी कम है, $level%';
+  }
+
+  @override
+  String get homeActionOfflineTitle => 'सहेजा गया डेटा दिख रहा है';
+
+  @override
+  String homeActionOfflineDetail(String ago) {
+    return 'अंतिम अपडेट $ago। रिफ़्रेश करने के लिए नीचे खींचें';
+  }
+
+  @override
+  String get homeActionSpoofBlockedTitle => 'स्थान नकली बनाया जा रहा है';
+
+  @override
+  String get homeActionSpoofBlockedDetail =>
+      'नकली बनाने वाला सॉफ़्टवेयर हटने तक रीडिंग अस्वीकृत रहेंगी';
+
+  @override
+  String get homeActionSpoofRiskTitle => 'स्थान नकली करने वाला ऐप इंस्टॉल है';
+
+  @override
+  String get homeActionSpoofRiskDetail =>
+      'इसे हटाएँ ताकि आपका स्थान विश्वसनीय बना रहे';
+
+  @override
+  String get homeShortcutDevice => 'डिवाइस रिपोर्ट';
+
+  @override
+  String get homeShortcutPolicy => 'सुरक्षा नीति';
+
+  @override
+  String get homeShortcutLocation => 'स्थान';
+
+  @override
+  String get homeShortcutSupport => 'सहायता लें';
 
   @override
   String get deviceScreenTitle => 'डिवाइस';
@@ -539,7 +627,7 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get supportFaqResetAnswer =>
-      'IT से संपर्क करें — सुरक्षा कारणों से आप स्वयं नामांकन रीसेट नहीं कर सकते।';
+      'IT से संपर्क करें। सुरक्षा कारणों से आप स्वयं नामांकन रीसेट नहीं कर सकते।';
 
   @override
   String get supportFaqRequiredQuestion =>
@@ -563,7 +651,7 @@ class AppLocalizationsHi extends AppLocalizations {
   String get supportPrivacyPolicy => 'गोपनीयता नीति';
 
   @override
-  String get supportSubmitted => 'धन्यवाद — IT जल्द ही संपर्क करेगा।';
+  String get supportSubmitted => 'धन्यवाद। IT जल्द ही संपर्क करेगा।';
 
   @override
   String get supportCategory => 'श्रेणी';
@@ -655,7 +743,7 @@ class AppLocalizationsHi extends AppLocalizations {
   }
 
   @override
-  String get lastSyncedNever => 'कभी नहीं — अभी तक कोई डेटा नहीं लिया गया';
+  String get lastSyncedNever => 'कभी नहीं। अभी तक कोई डेटा नहीं लिया गया';
 
   @override
   String get lastSyncedJustNow => 'अभी-अभी';
@@ -722,6 +810,16 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get settingsUnenroll => 'नामांकन रद्द करें';
+
+  @override
+  String get settingsUnenrollConfirmTitle => 'इस डिवाइस का नामांकन रद्द करें?';
+
+  @override
+  String get settingsUnenrollConfirmBody =>
+      'यह डिवाइस आपके संगठन के प्रबंधन कंसोल से हटा दिया जाएगा, साथ ही वर्क प्रोफ़ाइल और उसमें मौजूद सब कुछ भी। ऐप से इसे वापस नहीं किया जा सकता।';
+
+  @override
+  String get settingsUnenrollFailedTitle => 'नामांकन रद्द नहीं हो सका';
 
   @override
   String get aboutTitle => 'परिचय';
@@ -836,6 +934,68 @@ class AppLocalizationsHi extends AppLocalizations {
   }
 
   @override
+  String get locationSpoofBlockedTitle => 'स्थान रीडिंग अस्वीकृत';
+
+  @override
+  String get locationSpoofBlockedBody =>
+      'यह रीडिंग आपके डिवाइस के GPS से नहीं आई है। इसे रद्द कर दिया गया है और आपके प्रशासक को सूचित कर दिया गया है। स्थान बदलने वाला कोई भी ऐप हटाएँ, डेवलपर विकल्पों में मॉक लोकेशन बंद करें, फिर दोबारा जाँचें।';
+
+  @override
+  String get locationSpoofBlockedAction => 'स्थान सेटिंग्स खोलें';
+
+  @override
+  String get locationSpoofBlockedRetry => 'दोबारा जाँचें';
+
+  @override
+  String get locationSpoofWarningTitle => 'स्थान स्पूफ किया जा सकता है';
+
+  @override
+  String get locationSpoofWarningDetail =>
+      'इस डिवाइस का स्थान नकली बना सकने वाला सॉफ़्टवेयर मिला है। नीचे दी गई रीडिंग समीक्षा के लिए चिह्नित करके भेजी जा रही है।';
+
+  @override
+  String get locationSpoofSignalsHeader => 'यह किस कारण से हुआ';
+
+  @override
+  String get locationSpoofSignalMockFlag =>
+      'Android ने इस रीडिंग को मॉक लोकेशन बताया है';
+
+  @override
+  String get locationSpoofSignalMockApp =>
+      'कोई ऐप डिवाइस के मॉक लोकेशन प्रदाता के रूप में चुना गया है';
+
+  @override
+  String get locationSpoofSignalLegacySetting =>
+      '\"मॉक लोकेशन की अनुमति\" चालू है';
+
+  @override
+  String locationSpoofSignalKnownApp(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count ज्ञात स्थान-नकली ऐप इंस्टॉल हैं',
+      one: 'एक ज्ञात स्थान-नकली ऐप इंस्टॉल है',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get locationSpoofSignalMockPermission =>
+      'किसी इंस्टॉल किए गए ऐप के पास मॉक लोकेशन अनुमति है';
+
+  @override
+  String get locationSpoofSignalAnomaly =>
+      'सेंसर मान वास्तविक GPS रीडिंग जैसे नहीं लगते';
+
+  @override
+  String locationSpoofSignalJump(String speed) {
+    return 'दो रीडिंग के बीच डिवाइस $speed किमी/घंटा की गति से चला प्रतीत हुआ';
+  }
+
+  @override
+  String get locationSpoofSignalDeveloperOptions => 'डेवलपर विकल्प चालू हैं';
+
+  @override
   String unitMeters(String value) {
     return '$value मीटर';
   }
@@ -895,7 +1055,7 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get enrollUrlErrorInvalid =>
-      'यह मान्य नामांकन URL नहीं लगता — इसे https:// से शुरू होना चाहिए';
+      'यह मान्य नामांकन URL नहीं लगता। इसे https:// से शुरू होना चाहिए';
 
   @override
   String get qrScanHint =>
@@ -925,7 +1085,7 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get handoffStep3 =>
-      'अपनी कार्य प्रोफ़ाइल से ऐप खोलें — यह स्वतः नामांकित होकर आपको साइन इन कर देगा।';
+      'अपनी कार्य प्रोफ़ाइल से ऐप खोलें। यह स्वतः नामांकित होकर आपको साइन इन कर देगा।';
 
   @override
   String get handoffOpenSetup => 'Android सेटअप खोलें';
@@ -1061,7 +1221,7 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get launcherWebKioskPlaceholder =>
-      'वेब कियोस्क प्लेसहोल्डर — नेटिव बिल्ड यहाँ WebView एम्बेड करेगा।';
+      'वेब कियोस्क प्लेसहोल्डर। नेटिव बिल्ड यहाँ WebView एम्बेड करेगा।';
 
   @override
   String get launcherSingleAppMode => 'सिंगल-ऐप मोड';
@@ -1071,7 +1231,7 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String launcherDeviceLockedWithOrg(String organization) {
-    return '$organization — डिवाइस लॉक है';
+    return '$organization · डिवाइस लॉक है';
   }
 
   @override
@@ -1111,7 +1271,7 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get launcherTooManyAttempts =>
-      'बहुत अधिक प्रयास — थोड़ी देर बाद कोशिश करें';
+      'बहुत अधिक प्रयास। थोड़ी देर बाद कोशिश करें';
 
   @override
   String get launcherBatteryUnknown => 'बैटरी स्तर अज्ञात';

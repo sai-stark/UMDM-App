@@ -1,0 +1,9 @@
+# Tests tagged `live` talk to the real backend and the real NTP server, so a
+# backend change or an agent without outbound UDP/123 would otherwise fail the
+# build. They are skipped by default and run deliberately:
+#
+#   flutter test --tags live --run-skipped
+#
+tags:
+  live:
+    skip: "live check — run with: flutter test --tags live --run-skipped"

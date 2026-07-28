@@ -1,8 +1,14 @@
 import 'package:flutter/material.dart';
 
-import '../tokens/app_spacing.dart';
 import 'app_button.dart';
+import 'app_page_state.dart';
+import 'app_status_chip.dart';
 
+/// A screen that loaded successfully and has nothing to show.
+///
+/// Shares [AppPageState] with [AppErrorView] so an empty list and a failed one
+/// are framed identically; only the wording, the icon and the weight of the
+/// action differ. The tone stays neutral: nothing here is wrong.
 class AppEmptyState extends StatelessWidget {
   const AppEmptyState({
     required this.title,
@@ -21,46 +27,16 @@ class AppEmptyState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final ThemeData theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.all(AppSpacing.xl),
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 320),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                icon,
-                size: 48,
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-              const SizedBox(height: AppSpacing.md),
-              Text(
-                title,
-                style: theme.textTheme.titleLarge,
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: AppSpacing.xs),
-              Text(
-                message,
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-                textAlign: TextAlign.center,
-              ),
-              if (actionLabel != null && onAction != null) ...[
-                const SizedBox(height: AppSpacing.lg),
-                AppButton(
-                  label: actionLabel!,
-                  onPressed: onAction,
-                  variant: AppButtonVariant.secondary,
-                ),
-              ],
-            ],
-          ),
-        ),
-      ),
+    return AppPageState(
+      icon: icon,
+      title: title,
+      message: message,
+      tone: AppStatusTone.neutral,
+      actionLabel: actionLabel,
+      onAction: onAction,
+      // Secondary: an empty state's action is an offer, not the thing the
+      // screen is asking for.
+      actionVariant: AppButtonVariant.secondary,
     );
   }
 }

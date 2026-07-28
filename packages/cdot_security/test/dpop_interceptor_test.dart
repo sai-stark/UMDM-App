@@ -78,7 +78,10 @@ void main() {
   late _ScriptedAdapter adapter;
   late String? token;
 
-  void wireDio(List<ResponseBody Function(RequestOptions)> script) {
+  void wireDio(
+    List<ResponseBody Function(RequestOptions)> script, {
+    DpopRetryHook? onProofRejected,
+  }) {
     proofCalls = <Map<String, Object?>>[];
     cache = DpopNonceCache();
     adapter = _ScriptedAdapter(script);
@@ -90,6 +93,7 @@ void main() {
         proofBuilder: _StubProofBuilder(proofCalls),
         nonceCache: cache,
         accessTokenProvider: () async => token,
+        onProofRejected: onProofRejected,
       ),
     );
     dio = created;
@@ -229,6 +233,71 @@ void main() {
 
     await expectLater(dio.get<dynamic>('/x'), throwsA(isA<DioException>()));
     expect(adapter.seen.length, 1);
+  });
+
+  test('runs onProofRejected before re-signing a rejected proof', () async {
+    final order = <String>[];
+    wireDio(
+      <ResponseBody Function(RequestOptions)>[
+        (_) {
+          order.add('request-1');
+          return _resp(
+            statusCode: 400,
+            body: '{"error":"invalid_dpop_proof"}',
+          );
+        },
+        (_) {
+          order.add('request-2');
+          return _resp();
+        },
+      ],
+      onProofRejected: (response) async {
+        order.add('hook(${response.statusCode})');
+      },
+    );
+
+    final response = await dio.post<dynamic>('/handoff');
+
+    expect(response.statusCode, 200);
+    // The hook has to land between the rejection and the proof that replaces
+    // it — a clock corrected after the re-sign would correct nothing.
+    expect(order, <String>['request-1', 'hook(400)', 'request-2']);
+    expect(proofCalls.length, 2);
+  });
+
+  test('a throwing onProofRejected does not swallow the retry', () async {
+    wireDio(
+      <ResponseBody Function(RequestOptions)>[
+        (_) => _resp(statusCode: 400, body: '{"error":"invalid_dpop_proof"}'),
+        (_) => _resp(),
+      ],
+      onProofRejected: (_) async => throw StateError('time endpoint is down'),
+    );
+
+    final response = await dio.post<dynamic>('/handoff');
+
+    expect(response.statusCode, 200);
+    expect(adapter.seen.length, 2);
+  });
+
+  test('onProofRejected does not run when the response is not retried',
+      () async {
+    var calls = 0;
+    wireDio(
+      <ResponseBody Function(RequestOptions)>[
+        (_) => _resp(
+              statusCode: 401,
+              body: '',
+              headers: <String, List<String>>{
+                'www-authenticate': <String>['Bearer realm="api"'],
+              },
+            ),
+      ],
+      onProofRejected: (_) async => calls++,
+    );
+
+    await expectLater(dio.get<dynamic>('/x'), throwsA(isA<DioException>()));
+    expect(calls, 0);
   });
 
   test('use_dpop_nonce without nonce header is not retried', () async {

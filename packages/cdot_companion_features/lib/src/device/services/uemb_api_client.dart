@@ -6,6 +6,8 @@ import 'package:flutter/foundation.dart';
 
 import '../config/app_config.dart';
 import '../config/constants.dart';
+import 'clock_sync_service.dart';
+import 'connectivity_service.dart';
 import 'dpop_proof_log.dart';
 import 'network_log_interceptor.dart';
 import 'payload_service.dart';
@@ -54,6 +56,7 @@ class UembApiClient {
           // back to the enrollment token the DPC pushed via managed config.
           accessTokenProvider: () async =>
               PayloadService.accessToken ?? config.authToken,
+          onProofRejected: ClockSyncService.retryHook(config),
         ),
       );
     }
@@ -115,18 +118,68 @@ class UembApiClient {
     return _asMap(data);
   }
 
+  /// `DELETE /{platform}/devices/{deviceId}` → unenrolls this device. The
+  /// console drops the record and stops managing the device.
+  ///
+  /// The one write this client makes, and it is destructive: once the record is
+  /// gone this install has no identity left to authenticate with, so there is
+  /// no in-app path back. Callers must confirm with the user first.
+  Future<void> deleteDevice(String deviceId) async {
+    await _delete(
+      config.path(AppConstants.devicePath).replaceAll('{deviceId}', deviceId),
+    );
+  }
+
   // ── internals ──────────────────────────────────────────────────────────────
+
+  Future<void> _delete(String path) async {
+    // Same two pre-flight guards the reads use — see [_getJson]. Worth even
+    // more here: a DELETE that dies on a connect timeout leaves the user unsure
+    // whether the device was unenrolled or not.
+    await ConnectivityService.instance.ensureOnline('DELETE $path');
+
+    final token = PayloadService.accessToken ?? config.authToken;
+    if (token == null || token.isEmpty) {
+      debugPrint(
+        '[UembApi] ✖ $path not sent — no session token (handoff incomplete).',
+      );
+      throw DeviceIdentityException.noSession;
+    }
+
+    try {
+      debugPrint('[UembApi] → DELETE ${_resolve(path, null)}');
+      final response = await _dio.delete<dynamic>(
+        path,
+        options: Options(headers: const {'Accept': 'application/json'}),
+      );
+      final code = response.statusCode ?? 0;
+      if (code < 200 || code >= 300) {
+        throw UembApiException('HTTP $code', statusCode: code);
+      }
+      debugPrint('[UembApi] ✔ DELETE $path → $code');
+    } on DioException catch (e) {
+      throw await translateDioError(e);
+    }
+  }
 
   Future<Object?> _getJson(
     String path, {
     Map<String, dynamic>? query,
   }) async {
+    // Asked before the token check: with no network path there was never going
+    // to be a handshake either, so "you're offline" is the honest reason for
+    // both. Fails fast rather than spending the full connect timeout on a
+    // request that cannot leave the device.
+    await ConnectivityService.instance.ensureOnline('GET $path');
+
     // Every endpoint but the handoff is authenticated. Without a token the
     // request can only come back 401, so don't spend a round trip on it —
     // fail here with something the screen can show instead.
     final token = PayloadService.accessToken ?? config.authToken;
     if (token == null || token.isEmpty) {
-      debugPrint('[UembApi] ✖ $path not sent — no session token (handoff incomplete).');
+      debugPrint(
+        '[UembApi] ✖ $path not sent — no session token (handoff incomplete).',
+      );
       throw DeviceIdentityException.noSession;
     }
 
@@ -152,10 +205,46 @@ class UembApiClient {
       }
       return response.data;
     } on DioException catch (e) {
-      throw UembApiException(
-        e.message ?? 'Request failed',
-        statusCode: e.response?.statusCode,
-      );
+      throw await translateDioError(e);
+    }
+  }
+
+  /// Turns a Dio transport failure into something a screen can say out loud.
+  ///
+  /// Dio's own `message` for a timeout is a sentence about `connectTimeout`
+  /// and a URL — true, but not an instruction. A timeout and a dropped network
+  /// ask the user for different things, so they become different exceptions;
+  /// everything else (refused, DNS failure, a non-2xx that slipped past
+  /// `validateStatus`) keeps its server-side detail.
+  @visibleForTesting
+  Future<Exception> translateDioError(DioException e) async {
+    switch (e.type) {
+      case DioExceptionType.connectionTimeout:
+      case DioExceptionType.sendTimeout:
+      case DioExceptionType.receiveTimeout:
+        debugPrint('[UembApi] ✖ ${e.requestOptions.path} timed out after '
+            '${config.httpTimeoutSec}s (${e.type.name}).');
+        return NetworkUnavailableException.timedOut;
+
+      case DioExceptionType.connectionError:
+        // The socket never opened. Most often the network dropped between the
+        // pre-flight check above and this request, so re-ask rather than
+        // blaming a server we never reached.
+        if (!await ConnectivityService.instance.isOnline()) {
+          debugPrint('[UembApi] ✖ ${e.requestOptions.path} failed — '
+              'network dropped mid-request.');
+          return NetworkUnavailableException.offline;
+        }
+        return UembApiException(
+          e.message ?? 'Could not reach the server',
+          statusCode: e.response?.statusCode,
+        );
+
+      default:
+        return UembApiException(
+          e.message ?? 'Request failed',
+          statusCode: e.response?.statusCode,
+        );
     }
   }
 
@@ -200,30 +289,25 @@ class DeviceIdentityException implements Exception {
   static const DeviceIdentityException noDeviceId = DeviceIdentityException(
     'Device not registered yet',
     "This device isn't registered with the management console yet. "
-    'It registers automatically once enrollment finishes — pull to refresh '
-    'in a moment, or contact your IT administrator if this keeps happening.',
+        'It registers automatically once enrollment finishes, pull to refresh '
+        'in a moment, or contact your IT administrator if this keeps happening.',
   );
 
   /// No session token yet, so an authenticated call cannot be attempted.
   static const DeviceIdentityException noSession = DeviceIdentityException(
     'Secure session not established',
     "This device hasn't completed its secure handshake with the management "
-    'server, so its details cannot be loaded yet. Pull to refresh to try '
-    'again, or contact your IT administrator if this keeps happening.',
+        'server, so its details cannot be loaded yet. Pull to refresh to try '
+        'again, or contact your IT administrator if this keeps happening.',
   );
 
   /// The device is known, but no management profile is attached to it.
   static const DeviceIdentityException noProfileId = DeviceIdentityException(
     'No profile assigned',
     'No management profile is assigned to this device yet. '
-    'Your IT administrator needs to assign one before policy details can be '
-    'shown here.',
+        'Your IT administrator needs to assign one before policy details can be '
+        'shown here.',
   );
-
-  /// The headline to show for [error]: this exception's own [title] when it is
-  /// one, otherwise the screen's [fallback].
-  static String titleFor(Object error, String fallback) =>
-      error is DeviceIdentityException ? error.title : fallback;
 
   @override
   String toString() => message;

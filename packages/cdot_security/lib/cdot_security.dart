@@ -9,3 +9,5 @@ export 'src/dpop/server_clock.dart';
 export 'src/keystore/jwk.dart';
 export 'src/keystore/keystore_service.dart';
 export 'src/nonce/nonce_builder.dart';
+export 'src/time/sntp_client.dart';
+export 'src/time/time_sync_service.dart';

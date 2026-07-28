@@ -31,6 +31,16 @@ class AppConfig {
   final bool debugMode;
   final String dummyString;
 
+  // ── GPS spoof detection ───────────────────────────────────────────────
+  /// Refuse fixes on spoofing *capability*, not just observed spoofing.
+  /// See [AppConstants.defaultStrictSpoofBlocking].
+  final bool strictSpoofBlocking;
+
+  /// Extra known-spoofer package names pushed by the EMM, on top of the
+  /// detector's built-in watchlist. Lets a newly seen spoofing app be caught
+  /// without shipping an app update.
+  final List<String> spoofAppPackages;
+
   // ── Agent endpoints ───────────────────────────────────────────────────
   /// Paths appended to [baseUrl], `{platform}` placeholder included.
   final String agentHandoffPath;
@@ -45,6 +55,29 @@ class AppConfig {
   /// is `incrementIat - decrementIat`.
   final int incrementIat;
   final int decrementIat;
+
+  // ── Time sync ─────────────────────────────────────────────────────────
+  /// NTP hosts to query, in order, as the primary time source. Empty means
+  /// "don't try NTP" — for networks that block outbound UDP/123.
+  final List<String> ntpServers;
+
+  /// Budget for one SNTP exchange, DNS included.
+  final int ntpTimeoutSec;
+
+  /// Path of the backend time endpoint, appended to [baseUrl]. Used when no
+  /// NTP server answers. Empty means "don't try it".
+  final String timeApiPath;
+
+  /// Absolute URL of the time endpoint, when the EMM pins one. Overrides
+  /// [timeApiPath] entirely, so the endpoint can live on a host or base path
+  /// other than [baseUrl] — Keycloak is behind `/haami`, not `/uemb`, if the
+  /// deployment ever serves its clock from there directly. Null when unset.
+  final String? timeApiUrlOverride;
+
+  /// Timeout for the time endpoint specifically. Null falls back to
+  /// [httpTimeoutSec] — a clock probe is not worth a separate knob until an
+  /// operator needs one, and then it is here.
+  final int? timeApiTimeoutSec;
 
   // ── Silent enrollment identity ────────────────────────────────────────
   // Populated by the DPC at enrollment time via app_restrictions.xml.
@@ -85,12 +118,19 @@ class AppConfig {
     required this.enableGeocoding,
     required this.debugMode,
     required this.dummyString,
+    this.strictSpoofBlocking = AppConstants.defaultStrictSpoofBlocking,
+    this.spoofAppPackages = const [],
     this.agentHandoffPath = AppConstants.agentHandoffPath,
     this.agentTelemetryPath = AppConstants.agentTelemetryPath,
     this.dpopHtm = AppConstants.defaultDpopHtm,
     this.dpopHtu = AppConstants.defaultDpopHtu,
     this.incrementIat = AppConstants.defaultIncrementIat,
     this.decrementIat = AppConstants.defaultDecrementIat,
+    this.ntpServers = AppConstants.defaultNtpServers,
+    this.ntpTimeoutSec = AppConstants.defaultNtpTimeoutSec,
+    this.timeApiPath = AppConstants.keycloakTimePath,
+    this.timeApiUrlOverride,
+    this.timeApiTimeoutSec,
     this.userEmail,
     this.authToken,
     this.userId,
@@ -167,6 +207,10 @@ class AppConfig {
       debugMode: map['debug_mode'] as bool? ?? AppConstants.defaultDebugMode,
       dummyString:
           map['dummy_string'] as String? ?? AppConstants.defaultDummyString,
+      // ── GPS spoof detection ─────────────────────────────────────────
+      strictSpoofBlocking: map['strict_spoof_blocking'] as bool? ??
+          AppConstants.defaultStrictSpoofBlocking,
+      spoofAppPackages: _stringList(map['spoof_app_packages']),
       // ── Agent endpoints & DPoP proof claims ─────────────────────────
       agentHandoffPath: _nonEmpty(map['agent_handoff_path'] as String?) ??
           AppConstants.agentHandoffPath,
@@ -178,6 +222,27 @@ class AppConfig {
           iatOffset('increment_iat', AppConstants.defaultIncrementIat),
       decrementIat:
           iatOffset('decrement_iat', AppConstants.defaultDecrementIat),
+      // ── Time sync ───────────────────────────────────────────────────
+      // Absent key → the built-in host; present-but-empty → no NTP at all,
+      // which is how an admin opts a UDP-blocked network out of the probe.
+      ntpServers: map.containsKey('ntp_server')
+          ? _stringList(map['ntp_server'])
+          : AppConstants.defaultNtpServers,
+      ntpTimeoutSec: (map['ntp_timeout_sec'] as int? ??
+              AppConstants.defaultNtpTimeoutSec)
+          .clamp(AppConstants.minNtpTimeoutSec, AppConstants.maxNtpTimeoutSec),
+      timeApiPath: map.containsKey('time_api_path')
+          ? (_nonEmpty(map['time_api_path'] as String?) ?? '')
+          : AppConstants.keycloakTimePath,
+      // A malformed override is ignored rather than obeyed: the fallback path
+      // still works, and a typo that quietly disabled clock sync would only
+      // show up as DPoP proofs being refused weeks later.
+      timeApiUrlOverride: _absoluteUrl(map['time_api_url'] as String?),
+      timeApiTimeoutSec: _optionalSeconds(
+        map['time_api_timeout_sec'],
+        min: AppConstants.minHttpTimeoutSec,
+        max: AppConstants.maxHttpTimeoutSec,
+      ),
       // ── Silent enrollment identity ──────────────────────────────────
       userEmail: _nonEmpty(map['user_email'] as String?),
       authToken: _nonEmpty(map['auth_token'] as String?),
@@ -187,9 +252,52 @@ class AppConfig {
     );
   }
 
+  /// A list pushed as either a `multi-select`/`string-array` restriction or a
+  /// comma-separated string, whichever the EMM console emits.
+  static List<String> _stringList(Object? raw) {
+    final Iterable<String> parts;
+    if (raw is List) {
+      parts = raw.map((e) => e.toString());
+    } else if (raw is String) {
+      parts = raw.split(',');
+    } else {
+      return const [];
+    }
+    return parts
+        .map((p) => p.trim())
+        .where((p) => p.isNotEmpty)
+        .toList(growable: false);
+  }
+
   /// Returns null for empty/whitespace-only strings so callers can use ?? cleanly.
   static String? _nonEmpty(String? v) =>
       (v == null || v.trim().isEmpty) ? null : v.trim();
+
+  /// An absolute `http`/`https` URL, or null when the value is absent, empty
+  /// or not one. Anything else would be pushed straight into a request that
+  /// could only fail.
+  static String? _absoluteUrl(String? raw) {
+    final value = _nonEmpty(raw);
+    if (value == null) return null;
+    final uri = Uri.tryParse(value);
+    // `Uri.parse('https://')` reports an authority, but an empty host — which
+    // would sail through a hasAuthority check and then fail every request.
+    if (uri == null || uri.host.isEmpty) return null;
+    if (uri.scheme != 'http' && uri.scheme != 'https') return null;
+    return _stripTrailingSlash(value);
+  }
+
+  /// An optional seconds value, clamped when present. Null means "fall back to
+  /// the general setting".
+  ///
+  /// An EMM console cannot leave an integer restriction blank — it pushes the
+  /// declared default — so zero or less is how "not set" arrives on the wire,
+  /// and is read as such rather than clamped up to [min].
+  static int? _optionalSeconds(Object? raw, {required int min, required int max}) {
+    final value = raw is int ? raw : (raw is num ? raw.toInt() : null);
+    if (value == null || value <= 0) return null;
+    return value.clamp(min, max);
+  }
 
   /// Endpoint paths carry their own leading slash, so the base must not end
   /// in one.
@@ -224,6 +332,25 @@ class AppConfig {
   /// `POST {base}/{platform}/device/agent/telemetry`
   String get agentTelemetryUrl => endpoint(agentTelemetryPath);
 
+  /// The time endpoint to call — the clock DPoP proofs are judged against.
+  ///
+  /// Resolved in this order:
+  ///   1. [timeApiUrlOverride] (`time_api_url`), used verbatim,
+  ///   2. `{baseUrl}{timeApiPath}` (`time_api_path`),
+  ///   3. null — both were cleared, so the chain stops after NTP.
+  String? get timeApiUrl {
+    final override = timeApiUrlOverride;
+    if (override != null) return override;
+    return timeApiPath.isEmpty ? null : endpoint(timeApiPath);
+  }
+
+  /// Budget for one SNTP exchange.
+  Duration get ntpTimeout => Duration(seconds: ntpTimeoutSec);
+
+  /// Budget for one call to the time endpoint.
+  Duration get timeApiTimeout =>
+      Duration(seconds: timeApiTimeoutSec ?? httpTimeoutSec);
+
   /// Ordered key/value view used by the Debug Config screen.
   List<MapEntry<String, String>> toDebugEntries() => [
         MapEntry('base_url', baseUrl),
@@ -249,12 +376,36 @@ class AppConfig {
         MapEntry('enable_geocoding', enableGeocoding.toString()),
         MapEntry('debug_mode', debugMode.toString()),
         MapEntry('dummy_string', dummyString),
+        MapEntry('strict_spoof_blocking', strictSpoofBlocking.toString()),
+        MapEntry(
+          'spoof_app_packages',
+          spoofAppPackages.isEmpty ? '(built-in list only)' : spoofAppPackages.join(', '),
+        ),
         MapEntry('agent_handoff_path', agentHandoffPath),
         MapEntry('agent_telemetry_path', agentTelemetryPath),
         MapEntry('dpop_htm', dpopHtm ?? '(from request)'),
         MapEntry('dpop_htu', dpopHtu ?? '(from request)'),
         MapEntry('increment_iat', incrementIat.toString()),
         MapEntry('decrement_iat', decrementIat.toString()),
+        MapEntry(
+          'ntp_server',
+          ntpServers.isEmpty ? '(NTP disabled)' : ntpServers.join(', '),
+        ),
+        MapEntry('ntp_timeout_sec', ntpTimeoutSec.toString()),
+        MapEntry('time_api_path', timeApiPath.isEmpty ? '(cleared)' : timeApiPath),
+        MapEntry(
+          'time_api_url (override)',
+          timeApiUrlOverride ?? '(not set — derived from base_url)',
+        ),
+        MapEntry(
+          'time_api_url (effective)',
+          timeApiUrl ?? '(time endpoint disabled)',
+        ),
+        MapEntry(
+          'time_api_timeout_sec',
+          timeApiTimeoutSec?.toString() ??
+              '${timeApiTimeout.inSeconds} (from http_timeout_sec)',
+        ),
         MapEntry('source', isUsingDefaults ? 'defaults' : 'MDM managed config'),
         MapEntry('enrollment_source', enrollmentSource),
         MapEntry('user_email', userEmail ?? '(not set)'),

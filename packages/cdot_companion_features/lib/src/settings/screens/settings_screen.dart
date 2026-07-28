@@ -3,8 +3,10 @@ import 'package:cdot_l10n/cdot_l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../common/error_presentation.dart';
 import '../../common/widgets/dossier.dart';
 import '../../device/state/device_providers.dart';
+import '../../device/state/unenroll_providers.dart';
 import '../state/settings_providers.dart';
 
 class SettingsScreen extends ConsumerWidget {
@@ -220,13 +222,7 @@ class SettingsScreen extends ConsumerWidget {
                   AppSpacing.lg,
                   AppSpacing.sm + bottom,
                 ),
-                child: AppButton(
-                  label: l10n.settingsUnenroll,
-                  onPressed: onSignOut,
-                  variant: AppButtonVariant.destructive,
-                  expand: true,
-                  leading: Icons.logout_rounded,
-                ),
+                child: _UnenrollButton(onUnenrolled: onSignOut!),
               ),
             ),
         ],
@@ -517,6 +513,93 @@ class _ToggleRow extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// The pinned unenroll control.
+///
+/// Its own widget because unenrolling is the one destructive, irreversible
+/// action in the app and needs three things a plain callback can't give it:
+/// a confirmation, a busy state while the DELETE is in flight (the request can
+/// sit for the full HTTP timeout), and somewhere to put the failure. The local
+/// sign-out only runs once the console has actually dropped the record — see
+/// [unenrollDevice].
+class _UnenrollButton extends ConsumerStatefulWidget {
+  const _UnenrollButton({required this.onUnenrolled});
+
+  /// Tears down the local session and returns the user to enrollment. Called
+  /// only after a confirmed server-side delete.
+  final VoidCallback onUnenrolled;
+
+  @override
+  ConsumerState<_UnenrollButton> createState() => _UnenrollButtonState();
+}
+
+class _UnenrollButtonState extends ConsumerState<_UnenrollButton> {
+  bool _busy = false;
+
+  Future<void> _confirmAndUnenroll() async {
+    final l10n = context.l10n;
+
+    final confirmed = await AppDialog.show<bool>(
+      context,
+      title: l10n.settingsUnenrollConfirmTitle,
+      body: l10n.settingsUnenrollConfirmBody,
+      actions: [
+        AppDialogAction(
+          label: l10n.actionCancel,
+          onPressed: () =>
+              Navigator.of(context, rootNavigator: true).pop(false),
+        ),
+        AppDialogAction(
+          label: l10n.settingsUnenroll,
+          isDestructive: true,
+          onPressed: () => Navigator.of(context, rootNavigator: true).pop(true),
+        ),
+      ],
+    );
+    if (confirmed != true || !mounted) return;
+
+    setState(() => _busy = true);
+    try {
+      await unenrollDevice(ref);
+      if (!mounted) return;
+      widget.onUnenrolled();
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _busy = false);
+      // The device is still enrolled — say what went wrong and leave the
+      // button where it was, rather than navigating away as if it worked.
+      final copy = ErrorPresentation.of(
+        l10n,
+        e,
+        l10n.settingsUnenrollFailedTitle,
+      );
+      await AppDialog.show<void>(
+        context,
+        title: copy.title,
+        body: copy.message,
+        actions: [
+          AppDialogAction(
+            label: l10n.actionGoBack,
+            isPrimary: true,
+            onPressed: () => Navigator.of(context, rootNavigator: true).pop(),
+          ),
+        ],
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AppButton(
+      label: context.l10n.settingsUnenroll,
+      onPressed: _busy ? null : _confirmAndUnenroll,
+      variant: AppButtonVariant.destructive,
+      expand: true,
+      loading: _busy,
+      leading: Icons.logout_rounded,
     );
   }
 }

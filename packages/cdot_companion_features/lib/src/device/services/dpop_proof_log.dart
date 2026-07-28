@@ -35,8 +35,9 @@ DpopProofSink dpopProofLogger(
     final clock = ServerClock.instance;
     debugPrint('$tag │  iat    : $iat  '
         '(${DateTime.fromMillisecondsSinceEpoch(iat * 1000, isUtc: true).toIso8601String()})');
-    debugPrint('$tag │  ↳ clock: ${clock.isSynced ? "server (skew ${clock.offset.inMilliseconds}ms, "
-        "from ${clock.source})" : "device — NOT synced to server"}'
+    debugPrint('$tag │  ↳ clock: ${clock.isSynced ? "${clock.sourceKind.name} "
+        "(skew ${clock.offset.inMilliseconds}ms, from ${clock.source})"
+        : "device — time never resolved from NTP or the server"}'
         '${offset == 0 ? "" : ", manual ${offset > 0 ? "+" : ""}$offset s "
             "(+${config.incrementIat} -${config.decrementIat})"}');
     debugPrint('$tag │  ↳ device now = ${DateTime.now().toUtc().toIso8601String()}');

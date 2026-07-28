@@ -3,6 +3,7 @@
 library cdot_companion_features;
 
 // Shared presentation
+export 'src/common/error_presentation.dart';
 export 'src/common/widgets/dossier.dart';
 
 // Enrollment
@@ -32,6 +33,11 @@ export 'src/device/screens/network_log_screen.dart';
 export 'src/device/models/device_summary.dart';
 export 'src/device/state/device_providers.dart';
 export 'src/device/state/device_summary_providers.dart';
+export 'src/device/config/app_config.dart';
+export 'src/device/services/clock_sync_service.dart';
+export 'src/device/services/connectivity_service.dart';
+export 'src/device/services/data_cache_service.dart';
+export 'src/device/services/location_spoof_detector.dart';
 export 'src/device/services/payload_service.dart';
 export 'src/device/services/uemb_api_client.dart';
 

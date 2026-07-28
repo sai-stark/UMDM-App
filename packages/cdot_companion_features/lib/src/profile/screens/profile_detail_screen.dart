@@ -4,8 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+import '../../common/error_presentation.dart';
 import '../../common/widgets/dossier.dart';
-import '../../device/services/uemb_api_client.dart';
+import '../../device/state/device_summary_providers.dart';
 import '../models/android_profile.dart';
 import '../state/profile_providers.dart';
 
@@ -21,17 +22,20 @@ class ProfileDetailScreen extends ConsumerWidget {
 
     return AppScaffold(
       appBar: AppAppBar(title: l10n.profileTitle),
-      body: profileAsync.when(
-        loading: () => const AppLoadingView(),
-        error: (e, _) => AppErrorView(
-          title: DeviceIdentityException.titleFor(e, l10n.profileErrorTitle),
-          message: e.toString(),
-          retryLabel: l10n.actionRetry,
-          onRetry: () => ref.invalidate(deviceProfileProvider),
-        ),
-        data: (p) => RefreshIndicator(
-          onRefresh: () async => ref.invalidate(deviceProfileProvider),
-          child: _Report(profile: p),
+      body: RefreshIndicator(
+        onRefresh: () => retryDeviceData(ref),
+        child: profileAsync.when(
+          loading: () => AppLoadingView(
+            shape: LoadingShape.dossier,
+            semanticsLabel: l10n.commonLoading,
+          ),
+          error: (e, _) => ErrorPresentation.view(
+            l10n,
+            e,
+            fallbackTitle: l10n.profileErrorTitle,
+            onRetry: () => retryDeviceData(ref),
+          ),
+          data: (p) => _Report(profile: p),
         ),
       ),
     );

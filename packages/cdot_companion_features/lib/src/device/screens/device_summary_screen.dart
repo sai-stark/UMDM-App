@@ -4,9 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+import '../../common/error_presentation.dart';
 import '../../common/widgets/dossier.dart';
 import '../models/device_summary.dart';
-import '../services/uemb_api_client.dart';
 import '../state/device_summary_providers.dart';
 
 /// The device, as the UEM backend sees it — rendered as an editorial "device
@@ -22,18 +22,20 @@ class DeviceSummaryScreen extends ConsumerWidget {
 
     return AppScaffold(
       appBar: AppAppBar(title: l10n.deviceSummaryTitle),
-      body: summaryAsync.when(
-        loading: () => const AppLoadingView(),
-        error: (e, _) => AppErrorView(
-          title:
-              DeviceIdentityException.titleFor(e, l10n.deviceSummaryErrorTitle),
-          message: e.toString(),
-          retryLabel: l10n.actionRetry,
-          onRetry: () => ref.invalidate(deviceSummaryProvider),
-        ),
-        data: (d) => RefreshIndicator(
-          onRefresh: () async => ref.invalidate(deviceSummaryProvider),
-          child: _Report(summary: d),
+      body: RefreshIndicator(
+        onRefresh: () => retryDeviceData(ref),
+        child: summaryAsync.when(
+          loading: () => AppLoadingView(
+            shape: LoadingShape.dossier,
+            semanticsLabel: l10n.commonLoading,
+          ),
+          error: (e, _) => ErrorPresentation.view(
+            l10n,
+            e,
+            fallbackTitle: l10n.deviceSummaryErrorTitle,
+            onRetry: () => retryDeviceData(ref),
+          ),
+          data: (d) => _Report(summary: d),
         ),
       ),
     );

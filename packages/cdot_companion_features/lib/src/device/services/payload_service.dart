@@ -6,13 +6,16 @@ import 'package:cdot_security/cdot_security.dart';
 import '../config/app_config.dart';
 import '../config/constants.dart';
 import '../models/geo_payload.dart';
+import 'clock_sync_service.dart';
+import 'connectivity_service.dart';
 import 'device_service.dart';
 import 'dpop_proof_log.dart';
 import 'location_service.dart';
+import 'location_spoof_detector.dart';
 import 'network_log_interceptor.dart';
 import 'network_log_service.dart';
 
-enum PostResult { success, retryExhausted, configError, unauthorized }
+enum PostResult { success, retryExhausted, configError, unauthorized, offline }
 
 /// Assembles the JSON payload and POSTs it to the MDM backend with
 /// RFC 9449 DPoP constraint verification and exponential-backoff retry logic.
@@ -121,6 +124,17 @@ class PayloadService {
       debugPrint('[Handshake] ════════════════════════════════════════════');
       debugPrint('[Handshake] 🚀 Post-enrollment agent handshake started');
 
+      // Nothing below this line works without a network path, and Phases 3–4
+      // (keystore, Play Integrity) would all run before Phase 5 discovered
+      // that. Bail here so an offline device fails in milliseconds instead of
+      // grinding through key generation and then sitting on a connect timeout.
+      if (!await ConnectivityService.instance.isOnline()) {
+        debugPrint('[Handshake] ✖ Aborted — device is offline. Connect to '
+            'Wi-Fi or mobile data, then retry.');
+        debugPrint('[Handshake] ════════════════════════════════════════════');
+        return false;
+      }
+
       // The effective configuration, so a failed handshake can be read back
       // against what was actually pushed rather than what was assumed.
       debugPrint('[Handshake] Config: base_url=${config.baseUrl}  '
@@ -200,17 +214,15 @@ class PayloadService {
       )..interceptors.add(NetworkLogInterceptor());
       final handoffUrl = config.agentHandoffUrl;
 
-      // 5.0  Sync the clock the proof will be stamped with. A DPoP proof is
+      // 5.0  Resolve the time the proof will be stamped with. A DPoP proof is
       //      rejected when its `iat` sits outside the server's acceptance
       //      window, and a device whose clock has drifted signs proofs that
-      //      look perfectly valid locally and are refused every time. So ask
-      //      the server what time it thinks it is before signing anything.
-      //
-      // DISABLED for now: only the 4 core API calls (handoff, telemetry,
-      // detailed-device-summary, profiles) may hit the network. This HEAD
-      // probe is an extra call, so it is commented out — proofs fall back to
-      // the device clock. Re-enable to restore server-clock alignment.
-      // await _syncServerClock(dio, handoffUrl, at);
+      //      look perfectly valid locally and are refused every time. NTP
+      //      first, then the backend's time endpoint, then the device clock —
+      //      see [ClockSyncService]. A no-op when the clock was already
+      //      resolved recently, so this costs nothing on the common path.
+      await ClockSyncService.ensureSynced(config);
+      debugPrint('[Handshake] [Phase 5] Clock: ${ClockSyncService.describe()}  (${at()})');
 
       // 5.1  Prove possession of the keystore key the tokens will be bound to:
       //      an ES256 `dpop+jwt` over (htm, htu) of this very request, carrying
@@ -258,18 +270,51 @@ class PayloadService {
       var response = await dio.post<dynamic>(handoffUrl, data: payload);
       _logHandoffResponse(response, at);
 
-      // 5.3  One retry when the server rejected the proof rather than the
-      //      request — it just told us its nonce and its clock, so the second
-      //      proof is signed with both. Exactly the retry the reference
-      //      Python client performs against Keycloak.
-      final challenge = _proofChallenge(response);
-      if (challenge != null) {
-        final nonce = response.headers.value('DPoP-Nonce');
-        debugPrint('[Handshake] [Phase 5] ⚠ Server rejected the proof: $challenge');
+      // 5.3  Up to two remediation rounds when the server refuses. Each round
+      //      applies whatever remedies the last response made available and
+      //      re-signs, so a rejection that needs both a nonce and a different
+      //      clock does not cost two whole handshakes to work out:
+      //
+      //        • the server nonce, whenever one is offered, and
+      //        • the server's own clock, when the proof was stamped from NTP.
+      //
+      //      The second is the one that is easy to get wrong. NTP can be
+      //      keeping perfect time and still be refused: `iat` is judged
+      //      against Keycloak's clock, not against true time, and the two are
+      //      observed to disagree. So when a proof is rejected, stop arguing
+      //      about what time it is and ask the server.
+      String? nonce;
+      var triedServerClock = false;
+
+      for (var round = 0; round < 2 && !_isHandoffSuccess(response); round++) {
+        final remedies = <String>[];
+
+        final offered = response.headers.value('DPoP-Nonce');
+        if (offered != null && offered.isNotEmpty && offered != nonce) {
+          nonce = offered;
+          remedies.add('server nonce');
+        }
+
+        if (!triedServerClock && ClockSyncService.isStampedFromNtp) {
+          triedServerClock = true;
+          if (await ClockSyncService.fallBackToTimeApi(config)) {
+            remedies.add("Keycloak's clock");
+          }
+        }
+
+        if (remedies.isEmpty) {
+          debugPrint('[Handshake] [Phase 5] ⚠ HTTP ${response.statusCode} and '
+              'nothing left to change — not retrying.');
+          break;
+        }
+
+        final challenge = _proofChallenge(response);
+        debugPrint('[Handshake] [Phase 5] ⚠ Handoff refused with HTTP '
+            '${response.statusCode}${challenge == null ? "" : ": $challenge"}');
         debugPrint('[Handshake] [Phase 5] ⚠ DPoP-Nonce=${nonce ?? "(none offered)"}  '
             '${ServerClock.instance}');
-        debugPrint('[Handshake] [Phase 5] ↻ Re-signing with the server nonce + '
-            'server clock and retrying once…');
+        debugPrint('[Handshake] [Phase 5] ↻ Re-signing with ${remedies.join(" + ")} '
+            'and retrying (round ${round + 1} of 2)…');
 
         dpopProof = await signProof(nonce: nonce);
         payload = bodyWith(dpopProof);
@@ -277,7 +322,7 @@ class PayloadService {
         _logHandoffResponse(response, at);
       }
 
-      if (response.statusCode == 200 || response.statusCode == 201) {
+      if (_isHandoffSuccess(response)) {
         // AgentHandoffResponse — every field optional per the spec, so a
         // missing one degrades rather than throws.
         final data = _asMap(response.data);
@@ -345,46 +390,8 @@ class PayloadService {
     }
   }
 
-  /// Asks the server for its clock before the first proof is signed, the way
-  /// the reference client does. Any reply will do — the `Date` header is
-  /// mandatory on HTTP/1.1 responses, so even a 404 or a 405 to this probe
-  /// carries the one thing being asked for.
-  ///
-  /// Best-effort: a device that cannot reach the server here has bigger
-  /// problems than skew, and the handoff itself will report them.
-  ///
-  /// Currently unreferenced — the call site in [_runHandoff] is commented out
-  /// so only the 4 core API calls go out. Kept here for easy re-enable.
-  // ignore: unused_element
-  static Future<void> _syncServerClock(
-    Dio dio,
-    String url,
-    String Function() at,
-  ) async {
-    try {
-      final probe = await dio.head<dynamic>(url);
-      final date = probe.headers.value('date');
-      final learned = ServerClock.instance.learnFrom(date, source: url);
-      if (learned) {
-        final offset = ServerClock.instance.offset;
-        debugPrint('[Handshake] [Phase 5] ✔ Server clock synced from Date: $date');
-        debugPrint('[Handshake] [Phase 5] ✔ device=${DateTime.now().toUtc().toIso8601String()}  '
-            'server=${ServerClock.instance.now().toIso8601String()}  '
-            'skew=${offset.inMilliseconds}ms');
-        if (offset.abs() > const Duration(seconds: 5)) {
-          debugPrint('[Handshake] [Phase 5] ⚠ Device clock is off by '
-              '${offset.inSeconds}s — proofs signed from the device clock would '
-              'have been rejected. Signing against server time instead.');
-        }
-      } else {
-        debugPrint('[Handshake] [Phase 5] ⚠ Probe carried no usable Date header '
-            '(date="$date") — signing against the device clock. (${at()})');
-      }
-    } catch (e) {
-      debugPrint('[Handshake] [Phase 5] ⚠ Clock probe failed, signing against the '
-          'device clock: $e');
-    }
-  }
+  static bool _isHandoffSuccess(Response<dynamic> response) =>
+      response.statusCode == 200 || response.statusCode == 201;
 
   static void _logHandoffResponse(
     Response<dynamic> response,
@@ -446,10 +453,17 @@ class PayloadService {
   ///
   /// [locationStatus] is always reported. When it is anything but `granted`
   /// there is no [geo] to send, and the payload says why rather than going out
-  /// silently short of a location.
+  /// silently short of a location. `spoof_detected` is that same contract for a
+  /// fix the detector refused: the coordinates are withheld, and [spoofReport]
+  /// carries the evidence.
+  ///
+  /// [spoofReport] is top-level rather than nested inside `geoData`, because it
+  /// describes the device's environment, not the coordinates — and it is most
+  /// important exactly when there is no `geoData` to nest it in.
   Map<String, dynamic> buildPayload({
     required GeoData? geo,
     required LocationPermissionStatus locationStatus,
+    SpoofReport? spoofReport,
   }) {
     final now = DateTime.now().toUtc();
 
@@ -464,6 +478,11 @@ class PayloadService {
       payload['geoData'] = geo.toJson();
     }
 
+    final report = spoofReport ?? geo?.spoofReport;
+    if (report != null) {
+      payload['spoofReport'] = report.toJson();
+    }
+
     return payload;
   }
 
@@ -476,6 +495,28 @@ class PayloadService {
   Future<PostResult> post(Map<String, dynamic> payload) async {
     final logger = NetworkLogService.instance;
     final telemetryUrl = config.agentTelemetryUrl;
+
+    // No network path — so the handshake below would fail, and each of the
+    // `retry_count` attempts after it would burn a full connect timeout plus a
+    // back-off before agreeing. Record the un-sent payload and return now; the
+    // tracking loop will simply post again on its next tick.
+    if (!await ConnectivityService.instance.isOnline()) {
+      final logId = logger.beginCall(
+        method: 'POST',
+        url: telemetryUrl,
+        requestHeaders: const {
+          'Content-Type': 'application/json; charset=utf-8',
+        },
+        requestBody: jsonEncode(payload),
+      );
+      logger.failCall(
+        id: logId,
+        error: 'Not sent — device is offline (no network connection).',
+        duration: Duration.zero,
+      );
+      debugPrint('[PayloadService] ❌ Payload NOT sent: device is offline.');
+      return PostResult.offline;
+    }
 
     // Establish the session first. Callers assemble their payload up front, so
     // at this point `agentId` may still be the null that `buildPayload` saw.
@@ -505,6 +546,11 @@ class PayloadService {
     // happened just above, or in the startup bootstrap this call waited on,
     // `_agentId` is only correct to read after that await.
     payload['agentId'] = _agentId;
+
+    // The proofs below are stamped with `iat`, and a session that has been up
+    // for hours has had hours to drift. Re-resolves only once the held sample
+    // has aged out; otherwise this returns immediately.
+    await ClockSyncService.ensureSynced(config);
 
     // Serialise once, here — every log line and every retry below shares this
     // string, so what the debug console and the Network Logs screen show is
@@ -543,6 +589,7 @@ class PayloadService {
       proofBuilder: proofBuilder,
       nonceCache: nonceCache,
       accessTokenProvider: () async => _accessToken,
+      onProofRejected: ClockSyncService.retryHook(config),
     ),);
     // Added after the DPoP interceptor so it logs the Authorization/DPoP
     // headers that interceptor injects; mirrors the post into Network Logs.
@@ -588,6 +635,15 @@ class PayloadService {
           debugPrint('[PayloadService] ❌ Telemetry rejected with 401 (Session expired!)');
           onSessionExpired?.call();
           return PostResult.unauthorized;
+        }
+
+        // The network went away mid-loop. Every remaining attempt would fail
+        // the same way after a full timeout, so stop rather than back off.
+        if (e.type == DioExceptionType.connectionError &&
+            !await ConnectivityService.instance.isOnline()) {
+          debugPrint('[PayloadService] ❌ Telemetry aborted: network dropped '
+              'mid-post (attempt $attempt).');
+          return PostResult.offline;
         }
 
         if (attempt < config.retryCount) {

@@ -110,6 +110,36 @@ abstract class AppLocalizations {
   /// **'CDOT Launcher'**
   String get launcherTitle;
 
+  /// Screen-reader announcement while a skeleton placeholder stands in for content that is still being fetched.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading content'**
+  String get commonLoading;
+
+  /// Error headline when the device has no network path at all, so the request was never sent.
+  ///
+  /// In en, this message translates to:
+  /// **'No internet connection'**
+  String get errorOfflineTitle;
+
+  /// Error body asking the user to connect. Must state the action to take, not just the fault.
+  ///
+  /// In en, this message translates to:
+  /// **'This device isn\'t connected to the internet. Connect to Wi-Fi or mobile data, then try again.'**
+  String get errorOfflineMessage;
+
+  /// Error headline when the device is connected but the management server did not answer in time.
+  ///
+  /// In en, this message translates to:
+  /// **'Request timed out'**
+  String get errorTimeoutTitle;
+
+  /// Error body for a request that timed out while the device had a network connection.
+  ///
+  /// In en, this message translates to:
+  /// **'The management server didn\'t respond in time. Check your connection and try again.'**
+  String get errorTimeoutMessage;
+
   /// No description provided for @actionRetry.
   ///
   /// In en, this message translates to:
@@ -251,13 +281,13 @@ abstract class AppLocalizations {
   /// No description provided for @postureMinorNotes.
   ///
   /// In en, this message translates to:
-  /// **'Minor policy notes — no action needed'**
+  /// **'Minor policy notes, no action needed'**
   String get postureMinorNotes;
 
   /// No description provided for @postureMinorNotesBelow.
   ///
   /// In en, this message translates to:
-  /// **'Minor policy notes below — no action needed'**
+  /// **'Minor policy notes below, no action needed'**
   String get postureMinorNotesBelow;
 
   /// No description provided for @postureNotCompliant.
@@ -332,71 +362,77 @@ abstract class AppLocalizations {
   /// **'Could not reach your device record'**
   String get homeErrorTitle;
 
-  /// No description provided for @homeYourDevice.
+  /// No description provided for @homeGreetingMorning.
   ///
   /// In en, this message translates to:
-  /// **'YOUR DEVICE'**
-  String get homeYourDevice;
+  /// **'Good morning'**
+  String get homeGreetingMorning;
 
-  /// No description provided for @homeYourDeviceOnline.
+  /// No description provided for @homeGreetingAfternoon.
   ///
   /// In en, this message translates to:
-  /// **'YOUR DEVICE · ONLINE'**
-  String get homeYourDeviceOnline;
+  /// **'Good afternoon'**
+  String get homeGreetingAfternoon;
 
-  /// No description provided for @homeSectionManage.
+  /// No description provided for @homeGreetingEvening.
   ///
   /// In en, this message translates to:
-  /// **'Manage'**
-  String get homeSectionManage;
+  /// **'Good evening'**
+  String get homeGreetingEvening;
 
-  /// No description provided for @homeDeviceDetailsTitle.
+  /// No description provided for @homeSyncedAgo.
   ///
   /// In en, this message translates to:
-  /// **'Device details'**
-  String get homeDeviceDetailsTitle;
+  /// **'synced {ago}'**
+  String homeSyncedAgo(String ago);
 
-  /// No description provided for @homeDeviceDetailsSubtitle.
+  /// No description provided for @homeNotSyncedYet.
   ///
   /// In en, this message translates to:
-  /// **'Hardware, OS, storage & network'**
-  String get homeDeviceDetailsSubtitle;
+  /// **'not synced yet'**
+  String get homeNotSyncedYet;
 
-  /// No description provided for @homeSecurityPolicyTitle.
+  /// No description provided for @homeAllSetTitle.
   ///
   /// In en, this message translates to:
-  /// **'Security policy'**
-  String get homeSecurityPolicyTitle;
+  /// **'You\'re all set'**
+  String get homeAllSetTitle;
 
-  /// No description provided for @homeSecurityPolicySubtitle.
+  /// No description provided for @homeAllSetDetail.
   ///
   /// In en, this message translates to:
-  /// **'What your organization manages'**
-  String get homeSecurityPolicySubtitle;
+  /// **'Every policy check passed. Nothing needs you today.'**
+  String get homeAllSetDetail;
 
-  /// No description provided for @homeLocationTitle.
+  /// No description provided for @homeNeedsYouTitle.
   ///
   /// In en, this message translates to:
-  /// **'Location'**
-  String get homeLocationTitle;
+  /// **'{count, plural, =1{1 thing needs you} other{{count} things need you}}'**
+  String homeNeedsYouTitle(int count);
 
-  /// No description provided for @homeLocationSubtitle.
+  /// No description provided for @homeNeedsYouDetail.
   ///
   /// In en, this message translates to:
-  /// **'Geo-tracking status'**
-  String get homeLocationSubtitle;
+  /// **'Sort these out to stay compliant'**
+  String get homeNeedsYouDetail;
 
-  /// No description provided for @homeReportIssueTitle.
+  /// No description provided for @homeProtectedSince.
   ///
   /// In en, this message translates to:
-  /// **'Report an issue'**
-  String get homeReportIssueTitle;
+  /// **'Protected since'**
+  String get homeProtectedSince;
 
-  /// No description provided for @homeReportIssueSubtitle.
+  /// No description provided for @homeSectionNeedsYou.
   ///
   /// In en, this message translates to:
-  /// **'Contact IT support'**
-  String get homeReportIssueSubtitle;
+  /// **'Needs you'**
+  String get homeSectionNeedsYou;
+
+  /// No description provided for @homeSectionShortcuts.
+  ///
+  /// In en, this message translates to:
+  /// **'Shortcuts'**
+  String get homeSectionShortcuts;
 
   /// No description provided for @homeSectionWorkApps.
   ///
@@ -410,11 +446,11 @@ abstract class AppLocalizations {
   /// **'Browse'**
   String get homeBrowse;
 
-  /// No description provided for @homeSeeAll.
+  /// No description provided for @homeReviewAll.
   ///
   /// In en, this message translates to:
-  /// **'See all'**
-  String get homeSeeAll;
+  /// **'Review all'**
+  String get homeReviewAll;
 
   /// No description provided for @homeNoManagedApps.
   ///
@@ -427,6 +463,102 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'App'**
   String get homeAppFallbackName;
+
+  /// No description provided for @homeActionPolicyFallbackTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'A policy setting needs attention'**
+  String get homeActionPolicyFallbackTitle;
+
+  /// No description provided for @homeActionPolicyFallbackDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Doesn\'t match your organization\'s policy'**
+  String get homeActionPolicyFallbackDetail;
+
+  /// No description provided for @homeActionStorageTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Free up some storage'**
+  String get homeActionStorageTitle;
+
+  /// No description provided for @homeActionStorageDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'{percent}% of storage is in use'**
+  String homeActionStorageDetail(int percent);
+
+  /// No description provided for @homeActionBatteryTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Charge your device'**
+  String get homeActionBatteryTitle;
+
+  /// No description provided for @homeActionBatteryDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Battery is low at {level}%'**
+  String homeActionBatteryDetail(int level);
+
+  /// No description provided for @homeActionOfflineTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Showing saved data'**
+  String get homeActionOfflineTitle;
+
+  /// No description provided for @homeActionOfflineDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Last updated {ago}. Pull down to refresh'**
+  String homeActionOfflineDetail(String ago);
+
+  /// No description provided for @homeActionSpoofBlockedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Location is being faked'**
+  String get homeActionSpoofBlockedTitle;
+
+  /// No description provided for @homeActionSpoofBlockedDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Readings are refused until the faking software is removed'**
+  String get homeActionSpoofBlockedDetail;
+
+  /// No description provided for @homeActionSpoofRiskTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Location-faking app installed'**
+  String get homeActionSpoofRiskTitle;
+
+  /// No description provided for @homeActionSpoofRiskDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove it so your location stays trusted'**
+  String get homeActionSpoofRiskDetail;
+
+  /// No description provided for @homeShortcutDevice.
+  ///
+  /// In en, this message translates to:
+  /// **'Device report'**
+  String get homeShortcutDevice;
+
+  /// No description provided for @homeShortcutPolicy.
+  ///
+  /// In en, this message translates to:
+  /// **'Security policy'**
+  String get homeShortcutPolicy;
+
+  /// No description provided for @homeShortcutLocation.
+  ///
+  /// In en, this message translates to:
+  /// **'Location'**
+  String get homeShortcutLocation;
+
+  /// No description provided for @homeShortcutSupport.
+  ///
+  /// In en, this message translates to:
+  /// **'Get help'**
+  String get homeShortcutSupport;
 
   /// No description provided for @deviceScreenTitle.
   ///
@@ -1067,7 +1199,7 @@ abstract class AppLocalizations {
   /// No description provided for @supportFaqResetAnswer.
   ///
   /// In en, this message translates to:
-  /// **'Contact IT — for security reasons you cannot reset enrollment yourself.'**
+  /// **'Contact IT. For security reasons you cannot reset enrollment yourself.'**
   String get supportFaqResetAnswer;
 
   /// No description provided for @supportFaqRequiredQuestion.
@@ -1109,7 +1241,7 @@ abstract class AppLocalizations {
   /// No description provided for @supportSubmitted.
   ///
   /// In en, this message translates to:
-  /// **'Thanks — IT will follow up shortly.'**
+  /// **'Thanks. IT will follow up shortly.'**
   String get supportSubmitted;
 
   /// No description provided for @supportCategory.
@@ -1289,7 +1421,7 @@ abstract class AppLocalizations {
   /// No description provided for @lastSyncedNever.
   ///
   /// In en, this message translates to:
-  /// **'Never — no data fetched yet'**
+  /// **'Never. No data fetched yet'**
   String get lastSyncedNever;
 
   /// No description provided for @lastSyncedJustNow.
@@ -1369,6 +1501,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'UnEnroll'**
   String get settingsUnenroll;
+
+  /// Confirmation dialog headline before the device record is deleted from the management console.
+  ///
+  /// In en, this message translates to:
+  /// **'Unenroll this device?'**
+  String get settingsUnenrollConfirmTitle;
+
+  /// Confirmation dialog body. States what is lost and that the app offers no way back.
+  ///
+  /// In en, this message translates to:
+  /// **'This device will be removed from your organisation\'s management console, along with the work profile and everything inside it. You can\'t undo this from the app.'**
+  String get settingsUnenrollConfirmBody;
+
+  /// Headline shown when the unenroll request failed and the device is still managed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t unenroll'**
+  String get settingsUnenrollFailedTitle;
 
   /// No description provided for @aboutTitle.
   ///
@@ -1574,6 +1724,96 @@ abstract class AppLocalizations {
   /// **'Could not open maps: {error}'**
   String locationMapsError(String error);
 
+  /// No description provided for @locationSpoofBlockedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Location reading refused'**
+  String get locationSpoofBlockedTitle;
+
+  /// No description provided for @locationSpoofBlockedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'This reading did not come from your device\'s GPS. It has been discarded and reported to your administrator. Remove any app that changes your location, turn off mock locations in developer options, then check again.'**
+  String get locationSpoofBlockedBody;
+
+  /// No description provided for @locationSpoofBlockedAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Open location settings'**
+  String get locationSpoofBlockedAction;
+
+  /// No description provided for @locationSpoofBlockedRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Check again'**
+  String get locationSpoofBlockedRetry;
+
+  /// No description provided for @locationSpoofWarningTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Location may be spoofed'**
+  String get locationSpoofWarningTitle;
+
+  /// No description provided for @locationSpoofWarningDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Software that can fake this device\'s location was found. The reading below is still being reported, flagged for review.'**
+  String get locationSpoofWarningDetail;
+
+  /// No description provided for @locationSpoofSignalsHeader.
+  ///
+  /// In en, this message translates to:
+  /// **'What triggered this'**
+  String get locationSpoofSignalsHeader;
+
+  /// No description provided for @locationSpoofSignalMockFlag.
+  ///
+  /// In en, this message translates to:
+  /// **'Android reported this reading as a mock location'**
+  String get locationSpoofSignalMockFlag;
+
+  /// No description provided for @locationSpoofSignalMockApp.
+  ///
+  /// In en, this message translates to:
+  /// **'An app is selected as the device\'s mock location provider'**
+  String get locationSpoofSignalMockApp;
+
+  /// No description provided for @locationSpoofSignalLegacySetting.
+  ///
+  /// In en, this message translates to:
+  /// **'\"Allow mock locations\" is turned on'**
+  String get locationSpoofSignalLegacySetting;
+
+  /// No description provided for @locationSpoofSignalKnownApp.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{A known location-faking app is installed} other{{count} known location-faking apps are installed}}'**
+  String locationSpoofSignalKnownApp(int count);
+
+  /// No description provided for @locationSpoofSignalMockPermission.
+  ///
+  /// In en, this message translates to:
+  /// **'An installed app holds the mock location permission'**
+  String get locationSpoofSignalMockPermission;
+
+  /// No description provided for @locationSpoofSignalAnomaly.
+  ///
+  /// In en, this message translates to:
+  /// **'The sensor values do not look like a real GPS reading'**
+  String get locationSpoofSignalAnomaly;
+
+  /// No description provided for @locationSpoofSignalJump.
+  ///
+  /// In en, this message translates to:
+  /// **'The device appeared to move at {speed} km/h between readings'**
+  String locationSpoofSignalJump(String speed);
+
+  /// No description provided for @locationSpoofSignalDeveloperOptions.
+  ///
+  /// In en, this message translates to:
+  /// **'Developer options are enabled'**
+  String get locationSpoofSignalDeveloperOptions;
+
   /// No description provided for @unitMeters.
   ///
   /// In en, this message translates to:
@@ -1679,7 +1919,7 @@ abstract class AppLocalizations {
   /// No description provided for @enrollUrlErrorInvalid.
   ///
   /// In en, this message translates to:
-  /// **'That doesn\'t look like a valid enrollment URL — it should start with https://'**
+  /// **'That doesn\'t look like a valid enrollment URL. It should start with https://'**
   String get enrollUrlErrorInvalid;
 
   /// No description provided for @qrScanHint.
@@ -1727,7 +1967,7 @@ abstract class AppLocalizations {
   /// No description provided for @handoffStep3.
   ///
   /// In en, this message translates to:
-  /// **'Open the app from your work profile — it enrols and signs you in automatically.'**
+  /// **'Open the app from your work profile. It enrols and signs you in automatically.'**
   String get handoffStep3;
 
   /// No description provided for @handoffOpenSetup.
@@ -1961,7 +2201,7 @@ abstract class AppLocalizations {
   /// No description provided for @launcherWebKioskPlaceholder.
   ///
   /// In en, this message translates to:
-  /// **'Web kiosk placeholder — the native build will embed a WebView here.'**
+  /// **'Web kiosk placeholder. The native build will embed a WebView here.'**
   String get launcherWebKioskPlaceholder;
 
   /// No description provided for @launcherSingleAppMode.
@@ -1979,7 +2219,7 @@ abstract class AppLocalizations {
   /// No description provided for @launcherDeviceLockedWithOrg.
   ///
   /// In en, this message translates to:
-  /// **'{organization} — device locked'**
+  /// **'{organization} · device locked'**
   String launcherDeviceLockedWithOrg(String organization);
 
   /// No description provided for @launcherUnlocksWhenPolicyAllows.
@@ -2039,7 +2279,7 @@ abstract class AppLocalizations {
   /// No description provided for @launcherTooManyAttempts.
   ///
   /// In en, this message translates to:
-  /// **'Too many attempts — try again shortly'**
+  /// **'Too many attempts. Try again shortly'**
   String get launcherTooManyAttempts;
 
   /// No description provided for @launcherBatteryUnknown.

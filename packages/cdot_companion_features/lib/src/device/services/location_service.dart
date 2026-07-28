@@ -1,6 +1,7 @@
 import 'package:geolocator/geolocator.dart';
 import 'package:geocoding/geocoding.dart';
 import '../models/geo_payload.dart';
+import 'location_spoof_detector.dart';
 
 /// Permission states used by the Location screen state machine.
 enum LocationPermissionStatus {
@@ -9,6 +10,11 @@ enum LocationPermissionStatus {
   denied,
   deniedForever,
   serviceDisabled,
+
+  /// A fix was acquired but refused: the spoof detector does not believe it.
+  /// Never returned by [LocationService.checkStatus] — callers set it when they
+  /// reject a fix, so the telemetry says why the coordinates are missing.
+  spoofDetected,
 }
 
 extension LocationPermissionStatusWire on LocationPermissionStatus {
@@ -27,12 +33,22 @@ extension LocationPermissionStatusWire on LocationPermissionStatus {
         return 'denied_forever';
       case LocationPermissionStatus.serviceDisabled:
         return 'service_disabled';
+      case LocationPermissionStatus.spoofDetected:
+        return 'spoof_detected';
     }
   }
 }
 
 /// Wraps geolocator to provide permission management and position acquisition.
 class LocationService {
+  LocationService({
+    LocationSpoofDetector? spoofDetector,
+    List<String> extraSpoofPackages = const [],
+  }) : _spoofDetector = spoofDetector ??
+            LocationSpoofDetector(extraPackages: extraSpoofPackages);
+
+  final LocationSpoofDetector _spoofDetector;
+
   /// Check current permission + service status without requesting anything.
   Future<LocationPermissionStatus> checkStatus() async {
     final serviceEnabled = await Geolocator.isLocationServiceEnabled();
@@ -53,9 +69,16 @@ class LocationService {
 
   /// Acquire the current position (throws [LocationServiceDisabledException]
   /// or [PermissionDeniedException] on failure).
+  ///
+  /// Every fix is run through [LocationSpoofDetector] before it is returned, so
+  /// both the Location screen and the background tracking loop get the verdict
+  /// without either having to remember to ask. The service does not decide what
+  /// to do about a spoofed fix — callers hold the managed configuration that
+  /// says how strict to be, and check `geo.spoofReport.blocked(...)`.
   Future<GeoData> getCurrentPosition({
     Duration timeout = const Duration(seconds: 10),
     bool enableGeocoding = false,
+    bool detectSpoofing = true,
   }) async {
     final position = await Geolocator.getCurrentPosition(
       locationSettings: AndroidSettings(
@@ -70,8 +93,26 @@ class LocationService {
       ),
     );
 
+    SpoofReport? report;
+    if (detectSpoofing) {
+      report = await _spoofDetector.detect(
+        SpoofObservation(
+          isMocked: position.isMocked,
+          latitude: position.latitude,
+          longitude: position.longitude,
+          timestamp: position.timestamp,
+          accuracy: position.accuracy,
+          altitude: position.altitude,
+          speed: position.speed,
+          heading: position.heading,
+        ),
+      );
+    }
+
+    // Geocoding a fix we don't believe would put a fabricated street address in
+    // front of the user, and spend a network round trip to do it.
     String? address;
-    if (enableGeocoding) {
+    if (enableGeocoding && report?.confidence != SpoofConfidence.high) {
       address = await _reverseGeocode(position.latitude, position.longitude);
     }
 
@@ -86,6 +127,7 @@ class LocationService {
       isMocked: position.isMocked,
       locationTimestamp: position.timestamp,
       reversedAddress: address,
+      spoofReport: report,
     );
   }
 

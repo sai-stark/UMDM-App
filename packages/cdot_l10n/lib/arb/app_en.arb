@@ -5,6 +5,28 @@
   "@appTitle": { "description": "Top-level app title." },
   "launcherTitle": "CDOT Launcher",
 
+  "commonLoading": "Loading content",
+  "@commonLoading": {
+    "description": "Screen-reader announcement while a skeleton placeholder stands in for content that is still being fetched."
+  },
+
+  "errorOfflineTitle": "No internet connection",
+  "@errorOfflineTitle": {
+    "description": "Error headline when the device has no network path at all, so the request was never sent."
+  },
+  "errorOfflineMessage": "This device isn't connected to the internet. Connect to Wi-Fi or mobile data, then try again.",
+  "@errorOfflineMessage": {
+    "description": "Error body asking the user to connect. Must state the action to take, not just the fault."
+  },
+  "errorTimeoutTitle": "Request timed out",
+  "@errorTimeoutTitle": {
+    "description": "Error headline when the device is connected but the management server did not answer in time."
+  },
+  "errorTimeoutMessage": "The management server didn't respond in time. Check your connection and try again.",
+  "@errorTimeoutMessage": {
+    "description": "Error body for a request that timed out while the device had a network connection."
+  },
+
   "actionRetry": "Retry",
   "actionCancel": "Cancel",
   "actionContinue": "Continue",
@@ -36,8 +58,8 @@
   "@postureCompliantAdvisories": {
     "placeholders": { "count": { "type": "int" } }
   },
-  "postureMinorNotes": "Minor policy notes — no action needed",
-  "postureMinorNotesBelow": "Minor policy notes below — no action needed",
+  "postureMinorNotes": "Minor policy notes, no action needed",
+  "postureMinorNotesBelow": "Minor policy notes below, no action needed",
   "postureNotCompliant": "Not compliant",
   "postureIssuesNeedAttention": "{count, plural, =1{1 issue needs attention} other{{count} issues need attention}}",
   "@postureIssuesNeedAttention": {
@@ -56,22 +78,50 @@
   "deviceFallbackName": "Managed device",
 
   "homeErrorTitle": "Could not reach your device record",
-  "homeYourDevice": "YOUR DEVICE",
-  "homeYourDeviceOnline": "YOUR DEVICE · ONLINE",
-  "homeSectionManage": "Manage",
-  "homeDeviceDetailsTitle": "Device details",
-  "homeDeviceDetailsSubtitle": "Hardware, OS, storage & network",
-  "homeSecurityPolicyTitle": "Security policy",
-  "homeSecurityPolicySubtitle": "What your organization manages",
-  "homeLocationTitle": "Location",
-  "homeLocationSubtitle": "Geo-tracking status",
-  "homeReportIssueTitle": "Report an issue",
-  "homeReportIssueSubtitle": "Contact IT support",
+
+  "homeGreetingMorning": "Good morning",
+  "homeGreetingAfternoon": "Good afternoon",
+  "homeGreetingEvening": "Good evening",
+  "homeSyncedAgo": "synced {ago}",
+  "@homeSyncedAgo": { "placeholders": { "ago": { "type": "String" } } },
+  "homeNotSyncedYet": "not synced yet",
+
+  "homeAllSetTitle": "You're all set",
+  "homeAllSetDetail": "Every policy check passed. Nothing needs you today.",
+  "homeNeedsYouTitle": "{count, plural, =1{1 thing needs you} other{{count} things need you}}",
+  "@homeNeedsYouTitle": { "placeholders": { "count": { "type": "int" } } },
+  "homeNeedsYouDetail": "Sort these out to stay compliant",
+  "homeProtectedSince": "Protected since",
+
+  "homeSectionNeedsYou": "Needs you",
+  "homeSectionShortcuts": "Shortcuts",
   "homeSectionWorkApps": "Work apps",
   "homeBrowse": "Browse",
-  "homeSeeAll": "See all",
+  "homeReviewAll": "Review all",
   "homeNoManagedApps": "No managed apps available",
   "homeAppFallbackName": "App",
+
+  "homeActionPolicyFallbackTitle": "A policy setting needs attention",
+  "homeActionPolicyFallbackDetail": "Doesn't match your organization's policy",
+  "homeActionStorageTitle": "Free up some storage",
+  "homeActionStorageDetail": "{percent}% of storage is in use",
+  "@homeActionStorageDetail": { "placeholders": { "percent": { "type": "int" } } },
+  "homeActionBatteryTitle": "Charge your device",
+  "homeActionBatteryDetail": "Battery is low at {level}%",
+  "@homeActionBatteryDetail": { "placeholders": { "level": { "type": "int" } } },
+  "homeActionOfflineTitle": "Showing saved data",
+  "homeActionOfflineDetail": "Last updated {ago}. Pull down to refresh",
+  "@homeActionOfflineDetail": { "placeholders": { "ago": { "type": "String" } } },
+
+  "homeActionSpoofBlockedTitle": "Location is being faked",
+  "homeActionSpoofBlockedDetail": "Readings are refused until the faking software is removed",
+  "homeActionSpoofRiskTitle": "Location-faking app installed",
+  "homeActionSpoofRiskDetail": "Remove it so your location stays trusted",
+
+  "homeShortcutDevice": "Device report",
+  "homeShortcutPolicy": "Security policy",
+  "homeShortcutLocation": "Location",
+  "homeShortcutSupport": "Get help",
 
   "deviceScreenTitle": "Device",
   "deviceErrorTitle": "Could not load device info",
@@ -212,14 +262,14 @@
   "supportSectionFaq": "FAQ",
   "supportSectionAbout": "About",
   "supportFaqResetQuestion": "How do I reset my enrollment?",
-  "supportFaqResetAnswer": "Contact IT — for security reasons you cannot reset enrollment yourself.",
+  "supportFaqResetAnswer": "Contact IT. For security reasons you cannot reset enrollment yourself.",
   "supportFaqRequiredQuestion": "Why is an app marked Required?",
   "supportFaqRequiredAnswer": "Your administrator has configured this app as mandatory for your role.",
   "supportFaqDataQuestion": "What data does MDM collect?",
   "supportFaqDataAnswer": "Device identifiers, compliance state, and list of managed apps. See the privacy policy for details.",
   "supportTermsOfService": "Terms of service",
   "supportPrivacyPolicy": "Privacy policy",
-  "supportSubmitted": "Thanks — IT will follow up shortly.",
+  "supportSubmitted": "Thanks. IT will follow up shortly.",
   "supportCategory": "Category",
   "supportCategoryApp": "App issue",
   "supportCategoryNetwork": "Network issue",
@@ -253,7 +303,7 @@
   "@settingsSyncIntervalValue": {
     "placeholders": { "seconds": { "type": "int" } }
   },
-  "lastSyncedNever": "Never — no data fetched yet",
+  "lastSyncedNever": "Never. No data fetched yet",
   "lastSyncedJustNow": "Just now",
   "lastSyncedMinutes": "{count, plural, =1{1 min ago} other{{count} min ago}}",
   "@lastSyncedMinutes": { "placeholders": { "count": { "type": "int" } } },
@@ -276,6 +326,18 @@
   "settingsNetworkLogs": "Network logs",
   "settingsNetworkLogsSubtitle": "Raw payloads & connection history",
   "settingsUnenroll": "UnEnroll",
+  "settingsUnenrollConfirmTitle": "Unenroll this device?",
+  "@settingsUnenrollConfirmTitle": {
+    "description": "Confirmation dialog headline before the device record is deleted from the management console."
+  },
+  "settingsUnenrollConfirmBody": "This device will be removed from your organisation's management console, along with the work profile and everything inside it. You can't undo this from the app.",
+  "@settingsUnenrollConfirmBody": {
+    "description": "Confirmation dialog body. States what is lost and that the app offers no way back."
+  },
+  "settingsUnenrollFailedTitle": "Couldn't unenroll",
+  "@settingsUnenrollFailedTitle": {
+    "description": "Headline shown when the unenroll request failed and the device is still managed."
+  },
 
   "aboutTitle": "About",
   "aboutVersion": "Version 1.0.0 · build 1",
@@ -318,6 +380,28 @@
   "@locationMapsError": {
     "placeholders": { "error": { "type": "String" } }
   },
+
+  "locationSpoofBlockedTitle": "Location reading refused",
+  "locationSpoofBlockedBody": "This reading did not come from your device's GPS. It has been discarded and reported to your administrator. Remove any app that changes your location, turn off mock locations in developer options, then check again.",
+  "locationSpoofBlockedAction": "Open location settings",
+  "locationSpoofBlockedRetry": "Check again",
+  "locationSpoofWarningTitle": "Location may be spoofed",
+  "locationSpoofWarningDetail": "Software that can fake this device's location was found. The reading below is still being reported, flagged for review.",
+  "locationSpoofSignalsHeader": "What triggered this",
+  "locationSpoofSignalMockFlag": "Android reported this reading as a mock location",
+  "locationSpoofSignalMockApp": "An app is selected as the device's mock location provider",
+  "locationSpoofSignalLegacySetting": "\"Allow mock locations\" is turned on",
+  "locationSpoofSignalKnownApp": "{count, plural, =1{A known location-faking app is installed} other{{count} known location-faking apps are installed}}",
+  "@locationSpoofSignalKnownApp": {
+    "placeholders": { "count": { "type": "int" } }
+  },
+  "locationSpoofSignalMockPermission": "An installed app holds the mock location permission",
+  "locationSpoofSignalAnomaly": "The sensor values do not look like a real GPS reading",
+  "locationSpoofSignalJump": "The device appeared to move at {speed} km/h between readings",
+  "@locationSpoofSignalJump": {
+    "placeholders": { "speed": { "type": "String" } }
+  },
+  "locationSpoofSignalDeveloperOptions": "Developer options are enabled",
   "unitMeters": "{value} meters",
   "@unitMeters": { "placeholders": { "value": { "type": "String" } } },
   "unitMetersPerSecond": "{value} m/s",
@@ -339,7 +423,7 @@
   "enrollUrlHint": "https://enterprise.google.com/android/enroll?et=…",
   "enrollUrlStart": "Start enrollment",
   "enrollUrlErrorEmpty": "Enter the enrollment URL provided by IT.",
-  "enrollUrlErrorInvalid": "That doesn't look like a valid enrollment URL — it should start with https://",
+  "enrollUrlErrorInvalid": "That doesn't look like a valid enrollment URL. It should start with https://",
 
   "qrScanHint": "Point your camera at the QR code provided by IT.",
   "qrPermissionDenied": "Camera permission is required to scan the QR code. Enable it in Settings and try again.",
@@ -349,7 +433,7 @@
   "handoffBody": "We handed your enrollment code to Android Device Policy, which will create your secure work profile.",
   "handoffStep1": "Follow the on-screen Android setup to create the work profile.",
   "handoffStep2": "The managed app reinstalls automatically inside the work profile.",
-  "handoffStep3": "Open the app from your work profile — it enrols and signs you in automatically.",
+  "handoffStep3": "Open the app from your work profile. It enrols and signs you in automatically.",
   "handoffOpenSetup": "Open Android setup",
   "handoffOpening": "Opening…",
   "handoffChooseAnother": "Choose another method",
@@ -399,10 +483,10 @@
 
   "launcherOrganization": "Organization",
   "launcherAdminExit": "Admin exit",
-  "launcherWebKioskPlaceholder": "Web kiosk placeholder — the native build will embed a WebView here.",
+  "launcherWebKioskPlaceholder": "Web kiosk placeholder. The native build will embed a WebView here.",
   "launcherSingleAppMode": "Single-app mode",
   "launcherDeviceLocked": "Device locked",
-  "launcherDeviceLockedWithOrg": "{organization} — device locked",
+  "launcherDeviceLockedWithOrg": "{organization} · device locked",
   "@launcherDeviceLockedWithOrg": {
     "placeholders": { "organization": { "type": "String" } }
   },
@@ -420,7 +504,7 @@
   "launcherNoAppsTitle": "No apps yet",
   "launcherNoAppsBody": "Your administrator has not assigned any apps.",
   "launcherIncorrectPasscode": "Incorrect passcode",
-  "launcherTooManyAttempts": "Too many attempts — try again shortly",
+  "launcherTooManyAttempts": "Too many attempts. Try again shortly",
   "launcherBatteryUnknown": "Battery level unknown",
   "launcherBatteryPercent": "Battery {percent} percent",
   "@launcherBatteryPercent": {

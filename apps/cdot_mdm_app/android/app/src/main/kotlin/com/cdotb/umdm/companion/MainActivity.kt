@@ -44,6 +44,9 @@ class MainActivity : FlutterActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
 
+        // ── GPS spoof detection — native environment signals ──────────────────
+        LocationSpoofChannel.register(flutterEngine.dartExecutor.binaryMessenger, this)
+
         // ── Delegate Config — read/write other apps' managed configs ──────────
         MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,

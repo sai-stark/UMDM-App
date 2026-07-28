@@ -3,8 +3,9 @@ import 'package:cdot_l10n/cdot_l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../common/error_presentation.dart';
 import '../../common/widgets/dossier.dart';
-import '../../device/services/uemb_api_client.dart';
+import '../../device/state/device_summary_providers.dart';
 import '../models/device_application.dart';
 import '../state/device_applications_providers.dart';
 
@@ -25,25 +26,28 @@ class AppCatalogScreen extends ConsumerWidget {
 
     return AppScaffold(
       appBar: AppAppBar(title: l10n.appsTitle),
-      body: appsAsync.when(
-        loading: () => const AppLoadingView(),
-        error: (e, _) => AppErrorView(
-          title: DeviceIdentityException.titleFor(e, l10n.appsErrorTitle),
-          message: e.toString(),
-          retryLabel: l10n.actionRetry,
-          onRetry: () => ref.invalidate(deviceApplicationsProvider),
-        ),
-        data: (apps) {
-          if (apps.isEmpty) {
-            return AppEmptyState(
-              title: l10n.appsEmptyTitle,
-              message: l10n.appsEmptyBody,
-              icon: Icons.apps_outlined,
-            );
-          }
-          return RefreshIndicator(
-            onRefresh: () async => ref.invalidate(deviceApplicationsProvider),
-            child: ListView(
+      body: RefreshIndicator(
+        onRefresh: () => retryDeviceData(ref),
+        child: appsAsync.when(
+          loading: () => AppLoadingView(
+            shape: LoadingShape.dossier,
+            semanticsLabel: l10n.commonLoading,
+          ),
+          error: (e, _) => ErrorPresentation.view(
+            l10n,
+            e,
+            fallbackTitle: l10n.appsErrorTitle,
+            onRetry: () => retryDeviceData(ref),
+          ),
+          data: (apps) {
+            if (apps.isEmpty) {
+              return AppEmptyState(
+                title: l10n.appsEmptyTitle,
+                message: l10n.appsEmptyBody,
+                icon: Icons.apps_outlined,
+              );
+            }
+            return ListView(
               padding: const EdgeInsets.fromLTRB(
                 AppSpacing.lg,
                 AppSpacing.lg,
@@ -67,9 +71,9 @@ class AppCatalogScreen extends ConsumerWidget {
                   ),
                 ),
               ],
-            ),
-          );
-        },
+            );
+          },
+        ),
       ),
     );
   }
@@ -141,7 +145,8 @@ class _AppRow extends StatelessWidget {
     );
   }
 
-  (String, DossierTone) _stateTag(AppLocalizations l10n, DeviceApplication app) {
+  (String, DossierTone) _stateTag(
+      AppLocalizations l10n, DeviceApplication app) {
     switch (app.state) {
       case 'INSTALLED':
         return (l10n.appStateInstalled, DossierTone.success);

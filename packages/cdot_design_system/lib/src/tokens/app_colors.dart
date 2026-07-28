@@ -27,23 +27,23 @@ abstract final class AppColors {
   static const dangerSurfaceDark = Color(0xFF7F1D1D);
   static const infoSurfaceDark = Color(0xFF1E3A8A);
 
-  // Surface — light theme
+  // Surface, light theme
   static const surfaceLight = Color(0xFFFFFFFF);
   static const surfaceLightAlt = Color(0xFFF9FAFB); // Cool Off-White
   static const surfaceLightMuted = Color(0xFFF3F4F6);
 
-  // Surface — dark theme (Sleek deep midnight)
+  // Surface, dark theme (sleek deep midnight)
   static const surfaceDark = Color(0xFF090A0F);
   static const surfaceDarkAlt = Color(0xFF10121A);
   static const surfaceDarkMuted = Color(0xFF181A24);
 
-  // Text — light theme
+  // Text, light theme
   static const textPrimaryLight = Color(0xFF111827); // Very Dark Gray
   static const textSecondaryLight = Color(0xFF4B5563);
   static const textTertiaryLight = Color(0xFF6B7280);
   static const textDisabledLight = Color(0xFF9CA3AF);
 
-  // Text — dark theme
+  // Text, dark theme
   static const textPrimaryDark = Color(0xFFF9FAFB);
   static const textSecondaryDark = Color(0xFFD1D5DB);
   static const textTertiaryDark = Color(0xFF9CA3AF);
@@ -54,6 +54,29 @@ abstract final class AppColors {
   static const borderLightStrong = Color(0xFFD1D5DB);
   static const borderDark = Color(0xFF1F2937);
   static const borderDarkStrong = Color(0xFF374151);
+
+  // Skeleton placeholders.
+  //
+  // Deliberately stronger than the border tokens. Drawn in `borderLightStrong`
+  // a placeholder bar sits at 1.47:1 against the white scaffold, which on a
+  // phone in daylight is an empty page. These land near 1.9:1 light and 2.1:1
+  // dark: unmistakably present, still clearly not content.
+  static const skeletonLight = Color(0xFFB9BFC8);
+  static const skeletonDark = Color(0xFF3F4756);
+
+  // The travelling highlight in the loading sweep. Its distance from the base
+  // is what makes the motion readable, so it is a token in its own right
+  // rather than a lerp toward the surface: 1.66:1 light, 2.03:1 dark.
+  static const skeletonHighlightLight = Color(0xFFF1F3F6);
+  static const skeletonHighlightDark = Color(0xFF6B7688);
+
+  /// Placeholder fill for the given brightness.
+  static Color skeletonBase({required bool isDark}) =>
+      isDark ? skeletonDark : skeletonLight;
+
+  /// Sweep highlight for the given brightness.
+  static Color skeletonHighlight({required bool isDark}) =>
+      isDark ? skeletonHighlightDark : skeletonHighlightLight;
 
   // Focus
   static const focusRing = brandAccent;

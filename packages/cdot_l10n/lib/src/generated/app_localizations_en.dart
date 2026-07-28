@@ -15,6 +15,23 @@ class AppLocalizationsEn extends AppLocalizations {
   String get launcherTitle => 'CDOT Launcher';
 
   @override
+  String get commonLoading => 'Loading content';
+
+  @override
+  String get errorOfflineTitle => 'No internet connection';
+
+  @override
+  String get errorOfflineMessage =>
+      'This device isn\'t connected to the internet. Connect to Wi-Fi or mobile data, then try again.';
+
+  @override
+  String get errorTimeoutTitle => 'Request timed out';
+
+  @override
+  String get errorTimeoutMessage =>
+      'The management server didn\'t respond in time. Check your connection and try again.';
+
+  @override
   String get actionRetry => 'Retry';
 
   @override
@@ -94,11 +111,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get postureMinorNotes => 'Minor policy notes — no action needed';
+  String get postureMinorNotes => 'Minor policy notes, no action needed';
 
   @override
   String get postureMinorNotesBelow =>
-      'Minor policy notes below — no action needed';
+      'Minor policy notes below, no action needed';
 
   @override
   String get postureNotCompliant => 'Not compliant';
@@ -145,37 +162,51 @@ class AppLocalizationsEn extends AppLocalizations {
   String get homeErrorTitle => 'Could not reach your device record';
 
   @override
-  String get homeYourDevice => 'YOUR DEVICE';
+  String get homeGreetingMorning => 'Good morning';
 
   @override
-  String get homeYourDeviceOnline => 'YOUR DEVICE · ONLINE';
+  String get homeGreetingAfternoon => 'Good afternoon';
 
   @override
-  String get homeSectionManage => 'Manage';
+  String get homeGreetingEvening => 'Good evening';
 
   @override
-  String get homeDeviceDetailsTitle => 'Device details';
+  String homeSyncedAgo(String ago) {
+    return 'synced $ago';
+  }
 
   @override
-  String get homeDeviceDetailsSubtitle => 'Hardware, OS, storage & network';
+  String get homeNotSyncedYet => 'not synced yet';
 
   @override
-  String get homeSecurityPolicyTitle => 'Security policy';
+  String get homeAllSetTitle => 'You\'re all set';
 
   @override
-  String get homeSecurityPolicySubtitle => 'What your organization manages';
+  String get homeAllSetDetail =>
+      'Every policy check passed. Nothing needs you today.';
 
   @override
-  String get homeLocationTitle => 'Location';
+  String homeNeedsYouTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count things need you',
+      one: '1 thing needs you',
+    );
+    return '$_temp0';
+  }
 
   @override
-  String get homeLocationSubtitle => 'Geo-tracking status';
+  String get homeNeedsYouDetail => 'Sort these out to stay compliant';
 
   @override
-  String get homeReportIssueTitle => 'Report an issue';
+  String get homeProtectedSince => 'Protected since';
 
   @override
-  String get homeReportIssueSubtitle => 'Contact IT support';
+  String get homeSectionNeedsYou => 'Needs you';
+
+  @override
+  String get homeSectionShortcuts => 'Shortcuts';
 
   @override
   String get homeSectionWorkApps => 'Work apps';
@@ -184,13 +215,71 @@ class AppLocalizationsEn extends AppLocalizations {
   String get homeBrowse => 'Browse';
 
   @override
-  String get homeSeeAll => 'See all';
+  String get homeReviewAll => 'Review all';
 
   @override
   String get homeNoManagedApps => 'No managed apps available';
 
   @override
   String get homeAppFallbackName => 'App';
+
+  @override
+  String get homeActionPolicyFallbackTitle =>
+      'A policy setting needs attention';
+
+  @override
+  String get homeActionPolicyFallbackDetail =>
+      'Doesn\'t match your organization\'s policy';
+
+  @override
+  String get homeActionStorageTitle => 'Free up some storage';
+
+  @override
+  String homeActionStorageDetail(int percent) {
+    return '$percent% of storage is in use';
+  }
+
+  @override
+  String get homeActionBatteryTitle => 'Charge your device';
+
+  @override
+  String homeActionBatteryDetail(int level) {
+    return 'Battery is low at $level%';
+  }
+
+  @override
+  String get homeActionOfflineTitle => 'Showing saved data';
+
+  @override
+  String homeActionOfflineDetail(String ago) {
+    return 'Last updated $ago. Pull down to refresh';
+  }
+
+  @override
+  String get homeActionSpoofBlockedTitle => 'Location is being faked';
+
+  @override
+  String get homeActionSpoofBlockedDetail =>
+      'Readings are refused until the faking software is removed';
+
+  @override
+  String get homeActionSpoofRiskTitle => 'Location-faking app installed';
+
+  @override
+  String get homeActionSpoofRiskDetail =>
+      'Remove it so your location stays trusted';
+
+  @override
+  String get homeShortcutDevice => 'Device report';
+
+  @override
+  String get homeShortcutPolicy => 'Security policy';
+
+  @override
+  String get homeShortcutLocation => 'Location';
+
+  @override
+  String get homeShortcutSupport => 'Get help';
 
   @override
   String get deviceScreenTitle => 'Device';
@@ -538,7 +627,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get supportFaqResetAnswer =>
-      'Contact IT — for security reasons you cannot reset enrollment yourself.';
+      'Contact IT. For security reasons you cannot reset enrollment yourself.';
 
   @override
   String get supportFaqRequiredQuestion => 'Why is an app marked Required?';
@@ -561,7 +650,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get supportPrivacyPolicy => 'Privacy policy';
 
   @override
-  String get supportSubmitted => 'Thanks — IT will follow up shortly.';
+  String get supportSubmitted => 'Thanks. IT will follow up shortly.';
 
   @override
   String get supportCategory => 'Category';
@@ -653,7 +742,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get lastSyncedNever => 'Never — no data fetched yet';
+  String get lastSyncedNever => 'Never. No data fetched yet';
 
   @override
   String get lastSyncedJustNow => 'Just now';
@@ -720,6 +809,16 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsUnenroll => 'UnEnroll';
+
+  @override
+  String get settingsUnenrollConfirmTitle => 'Unenroll this device?';
+
+  @override
+  String get settingsUnenrollConfirmBody =>
+      'This device will be removed from your organisation\'s management console, along with the work profile and everything inside it. You can\'t undo this from the app.';
+
+  @override
+  String get settingsUnenrollFailedTitle => 'Couldn\'t unenroll';
 
   @override
   String get aboutTitle => 'About';
@@ -834,6 +933,69 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get locationSpoofBlockedTitle => 'Location reading refused';
+
+  @override
+  String get locationSpoofBlockedBody =>
+      'This reading did not come from your device\'s GPS. It has been discarded and reported to your administrator. Remove any app that changes your location, turn off mock locations in developer options, then check again.';
+
+  @override
+  String get locationSpoofBlockedAction => 'Open location settings';
+
+  @override
+  String get locationSpoofBlockedRetry => 'Check again';
+
+  @override
+  String get locationSpoofWarningTitle => 'Location may be spoofed';
+
+  @override
+  String get locationSpoofWarningDetail =>
+      'Software that can fake this device\'s location was found. The reading below is still being reported, flagged for review.';
+
+  @override
+  String get locationSpoofSignalsHeader => 'What triggered this';
+
+  @override
+  String get locationSpoofSignalMockFlag =>
+      'Android reported this reading as a mock location';
+
+  @override
+  String get locationSpoofSignalMockApp =>
+      'An app is selected as the device\'s mock location provider';
+
+  @override
+  String get locationSpoofSignalLegacySetting =>
+      '\"Allow mock locations\" is turned on';
+
+  @override
+  String locationSpoofSignalKnownApp(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count known location-faking apps are installed',
+      one: 'A known location-faking app is installed',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get locationSpoofSignalMockPermission =>
+      'An installed app holds the mock location permission';
+
+  @override
+  String get locationSpoofSignalAnomaly =>
+      'The sensor values do not look like a real GPS reading';
+
+  @override
+  String locationSpoofSignalJump(String speed) {
+    return 'The device appeared to move at $speed km/h between readings';
+  }
+
+  @override
+  String get locationSpoofSignalDeveloperOptions =>
+      'Developer options are enabled';
+
+  @override
   String unitMeters(String value) {
     return '$value meters';
   }
@@ -894,7 +1056,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get enrollUrlErrorInvalid =>
-      'That doesn\'t look like a valid enrollment URL — it should start with https://';
+      'That doesn\'t look like a valid enrollment URL. It should start with https://';
 
   @override
   String get qrScanHint => 'Point your camera at the QR code provided by IT.';
@@ -923,7 +1085,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get handoffStep3 =>
-      'Open the app from your work profile — it enrols and signs you in automatically.';
+      'Open the app from your work profile. It enrols and signs you in automatically.';
 
   @override
   String get handoffOpenSetup => 'Open Android setup';
@@ -1059,7 +1221,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get launcherWebKioskPlaceholder =>
-      'Web kiosk placeholder — the native build will embed a WebView here.';
+      'Web kiosk placeholder. The native build will embed a WebView here.';
 
   @override
   String get launcherSingleAppMode => 'Single-app mode';
@@ -1069,7 +1231,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String launcherDeviceLockedWithOrg(String organization) {
-    return '$organization — device locked';
+    return '$organization · device locked';
   }
 
   @override
@@ -1107,7 +1269,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get launcherIncorrectPasscode => 'Incorrect passcode';
 
   @override
-  String get launcherTooManyAttempts => 'Too many attempts — try again shortly';
+  String get launcherTooManyAttempts => 'Too many attempts. Try again shortly';
 
   @override
   String get launcherBatteryUnknown => 'Battery level unknown';

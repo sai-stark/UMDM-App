@@ -90,6 +90,75 @@
         android:restrictionType="integer"
         android:defaultValue="0" />
 
+    <!--
+        ═══════════════════════════════════════════════════════════════════
+        Time source
+        ═══════════════════════════════════════════════════════════════════
+        A DPoP proof is refused when its "iat" falls outside the server's
+        acceptance window, so the app resolves the true time before signing
+        anything, from the first source that answers:
+
+            1. NTP            — the servers below, queried in order
+            2. Time endpoint  — {base_url} + Time API Path
+            3. Device clock   — used unverified, and logged as such
+
+        NTP servers to query, comma-separated, tried in order. Equivalent to
+        "ntpdate -qu <host>": a query only, from an unprivileged port. Clear
+        this (set it to an empty string) on a network that blocks outbound
+        UDP/123 — the app then goes straight to the time endpoint instead of
+        waiting out a timeout on every sync.
+    -->
+    <restriction
+        android:key="ntp_server"
+        android:title="NTP Server(s)"
+        android:restrictionType="string"
+        android:defaultValue="ntp.cdotb.ernet.in" />
+
+    <!-- Budget for one NTP exchange, DNS included, in seconds [1–30] -->
+    <restriction
+        android:key="ntp_timeout_sec"
+        android:title="NTP Timeout (seconds)"
+        android:restrictionType="integer"
+        android:defaultValue="5" />
+
+    <!--
+        Path of the time endpoint, appended to the base URL. It reports
+        Keycloak's own clock — the one that judges every DPoP proof — as
+        {"serverTimeEpochMillis": ...}. Used only when no NTP server answers.
+        Leave empty to skip it, leaving the device clock as the last resort.
+    -->
+    <restriction
+        android:key="time_api_path"
+        android:title="Time API Path"
+        android:restrictionType="string"
+        android:defaultValue="/api/admin/keycloak/time" />
+
+    <!--
+        Full URL of the time endpoint. Overrides Time API Path entirely, so the
+        endpoint can live on a different host or base path than the backend —
+        Keycloak itself is served from /haami, not /uemb. Leave empty to build
+        the URL from the base URL and the path above instead.
+
+        Must be an absolute http/https URL; anything else is ignored and the
+        path above is used, so a typo cannot silently switch clock sync off.
+    -->
+    <restriction
+        android:key="time_api_url"
+        android:title="Time API URL (full override)"
+        android:restrictionType="string"
+        android:defaultValue="" />
+
+    <!--
+        Timeout for the time endpoint, in seconds [5-60]. Leave at 0 to use the
+        general HTTP Timeout. Worth raising only if the endpoint sits behind a
+        slower path than the rest of the API.
+    -->
+    <restriction
+        android:key="time_api_timeout_sec"
+        android:title="Time API Timeout (seconds)"
+        android:restrictionType="integer"
+        android:defaultValue="0" />
+
     <!-- Auto-refresh polling interval in seconds [10–300] -->
     <restriction
         android:key="polling_interval_sec"
@@ -138,6 +207,32 @@
         android:title="Enable Debug Mode"
         android:restrictionType="bool"
         android:defaultValue="false" />
+
+    <!--
+        GPS spoof handling. By default a fix is refused only when spoofing is
+        observed in use (mock provider flag, an active mock location app, or an
+        impossible jump between fixes). Turn this on to also refuse fixes from
+        devices that merely have spoofing software installed — stricter, but a
+        device with an unused fake-GPS app will then report no location at all
+        until it is removed.
+    -->
+    <restriction
+        android:key="strict_spoof_blocking"
+        android:title="Strict GPS Spoof Blocking"
+        android:restrictionType="bool"
+        android:defaultValue="false" />
+
+    <!--
+        Additional GPS spoofing app package names, comma-separated. These are
+        added to the app's built-in watchlist, never replace it, so a new
+        spoofing app can be covered without an app update.
+        e.g. com.example.fakegps,com.example.mocklocation
+    -->
+    <restriction
+        android:key="spoof_app_packages"
+        android:title="Extra GPS Spoofing Packages"
+        android:restrictionType="string"
+        android:defaultValue="" />
 
     <!-- ═══════════════════════════════════════════════════════════════════ -->
     <!-- Silent Enrollment Identity                                          -->
