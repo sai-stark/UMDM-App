@@ -132,7 +132,7 @@ class UembApiClient {
 
   // ── internals ──────────────────────────────────────────────────────────────
 
-  Future<void> _delete(String path) async {
+  Future<void> _delete(String path, {bool retried = false}) async {
     // Same two pre-flight guards the reads use — see [_getJson]. Worth even
     // more here: a DELETE that dies on a connect timeout leaves the user unsure
     // whether the device was unenrolled or not.
@@ -158,13 +158,34 @@ class UembApiClient {
       }
       debugPrint('[UembApi] ✔ DELETE $path → $code');
     } on DioException catch (e) {
+      if (await _recoverSession(e, retried: retried)) {
+        return _delete(path, retried: true);
+      }
       throw await translateDioError(e);
     }
+  }
+
+  /// True when [e] is the server saying the access token is no longer good
+  /// *and* a new session was obtained, so the call is worth making again.
+  ///
+  /// Deliberately narrow. A 401 carrying a DPoP proof challenge belongs to the
+  /// interceptor, which re-signs and retries on its own; re-minting the session
+  /// for one would spend a handoff on something a new token cannot fix. And a
+  /// call that has already been retried once is not retried again — a second
+  /// 401 on a fresh token is telling us something else.
+  Future<bool> _recoverSession(DioException e, {required bool retried}) async {
+    final response = e.response;
+    if (retried || response == null || response.statusCode != 401) return false;
+    if (PayloadService.isProofChallenge(response)) return false;
+
+    debugPrint('[UembApi] ↻ 401 — re-establishing the session and retrying once.');
+    return PayloadService(config).ensureSession(force: true);
   }
 
   Future<Object?> _getJson(
     String path, {
     Map<String, dynamic>? query,
+    bool retried = false,
   }) async {
     // Asked before the token check: with no network path there was never going
     // to be a handshake either, so "you're offline" is the honest reason for
@@ -205,6 +226,9 @@ class UembApiClient {
       }
       return response.data;
     } on DioException catch (e) {
+      if (await _recoverSession(e, retried: retried)) {
+        return _getJson(path, query: query, retried: true);
+      }
       throw await translateDioError(e);
     }
   }

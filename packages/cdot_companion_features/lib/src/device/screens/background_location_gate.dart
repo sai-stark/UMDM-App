@@ -173,51 +173,53 @@ class _GateScreen extends StatelessWidget {
     return AppScaffold(
       // No app bar and no back affordance: this is a requirement of being
       // enrolled, not a step the reader can decline and carry on past.
-      body: Center(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(AppSpacing.xl),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 480),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Icon(
-                  Icons.my_location_outlined,
-                  size: 48,
-                  color: theme.colorScheme.primary,
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.lg),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // Top-anchored, matching the enrollment flow's icon+heading
+              // vocabulary — not dead-centered in the middle of the screen.
+              const SizedBox(height: AppSpacing.lg),
+              Icon(
+                Icons.my_location_outlined,
+                size: 48,
+                color: theme.colorScheme.primary,
+              ),
+              const SizedBox(height: AppSpacing.md),
+              Text(
+                title,
+                style: theme.textTheme.headlineSmall
+                    ?.copyWith(fontWeight: FontWeight.w700),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                body,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
                 ),
-                const SizedBox(height: AppSpacing.xl),
-                Text(
-                  title,
-                  textAlign: TextAlign.center,
-                  style: theme.textTheme.headlineSmall,
+              ),
+
+              const Spacer(),
+
+              // Bottom-anchored in the thumb zone, matching every other
+              // primary action in the enrollment flow.
+              AppButton(
+                label: action,
+                loading: busy,
+                expand: true,
+                onPressed: busy ? null : () => onPressed(),
+              ),
+              const SizedBox(height: AppSpacing.md),
+              Text(
+                l10n.bgLocationWhyFooter,
+                textAlign: TextAlign.center,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
                 ),
-                const SizedBox(height: AppSpacing.sm),
-                Text(
-                  body,
-                  textAlign: TextAlign.center,
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.xl),
-                AppButton(
-                  label: action,
-                  loading: busy,
-                  expand: true,
-                  onPressed: busy ? null : () => onPressed(),
-                ),
-                const SizedBox(height: AppSpacing.md),
-                Text(
-                  l10n.bgLocationWhyFooter,
-                  textAlign: TextAlign.center,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),

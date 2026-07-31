@@ -63,16 +63,29 @@ DPoP Hardened Handoff — already called by `PayloadService.performHandoff()`.
 ### 🔲 `POST /api/v1/auth/refresh`
 Refresh an expired access token using the refresh token.
 
-**Request:**
-```json
-{ "refresh_token": "eyJhbGci..." }
-```
+**Request:** body `{ "refreshToken": "eyJhbGci...", "agentId": "uuid-v4" }`,
+plus a `DPoP` proof header signed over `POST <this URL>`. No `Authorization`
+header and no `ath` claim — the access token being replaced is the one that
+stopped being accepted, so the grant is proven by the keystore key, not by it.
 
-**Response:** Same shape as `/auth/login` response.
+**Response:** same shape as the handoff response — `accessToken`,
+`refreshToken`, `expiresIn`, `tokenType`, `dpopPublicKeyHash`. Fields the
+response omits keep the value the handoff established.
 
 **Notes:**
-- App must call this automatically when it receives a `401` on any request.
-- If refresh also fails → trigger session expiry flow (already wired via `PayloadService.onSessionExpired`).
+- **Client side is done and off by default.** `PayloadService._refreshSession()`
+  calls this whenever the held token has expired or the server refuses it with a
+  plain `401`, but only once an admin pushes the `agent_refresh_path` managed
+  config key. Empty (the default) means "no such endpoint", and the app
+  re-establishes with a full handoff instead. Ship the endpoint, push the path,
+  and refresh starts being used with no app update.
+- `dpopPublicKeyHash` is verified against the local keystore key before the
+  tokens are adopted, exactly as on the handoff — a mismatch discards them.
+- Answer `DPoP-Nonce` on a refusal if a nonce is required; the client re-signs
+  and retries once with it.
+- If refresh fails for any reason the client falls through to a full handoff,
+  and only if *that* fails does the session expiry flow trigger (already wired
+  via `PayloadService.onSessionExpired`).
 
 ---
 
@@ -410,7 +423,7 @@ IT admin calls this from the UEM console to generate a per-user enrollment link.
 |---|---|---|---|
 | 1 | `POST /api/v1/auth/login` | 🔲 Pending | 🔴 High |
 | 2 | `POST /api/v1/agent/handoff` | ✅ Done | — |
-| 3 | `POST /api/v1/auth/refresh` | 🔲 Pending | 🔴 High |
+| 3 | `POST /api/v1/auth/refresh` | 🔲 Pending (client ready, awaiting server) | 🔴 High |
 | 4 | `GET /api/v1/auth/validate` | 🔲 Pending | 🔴 High |
 | 5 | `POST /api/v1/enrollment/provision` | 🔲 Pending | 🔴 High |
 | 6 | AMAPI delegate scope grant | 🔲 Pending | 🔴 High |

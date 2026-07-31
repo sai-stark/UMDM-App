@@ -71,8 +71,22 @@ _Palette _palette(BuildContext context, DossierTone tone) {
   }
 }
 
-/// Title-cases a backend `SCREAMING_SNAKE` token for display.
+/// Title-cases a backend token for display. Handles `SCREAMING_SNAKE` (the
+/// Android Management API's enum values, e.g. `COMPANY_OWNED`) and
+/// `lowerCamelCase` (its JSON field names, e.g. `autoDateAndTimeZone`) alike —
+/// both appear as raw strings in the same API responses.
 String prettyToken(String raw) => raw
+    // Split camelCase boundaries into separate words before the snake-case
+    // split below, so "autoDateAndTimeZone" reaches it as "auto Date And Time
+    // Zone" rather than one unbroken run.
+    .replaceAllMapped(
+      RegExp(r'([a-z0-9])([A-Z])'),
+      (m) => '${m[1]} ${m[2]}',
+    )
+    .replaceAllMapped(
+      RegExp(r'([A-Z]+)([A-Z][a-z])'),
+      (m) => '${m[1]} ${m[2]}',
+    )
     .split(RegExp(r'[_\s]+'))
     .where((w) => w.isNotEmpty)
     .map((w) => w[0].toUpperCase() + w.substring(1).toLowerCase())

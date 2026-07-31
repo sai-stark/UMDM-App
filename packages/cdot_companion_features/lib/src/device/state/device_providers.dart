@@ -105,19 +105,24 @@ final clockSyncProvider = FutureProvider<TimeSyncResult>((ref) async {
   return ClockSyncService.ensureSynced(config);
 });
 
-/// One-shot post-enrollment agent handshake (Phases 3–5). Watched once the
-/// device is enrolled — it generates the hardware DPoP key, mints and publishes
-/// the `agentId` Keyed App State event, assembles the integrity payload and
-/// performs the hardened handoff, logging each phase under `[Handshake]`.
+/// The session every console call is made with. Watched once the device is
+/// enrolled; on the first run it generates the hardware DPoP key, mints and
+/// publishes the `agentId` Keyed App State event, assembles the integrity
+/// payload and performs the hardened handoff, logging each phase under
+/// `[Handshake]`.
 ///
-/// Idempotent: [PayloadService.performHandoff] reuses the existing keypair and
-/// no-ops while a handshake is already in flight.
+/// Cheap to re-watch, which matters because it is the root [retryDeviceData]
+/// invalidates: [PayloadService.ensureSession] hands back the token already in
+/// hand until it expires, so a pull-to-refresh re-fetches the data without
+/// re-running the handshake behind it. Only an expired or refused session costs
+/// a round trip — a refresh where the deployment has that endpoint, a full
+/// handoff otherwise.
 final agentHandshakeProvider = FutureProvider<bool>((ref) async {
   final config = await ref.watch(mdmConfigProvider.future);
   // The handoff's first proof is only accepted if its `iat` is close enough to
   // the server's clock, so the time chain has to have run before it is signed.
   await ref.watch(clockSyncProvider.future);
-  return PayloadService(config).performHandoff();
+  return PayloadService(config).ensureSession();
 });
 
 /// Ensures the background telemetry service is up, and relays managed-config

@@ -57,6 +57,18 @@
         android:defaultValue="/{platform}/devices/agent/telemetry" />
 
     <!--
+        Trades a refresh token for a new access token when the held one has
+        expired. Leave empty while the backend has no such endpoint: the app
+        then re-runs the full handoff instead, which is slower but always
+        available.
+    -->
+    <restriction
+        android:key="agent_refresh_path"
+        android:title="Agent Token Refresh Path"
+        android:restrictionType="string"
+        android:defaultValue="" />
+
+    <!--
         DPoP proof claims. htm/htu are pinned to the token endpoint because the
         server validates every proof against it regardless of the request being
         made. Set either to an empty string to have the proof carry the real

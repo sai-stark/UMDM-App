@@ -46,6 +46,10 @@ class AppConfig {
   final String agentHandoffPath;
   final String agentTelemetryPath;
 
+  /// Path of the token-refresh endpoint. Empty means the deployment has none,
+  /// and an expired session is re-established with a full handoff instead.
+  final String agentRefreshPath;
+
   // ── DPoP proof claims ─────────────────────────────────────────────────
   /// Pinned `htm`/`htu` claims. Null means "derive from the actual request".
   final String? dpopHtm;
@@ -122,6 +126,7 @@ class AppConfig {
     this.spoofAppPackages = const [],
     this.agentHandoffPath = AppConstants.agentHandoffPath,
     this.agentTelemetryPath = AppConstants.agentTelemetryPath,
+    this.agentRefreshPath = AppConstants.agentRefreshPath,
     this.dpopHtm = AppConstants.defaultDpopHtm,
     this.dpopHtu = AppConstants.defaultDpopHtu,
     this.incrementIat = AppConstants.defaultIncrementIat,
@@ -217,6 +222,8 @@ class AppConfig {
           AppConstants.agentHandoffPath,
       agentTelemetryPath: _nonEmpty(map['agent_telemetry_path'] as String?) ??
           AppConstants.agentTelemetryPath,
+      agentRefreshPath: _nonEmpty(map['agent_refresh_path'] as String?) ??
+          AppConstants.agentRefreshPath,
       dpopHtm: pinned('dpop_htm', AppConstants.defaultDpopHtm),
       dpopHtu: pinned('dpop_htu', AppConstants.defaultDpopHtu),
       incrementIat:
@@ -333,6 +340,11 @@ class AppConfig {
   /// `POST {base}/{platform}/device/agent/telemetry`
   String get agentTelemetryUrl => endpoint(agentTelemetryPath);
 
+  /// Where to trade a refresh token for a new access token, or null when the
+  /// deployment has no such endpoint — see [agentRefreshPath].
+  String? get agentRefreshUrl =>
+      agentRefreshPath.isEmpty ? null : endpoint(agentRefreshPath);
+
   /// The time endpoint to call — the clock DPoP proofs are judged against.
   ///
   /// Resolved in this order:
@@ -384,6 +396,10 @@ class AppConfig {
         ),
         MapEntry('agent_handoff_path', agentHandoffPath),
         MapEntry('agent_telemetry_path', agentTelemetryPath),
+        MapEntry(
+          'agent_refresh_path',
+          agentRefreshPath.isEmpty ? '(not set — full handoff instead)' : agentRefreshPath,
+        ),
         MapEntry('dpop_htm', dpopHtm ?? '(from request)'),
         MapEntry('dpop_htu', dpopHtu ?? '(from request)'),
         MapEntry('increment_iat', incrementIat.toString()),

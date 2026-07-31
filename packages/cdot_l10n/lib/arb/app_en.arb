@@ -211,7 +211,7 @@
   "@appsSectionWork": {
     "placeholders": { "count": { "type": "int" } }
   },
-  "appsWorkCaption": "Pushed by your organisation's profile.",
+  "appsWorkCaption": "Pushed by your organisation's profile. Tap an app to install or open it.",
   "appsSectionUnsynced": "Not synced · {count}",
   "@appsSectionUnsynced": {
     "placeholders": { "count": { "type": "int" } }
@@ -230,6 +230,13 @@
   "appsTagNotOnDevice": "Not on device",
   "appsTagSystem": "System",
   "appsTagDisabled": "Disabled",
+  "appsActionInstall": "Install",
+  "appsActionOpen": "Open",
+  "appsStoreUnavailable": "No app store is available on this device.",
+  "appsOpenUnavailable": "{app} cannot be opened from here.",
+  "@appsOpenUnavailable": {
+    "placeholders": { "app": { "type": "String" } }
+  },
   "appStateInstalled": "Installed",
   "appStateRemoved": "Removed",
   "appStateInstalling": "Installing",

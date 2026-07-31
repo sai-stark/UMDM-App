@@ -70,6 +70,19 @@ final _profile = AndroidProfile.fromJson(const {
   ],
 });
 
+/// A profile whose single app policy forbids the package outright.
+final _blockedProfile = AndroidProfile.fromJson(const {
+  'id': 'p2',
+  'name': 'Blocked',
+  'applicationPolicies': [
+    {
+      'applicationName': 'Games',
+      'packageName': 'com.example.games',
+      'installType': 'BLOCKED',
+    },
+  ],
+});
+
 /// The handset: knows about UMDM and Phone Services, plus a camera app the
 /// console has never seen.
 final _installed = <InstalledApp>[
@@ -187,6 +200,57 @@ void main() {
       expect(view.unsynced.map((a) => a.packageName), ['com.example.camera']);
     });
 
+    test('reads work app state from the handset, not from the policy',
+        () async {
+      final container = ProviderContainer(overrides: _overrides());
+      addTearDown(container.dispose);
+
+      final view = await container.read(appsViewProvider.future);
+      final byPackage = {for (final w in view.work) w.packageName: w};
+
+      final umdm = byPackage['com.cdotb.umdm.companion']!;
+      expect(umdm.status, WorkAppStatus.installed);
+      expect(umdm.isRequired, isTrue);
+      // Installed and launchable: opening it is the offer, not installing it.
+      expect(umdm.canOpen, isTrue);
+      expect(umdm.canInstall, isFalse);
+
+      // INSTALL_REMOVABLE, but the package never landed. What the profile
+      // intended does not make it installed.
+      final paytm = byPackage['com.paytm.business']!;
+      expect(paytm.status, WorkAppStatus.available);
+      expect(paytm.canInstall, isTrue);
+      expect(paytm.canOpen, isFalse);
+    });
+
+    test('offers nothing for a blocked app, whatever the device reports',
+        () async {
+      final container = ProviderContainer(
+        overrides: _overrides(profile: _blockedProfile),
+      );
+      addTearDown(container.dispose);
+
+      final view = await container.read(appsViewProvider.future);
+
+      expect(view.work.single.status, WorkAppStatus.blocked);
+      expect(view.work.single.canInstall, isFalse);
+      expect(view.work.single.canOpen, isFalse);
+    });
+
+    test('offers no install when the platform cannot say what is installed',
+        () async {
+      final container =
+          ProviderContainer(overrides: _overrides(installed: const []));
+      addTearDown(container.dispose);
+
+      final view = await container.read(appsViewProvider.future);
+
+      expect(view.work.every((w) => w.status == WorkAppStatus.unknown), isTrue);
+      // A store handoff on a platform with no package manager would be a guess
+      // dressed as an action.
+      expect(view.work.every((w) => !w.canInstall && !w.canOpen), isTrue);
+    });
+
     test('drops work apps rather than the screen when no profile resolves',
         () async {
       final container = ProviderContainer(
@@ -293,6 +357,115 @@ void main() {
       // Camera, Notes, UMDM (inventory), Paytm + UMDM (work) — every row has a
       // tile whether or not the package manager could supply the real icon.
       expect(find.byType(AppIcon), findsNWidgets(5));
+    });
+
+    testWidgets('states what the handset holds, not what the policy asked for',
+        (tester) async {
+      await tester.pumpWidget(_wrap(const AppCatalogScreen(), _overrides()));
+      await tester.pumpAndSettle();
+
+      // Paytm's policy is INSTALL_REMOVABLE, but it is not on the device.
+      // Only the work section can say "Available"; inventory rows say
+      // Installed or Removed.
+      expect(find.text('Available'), findsOneWidget);
+      // Required, and present — stated once, beside the state that matters.
+      expect(find.text('Required'), findsOneWidget);
+    });
+  });
+
+  group('AppCatalogScreen · work app handoff', () {
+    const channel = MethodChannel('com.cdot.guard_device_track/installed_apps');
+
+    late List<MethodCall> calls;
+
+    /// Answers the inventory calls the screen makes anyway, and records the
+    /// handoffs. [storeOpened] / [appLaunched] are what the platform reports
+    /// back — false is a device with nowhere to send the request.
+    void mockChannel({bool storeOpened = true, bool appLaunched = true}) {
+      calls = <MethodCall>[];
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, (call) async {
+        calls.add(call);
+        return switch (call.method) {
+          'openStore' => storeOpened ? 'play' : null,
+          'launchApp' => appLaunched,
+          _ => null,
+        };
+      });
+    }
+
+    setUp(() {
+      TestWidgetsFlutterBinding.instance.platformDispatcher.views.first
+        ..physicalSize = const Size(1000, 3000)
+        ..devicePixelRatio = 1.0;
+      mockChannel();
+    });
+
+    tearDown(() {
+      TestWidgetsFlutterBinding.instance.platformDispatcher.views.first
+        ..resetPhysicalSize()
+        ..resetDevicePixelRatio();
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, null);
+    });
+
+    testWidgets('sends an available work app to the store', (tester) async {
+      await tester.pumpWidget(_wrap(const AppCatalogScreen(), _overrides()));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Paytm for Business'));
+      await tester.pumpAndSettle();
+
+      final handoff = calls.where((c) => c.method == 'openStore');
+      expect(handoff, hasLength(1));
+      expect(
+        (handoff.single.arguments as Map)['packageName'],
+        'com.paytm.business',
+      );
+    });
+
+    testWidgets('opens an installed work app instead of storefronting it',
+        (tester) async {
+      await tester.pumpWidget(_wrap(const AppCatalogScreen(), _overrides()));
+      await tester.pumpAndSettle();
+
+      // The work row, not the inventory row of the same name.
+      await tester.tap(find.text('UMDM').first);
+      await tester.pumpAndSettle();
+
+      expect(calls.where((c) => c.method == 'launchApp'), hasLength(1));
+      expect(calls.where((c) => c.method == 'openStore'), isEmpty);
+    });
+
+    testWidgets('says so when the device has no store to hand the app to',
+        (tester) async {
+      mockChannel(storeOpened: false);
+      await tester.pumpWidget(_wrap(const AppCatalogScreen(), _overrides()));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Paytm for Business'));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text('No app store is available on this device.'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('leaves inventory rows inert — only work apps act',
+        (tester) async {
+      await tester.pumpWidget(_wrap(const AppCatalogScreen(), _overrides()));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Notes'));
+      await tester.pumpAndSettle();
+
+      expect(
+        calls.where(
+          (c) => c.method == 'openStore' || c.method == 'launchApp',
+        ),
+        isEmpty,
+      );
     });
   });
 }

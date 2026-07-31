@@ -76,6 +76,46 @@ class InstalledAppsService {
     });
   }
 
+  /// Shows [packageName] in whichever store can install it — managed Google
+  /// Play first, then any other `market://` handler, then the web listing.
+  ///
+  /// Installation itself is never this app's job: it hands the package over and
+  /// the store takes it from there. False when the handset has no store at all,
+  /// or on a platform without the channel, so the caller can say so rather than
+  /// leave a tap that appears to do nothing.
+  Future<bool> openStore(String packageName) async {
+    try {
+      final target = await _channel.invokeMethod<String>(
+        'openStore',
+        {'packageName': packageName},
+      );
+      debugPrint('[InstalledApps] openStore($packageName) → ${target ?? 'none'}');
+      return target != null;
+    } on MissingPluginException {
+      return false;
+    } on PlatformException catch (e) {
+      debugPrint('[InstalledApps] openStore($packageName) failed: ${e.message}');
+      return false;
+    }
+  }
+
+  /// Opens an installed app. False when the package has no launcher activity,
+  /// which is a real answer for a background agent, not an error.
+  Future<bool> launchApp(String packageName) async {
+    try {
+      final ok = await _channel.invokeMethod<bool>(
+        'launchApp',
+        {'packageName': packageName},
+      );
+      return ok ?? false;
+    } on MissingPluginException {
+      return false;
+    } on PlatformException catch (e) {
+      debugPrint('[InstalledApps] launchApp($packageName) failed: ${e.message}');
+      return false;
+    }
+  }
+
   /// The icon for [packageName] if it has already been fetched, so a row can
   /// paint it on first frame with no flicker.
   Uint8List? cachedIcon(String packageName) => _iconCache[packageName];

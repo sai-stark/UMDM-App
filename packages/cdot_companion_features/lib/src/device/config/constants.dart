@@ -16,6 +16,16 @@ class AppConstants {
   /// (`agent_handoff_path` / `agent_telemetry_path`).
   static const String agentHandoffPath = '/{platform}/devices/agent/handoff';
   static const String agentTelemetryPath = '/{platform}/devices/agent/telemetry';
+
+  /// Trades a refresh token for a new access token, without the attestation
+  /// round trip the full handoff needs.
+  ///
+  /// Empty by default because this deployment has not shipped the endpoint yet
+  /// (`POST /auth/refresh`, still pending in the backend requirements). Until
+  /// an admin pushes `agent_refresh_path`, an expired session is re-established
+  /// with a full handoff instead — the same thing that happens when a refresh
+  /// is itself refused.
+  static const String agentRefreshPath = '';
   static const String deviceSummaryPath =
       '/{platform}/detailed-device-summary';
 

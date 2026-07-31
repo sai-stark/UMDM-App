@@ -56,6 +56,15 @@
             <data android:scheme="https" />
         </intent>
 
+        <!-- Work apps a profile marks AVAILABLE are installed from the store,
+             not from here. Resolving market:// by name is what lets the apps
+             screen hand a package to managed Google Play. -->
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="market" />
+        </intent>
+        <package android:name="com.android.vending" />
+
         <!-- Known GPS spoofing apps. Kept in sync with the default watchlist in
              location_spoof_detector.dart; the EMM can extend that list at
              runtime via the spoof_app_packages managed configuration, which

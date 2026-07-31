@@ -24,16 +24,45 @@ final installedAppsProvider = FutureProvider<List<InstalledApp>>((ref) async {
   return apps;
 });
 
-/// A policy-managed app, paired with whatever the console inventory knows about
-/// the same package.
+/// What a work app's row offers to do, once policy and the handset are read
+/// together. This is the device's truth, not the profile's intent: a
+/// FORCE_INSTALLED policy whose package never landed is [available], because
+/// installing it is the thing the person holding the phone can still do.
+enum WorkAppStatus {
+  /// On the handset now.
+  installed,
+
+  /// Not on the handset, and policy permits installing it from the store.
+  available,
+
+  /// Policy forbids it. Nothing to offer, and offering it would be a lie.
+  blocked,
+
+  /// The package manager could not be asked (no channel on this platform), so
+  /// presence is unknown. Never rendered as an absence.
+  unknown,
+}
+
+/// A policy-managed app, paired with whatever the console inventory and the
+/// handset each know about the same package.
 @immutable
 class WorkApp {
-  const WorkApp({required this.policy, this.inventory, this.installedLocally});
+  const WorkApp({
+    required this.policy,
+    this.inventory,
+    this.local,
+    this.installedLocally,
+  });
 
   final ApplicationPolicy policy;
 
   /// The console's inventory entry for this package, when it has one.
   final DeviceApplication? inventory;
+
+  /// The handset's own entry for this package, when it is installed here. What
+  /// makes "open it" answerable — only this side knows about launcher
+  /// activities.
+  final InstalledApp? local;
 
   /// Whether the device's package manager sees the package. Null when the
   /// device inventory is unavailable, which is different from "not installed"
@@ -47,6 +76,31 @@ class WorkApp {
     if (name != null && name.trim().isNotEmpty) return name;
     return packageName.isNotEmpty ? packageName : 'App';
   }
+
+  /// Policy pushed this one; the user cannot decline it.
+  bool get isRequired => policy.installType == 'FORCE_INSTALLED';
+
+  WorkAppStatus get status {
+    if (policy.installType == 'BLOCKED') return WorkAppStatus.blocked;
+    return switch (installedLocally) {
+      true => WorkAppStatus.installed,
+      false => WorkAppStatus.available,
+      null => WorkAppStatus.unknown,
+    };
+  }
+
+  /// True when the app is here and has something to open. A managed package
+  /// with no launcher activity is installed and un-openable, both at once.
+  bool get canOpen =>
+      status == WorkAppStatus.installed && (local?.launchable ?? false);
+
+  /// True when handing the package to a store is the useful thing to do.
+  ///
+  /// Deliberately false for [WorkAppStatus.unknown]: a platform that cannot
+  /// answer "is it installed" has no store to hand it to either, and an install
+  /// affordance next to a state nobody knows would be a guess.
+  bool get canInstall =>
+      packageName.isNotEmpty && status == WorkAppStatus.available;
 }
 
 /// Everything the apps screen renders, assembled from the three sources that
@@ -143,6 +197,7 @@ final appsViewProvider = FutureProvider<AppsView>((ref) async {
       WorkApp(
         policy: newestPolicy[pkg]!,
         inventory: inventoryByPackage[pkg],
+        local: localByPackage[pkg],
         installedLocally:
             deviceInventoryAvailable ? localByPackage.containsKey(pkg) : null,
       ),

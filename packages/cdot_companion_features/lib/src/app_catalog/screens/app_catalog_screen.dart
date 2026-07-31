@@ -18,6 +18,11 @@ import '../widgets/app_icon.dart';
 ///   2. **Not synced** — on the handset, not yet in the console inventory.
 ///   3. **All apps** — the console inventory, system packages folded away.
 ///
+/// Only the work section is actionable, because it is the only one where the
+/// user has a decision: an app the profile makes available but the handset does
+/// not have goes to the store, an installed one opens. The other two sections
+/// are inventory — reading them changes nothing.
+///
 /// Icons come from the device's own package manager; the console sends none.
 /// See [appsViewProvider] for how the three sources are reconciled.
 class AppCatalogScreen extends ConsumerStatefulWidget {
@@ -31,11 +36,36 @@ class AppCatalogScreen extends ConsumerStatefulWidget {
   ConsumerState<AppCatalogScreen> createState() => _AppCatalogScreenState();
 }
 
-class _AppCatalogScreenState extends ConsumerState<AppCatalogScreen> {
+class _AppCatalogScreenState extends ConsumerState<AppCatalogScreen>
+    with WidgetsBindingObserver {
   /// System packages are collapsed by default — 200-odd RROs and providers
   /// would bury the apps someone actually recognises. Never removed, though:
   /// the disclosure below puts every one of them a tap away.
   bool _showSystem = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  /// Coming back from the store is the one moment this screen is most likely to
+  /// be stale: an app the user just installed would otherwise keep reading
+  /// "Available" until they thought to pull down. Only the local half is
+  /// re-read — the console's inventory syncs on its own schedule and asking it
+  /// again here would not know any sooner.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && mounted) {
+      ref.invalidate(installedAppsProvider);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -250,7 +280,8 @@ class _Tag {
   final DossierTone tone;
 }
 
-/// Shared row skeleton: icon, name, technical line, one or two trailing tags.
+/// Shared row skeleton: icon, name, technical line, one or two trailing tags,
+/// and — on work rows only — an action affordance.
 class _AppRow extends StatelessWidget {
   const _AppRow({
     required this.packageName,
@@ -259,6 +290,9 @@ class _AppRow extends StatelessWidget {
     required this.tags,
     this.dimmed = false,
     this.inset = true,
+    this.onTap,
+    this.actionIcon,
+    this.actionLabel,
   });
 
   final String? packageName;
@@ -277,20 +311,29 @@ class _AppRow extends StatelessWidget {
   /// directly on the page keep the page's own margin instead.
   final bool inset;
 
+  /// What tapping the row does, when it does anything. Null leaves the row as
+  /// what most of this screen is: a record, not a control.
+  final VoidCallback? onTap;
+
+  /// Quiet glyph marking the row as actionable. Never the only signal — the
+  /// tag says which state the app is in, and [actionLabel] is what a screen
+  /// reader announces.
+  final IconData? actionIcon;
+
+  /// The verb, for the semantics announcement. Colour and glyph alone would
+  /// leave the action invisible to anyone not looking at it.
+  final String? actionLabel;
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    // One announcement per row, in reading order — name, identity, state. The
-    // children are excluded rather than merged so the mono line isn't read
-    // twice and the icon contributes nothing.
-    return Semantics(
-      container: true,
-      label: [
-        label,
-        detail,
-        ...tags.map((t) => t.label),
-      ].where((s) => s.isNotEmpty).join(', '),
-      excludeSemantics: true,
+    final interactive = onTap != null;
+
+    final content = ConstrainedBox(
+      // A control has to stay thumb-sized, even on a row whose text is short.
+      constraints: BoxConstraints(
+        minHeight: interactive ? AppSpacing.minTouchTarget : 0,
+      ),
       child: Padding(
         padding: EdgeInsets.symmetric(
           horizontal: inset ? AppSpacing.md : 0,
@@ -343,23 +386,66 @@ class _AppRow extends StatelessWidget {
                 ],
               ),
             ],
+            if (actionIcon != null) ...[
+              const SizedBox(width: AppSpacing.xs),
+              Icon(
+                actionIcon,
+                size: 20,
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ],
           ],
         ),
       ),
     );
+
+    // One announcement per row, in reading order — name, identity, state, and
+    // the verb when there is one. The children are excluded rather than merged
+    // so the mono line isn't read twice and the icon contributes nothing;
+    // excluding them also drops the gesture detector's own tap action, so an
+    // actionable row carries [onTap] on this node itself.
+    return Semantics(
+      container: true,
+      button: interactive,
+      onTap: onTap,
+      label: [
+        label,
+        detail,
+        ...tags.map((t) => t.label),
+        if (interactive && actionLabel != null) actionLabel!,
+      ].where((s) => s.isNotEmpty).join(', '),
+      excludeSemantics: true,
+      child: interactive
+          ? SpringScaleTap(onTap: onTap, scaleBound: 0.985, child: content)
+          : content,
+    );
   }
 }
 
-/// A profile-managed app: how IT deployed it, and whether it actually landed.
-class _WorkRow extends StatelessWidget {
+/// A profile-managed app, and the one thing the user can do about it.
+///
+/// The state tag reads from the handset, not from the policy: an app the
+/// profile calls INSTALL_REMOVABLE but that never landed is *Available*, not
+/// *Installed*, and tapping it goes to the store. Policy is a second tag only
+/// where it adds something the first does not — "Required", for an app the
+/// user cannot decline.
+class _WorkRow extends ConsumerWidget {
   const _WorkRow({required this.app});
   final WorkApp app;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
     final policy = app.policy;
-    final (label, tone) = _installTag(l10n, policy.installType);
+    final (stateLabel, stateTone) = _stateTag(l10n);
+
+    final (IconData?, String?) action = app.canOpen
+        ? (Icons.launch_rounded, l10n.appsActionOpen)
+        : app.canInstall
+            ? (Icons.download_rounded, l10n.appsActionInstall)
+            // Installed with no launcher activity, or blocked by policy: a
+            // record, with nothing honest to offer.
+            : (null, null);
 
     return _AppRow(
       packageName: app.packageName.isEmpty ? null : app.packageName,
@@ -369,16 +455,67 @@ class _WorkRow extends StatelessWidget {
         if (app.packageName.isNotEmpty) app.packageName,
       ].join('  ·  '),
       tags: [
-        _Tag(label, tone),
-        // Only ever stated when the device inventory could answer the
-        // question. Unknown stays unsaid.
-        if (app.installedLocally == false)
-          _Tag(l10n.appsTagNotOnDevice, DossierTone.warning),
+        _Tag(stateLabel, stateTone),
+        // A required app that is missing is the one case worth colouring:
+        // everything else here is just how the profile is written. Skipped when
+        // the state tag has already fallen back to stating the policy, which
+        // would otherwise say "Required" twice.
+        if (app.isRequired && app.status != WorkAppStatus.unknown)
+          _Tag(
+            l10n.installTypeRequired,
+            app.status == WorkAppStatus.available
+                ? DossierTone.warning
+                : DossierTone.info,
+          ),
       ],
+      actionIcon: action.$1,
+      actionLabel: action.$2,
+      onTap: action.$1 == null ? null : () => _act(context, ref),
     );
   }
 
-  (String, DossierTone) _installTag(AppLocalizations l10n, String? type) {
+  /// Installing is managed Google Play's job, and opening is the app's. Both
+  /// are handoffs: this screen only reports what came back when the handset had
+  /// nowhere to send the request.
+  Future<void> _act(BuildContext context, WidgetRef ref) async {
+    final l10n = context.l10n;
+    final messenger = ScaffoldMessenger.of(context);
+    final service = ref.read(installedAppsServiceProvider);
+
+    final ok = app.canOpen
+        ? await service.launchApp(app.packageName)
+        : await service.openStore(app.packageName);
+    if (ok) return;
+
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(
+          app.canOpen
+              ? l10n.appsOpenUnavailable(app.label)
+              : l10n.appsStoreUnavailable,
+        ),
+      ),
+    );
+  }
+
+  /// What the device says, with policy only breaking the tie it alone can:
+  /// BLOCKED is a policy fact no package manager can report.
+  (String, DossierTone) _stateTag(AppLocalizations l10n) {
+    switch (app.status) {
+      case WorkAppStatus.installed:
+        return (l10n.appStateInstalled, DossierTone.success);
+      case WorkAppStatus.available:
+        return (l10n.appStateAvailable, DossierTone.neutral);
+      case WorkAppStatus.blocked:
+        return (l10n.appStateBlocked, DossierTone.danger);
+      case WorkAppStatus.unknown:
+        // No package manager to ask. Fall back to stating the policy, which is
+        // the only thing actually known, rather than guessing at presence.
+        return _policyTag(l10n, app.policy.installType);
+    }
+  }
+
+  (String, DossierTone) _policyTag(AppLocalizations l10n, String? type) {
     switch (type) {
       case 'FORCE_INSTALLED':
         return (l10n.installTypeRequired, DossierTone.info);
@@ -386,8 +523,6 @@ class _WorkRow extends StatelessWidget {
         return (l10n.installTypeInstalled, DossierTone.success);
       case 'AVAILABLE':
         return (l10n.installTypeAvailable, DossierTone.neutral);
-      case 'BLOCKED':
-        return (l10n.installTypeBlocked, DossierTone.danger);
       case null:
         return (l10n.valueUnknown, DossierTone.neutral);
       default:

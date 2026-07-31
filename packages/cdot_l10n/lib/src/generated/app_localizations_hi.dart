@@ -513,7 +513,8 @@ class AppLocalizationsHi extends AppLocalizations {
   }
 
   @override
-  String get appsWorkCaption => 'आपके संगठन की प्रोफ़ाइल द्वारा भेजे गए।';
+  String get appsWorkCaption =>
+      'आपके संगठन की प्रोफ़ाइल द्वारा भेजे गए। इंस्टॉल करने या खोलने के लिए किसी ऐप पर टैप करें।';
 
   @override
   String appsSectionUnsynced(int count) {
@@ -554,6 +555,21 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get appsTagDisabled => 'निष्क्रिय';
+
+  @override
+  String get appsActionInstall => 'इंस्टॉल करें';
+
+  @override
+  String get appsActionOpen => 'खोलें';
+
+  @override
+  String get appsStoreUnavailable =>
+      'इस डिवाइस पर कोई ऐप स्टोर उपलब्ध नहीं है।';
+
+  @override
+  String appsOpenUnavailable(String app) {
+    return '$app को यहाँ से नहीं खोला जा सकता।';
+  }
 
   @override
   String get appStateInstalled => 'इंस्टॉल';

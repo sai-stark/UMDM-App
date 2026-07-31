@@ -1,5 +1,6 @@
 package com.cdotb.umdm.companion
 
+import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ApplicationInfo
@@ -8,6 +9,7 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
+import android.net.Uri
 import android.os.Build
 import android.util.Log
 import io.flutter.plugin.common.BinaryMessenger
@@ -29,9 +31,13 @@ import java.io.ByteArrayOutputStream
  * the channel before the first row paints. Dart asks for icons per package, as
  * rows scroll into view.
  *
- * Everything here is read-only. Package visibility is covered by the
- * QUERY_ALL_PACKAGES permission the manifest already declares for spoof
- * detection.
+ * The inventory calls are read-only. [openStore] and [launchApp] are the two
+ * exceptions: they hand a work app off to the store that can install it, or to
+ * the app itself. Neither installs anything here — installation stays with
+ * managed Google Play, which is the only component holding the entitlement.
+ *
+ * Package visibility is covered by the QUERY_ALL_PACKAGES permission the
+ * manifest already declares for spoof detection.
  */
 class InstalledAppsChannel(private val context: Context) : MethodChannel.MethodCallHandler {
 
@@ -41,6 +47,13 @@ class InstalledAppsChannel(private val context: Context) : MethodChannel.MethodC
 
         /** Longest edge of a returned icon, in pixels. */
         private const val ICON_PX = 96
+
+        /**
+         * Managed Google Play. On an Android Enterprise device this is the
+         * store that holds the work apps a profile marks AVAILABLE, so it is
+         * tried by name before any generic `market://` resolution.
+         */
+        private const val PLAY_STORE_PACKAGE = "com.android.vending"
 
         /** Registers the handler on [messenger]. */
         fun register(messenger: BinaryMessenger, context: Context) {
@@ -73,8 +86,82 @@ class InstalledAppsChannel(private val context: Context) : MethodChannel.MethodC
                 result.success(iconFor(packageName))
             }
 
+            // Hands a work app to the store that can install it. Returns which
+            // store took it ("play", "store", "web") or null when the handset
+            // has none, so Dart can say so instead of failing silently.
+            "openStore" -> {
+                val packageName = call.argument<String>("packageName")
+                if (packageName.isNullOrBlank()) {
+                    result.error("INVALID_ARG", "packageName is required", null)
+                    return
+                }
+                result.success(openStore(packageName))
+            }
+
+            // Opens an already-installed work app. False when the package has
+            // no launcher activity — a background agent, for instance, which
+            // there is genuinely nothing to open.
+            "launchApp" -> {
+                val packageName = call.argument<String>("packageName")
+                if (packageName.isNullOrBlank()) {
+                    result.error("INVALID_ARG", "packageName is required", null)
+                    return
+                }
+                result.success(launchApp(packageName))
+            }
+
             else -> result.notImplemented()
         }
+    }
+
+    /**
+     * Shows [packageName] in a store, most specific target first:
+     *
+     *  1. managed Google Play by name — the work catalogue lives there;
+     *  2. any other handler of `market://` — a private enterprise store;
+     *  3. the Play web listing, for a device with no store app at all.
+     *
+     * Returns the tag of whichever one accepted the intent, or null if none
+     * did.
+     */
+    private fun openStore(packageName: String): String? {
+        val market = Uri.parse("market://details?id=$packageName")
+
+        val play = Intent(Intent.ACTION_VIEW, market).setPackage(PLAY_STORE_PACKAGE)
+        if (start(play)) return "play"
+
+        if (start(Intent(Intent.ACTION_VIEW, market))) return "store"
+
+        val web = Intent(
+            Intent.ACTION_VIEW,
+            Uri.parse("https://play.google.com/store/apps/details?id=$packageName")
+        )
+        if (start(web)) return "web"
+
+        Log.w(TAG, "no store could show $packageName")
+        return null
+    }
+
+    /** Opens [packageName]'s launcher activity. False if it has none. */
+    private fun launchApp(packageName: String): Boolean {
+        val intent = context.packageManager.getLaunchIntentForPackage(packageName)
+            ?: return false
+        return start(intent)
+    }
+
+    /**
+     * Starts [intent] from a context that may not be an Activity (the channel
+     * is registered with the Activity today, but NEW_TASK keeps it correct if
+     * that ever changes), reporting whether anything could handle it.
+     */
+    private fun start(intent: Intent): Boolean = try {
+        context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        true
+    } catch (_: ActivityNotFoundException) {
+        false
+    } catch (e: Exception) {
+        Log.w(TAG, "startActivity failed: ${e.message}")
+        false
     }
 
     /** Every installed package, with the metadata the apps screen renders. */

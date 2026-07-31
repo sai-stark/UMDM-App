@@ -514,7 +514,8 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get appsWorkCaption => 'Pushed by your organisation\'s profile.';
+  String get appsWorkCaption =>
+      'Pushed by your organisation\'s profile. Tap an app to install or open it.';
 
   @override
   String appsSectionUnsynced(int count) {
@@ -555,6 +556,21 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get appsTagDisabled => 'Disabled';
+
+  @override
+  String get appsActionInstall => 'Install';
+
+  @override
+  String get appsActionOpen => 'Open';
+
+  @override
+  String get appsStoreUnavailable =>
+      'No app store is available on this device.';
+
+  @override
+  String appsOpenUnavailable(String app) {
+    return '$app cannot be opened from here.';
+  }
 
   @override
   String get appStateInstalled => 'Installed';

@@ -157,7 +157,9 @@ class _IssueList extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        details[i].settingName ?? context.l10n.specSetting,
+                        details[i].settingName == null
+                            ? context.l10n.specSetting
+                            : prettyToken(details[i].settingName!),
                         style: theme.textTheme.bodyLarge?.copyWith(
                           fontWeight: FontWeight.w600,
                         ),

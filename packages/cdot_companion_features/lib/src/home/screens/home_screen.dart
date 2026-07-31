@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+import '../../app_catalog/widgets/app_icon.dart';
 import '../../common/device_presentation.dart';
 import '../../common/error_presentation.dart';
 import '../../common/spoof_presentation.dart';
@@ -361,14 +362,22 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     }
 
     for (final issue in summary.nonCompliance) {
+      // Two "Applications" issues read as an identical, undifferentiated row
+      // without the package name — append it so each queue entry names the
+      // actual app the reader needs to deal with.
+      final reason = issue.nonComplianceReason == null
+          ? l10n.homeActionPolicyFallbackDetail
+          : prettyToken(issue.nonComplianceReason!);
+      final detail = [
+        reason,
+        if (issue.packageName != null) issue.packageName!,
+      ].join(' · ');
       actions.add(
         BriefingAction(
           title: issue.settingName == null
               ? l10n.homeActionPolicyFallbackTitle
               : prettyToken(issue.settingName!),
-          detail: issue.nonComplianceReason == null
-              ? l10n.homeActionPolicyFallbackDetail
-              : prettyToken(issue.nonComplianceReason!),
+          detail: detail,
           tone: compliant ? DossierTone.warning : DossierTone.danger,
           onTap: widget.onComplianceTap,
         ),
@@ -518,6 +527,9 @@ class _AppCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final name = app.applicationName ??
+        app.packageName ??
+        context.l10n.homeAppFallbackName;
     return DecoratedBox(
       decoration: BoxDecoration(
         color: theme.colorScheme.surface,
@@ -532,26 +544,15 @@ class _AppCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Container(
-              width: 40,
-              height: 40,
-              decoration: BoxDecoration(
-                color: AppColors.brandPrimary.withValues(alpha: 0.1),
-                borderRadius: AppRadii.mediumAll,
-              ),
-              child: const Icon(
-                Icons.android_rounded,
-                color: AppColors.brandPrimary,
-                size: 21,
-              ),
-            ),
+            // The handset's own launcher icon. The console never sends
+            // artwork, so this is the only honest picture of the app; a
+            // package the device doesn't have falls back to a monogram.
+            AppIcon(packageName: app.packageName, label: name),
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  app.applicationName ??
-                      app.packageName ??
-                      context.l10n.homeAppFallbackName,
+                  name,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.bodyMedium?.copyWith(

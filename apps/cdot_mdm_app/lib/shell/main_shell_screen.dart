@@ -71,8 +71,12 @@ class MainShellScreen extends ConsumerWidget {
 
     return Scaffold(
       body: navigationShell,
+      // Docked to the top-right rather than floating over the bottom of the
+      // scrollable content every screen has there. `.miniEndTop` keeps both
+      // buttons small so they don't collide with a screen's own masthead.
+      floatingActionButtonLocation: FloatingActionButtonLocation.miniEndTop,
       floatingActionButton: showDebugLogs
-          ? Column(
+          ? Row(
               mainAxisSize: MainAxisSize.min,
               children: [
                 if (kDebugMode) ...[
@@ -96,9 +100,9 @@ class MainShellScreen extends ConsumerWidget {
                     },
                     child: const Icon(Icons.swap_horiz),
                   ),
-                  const SizedBox(height: AppSpacing.xs),
+                  const SizedBox(width: AppSpacing.xs),
                 ],
-                FloatingActionButton(
+                FloatingActionButton.small(
                   heroTag: 'debug-talker',
                   tooltip: 'Debug logs',
                   onPressed: () {

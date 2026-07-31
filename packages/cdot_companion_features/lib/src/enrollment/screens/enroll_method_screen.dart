@@ -25,121 +25,85 @@ class EnrollMethodScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final ThemeData theme = Theme.of(context);
     final l10n = context.l10n;
-    final top = MediaQuery.of(context).padding.top;
 
     return AppScaffold(
-      body: Column(
-        children: [
-          // ── Hero section ──────────────────────────────────────────────
-          Container(
-            width: double.infinity,
-            padding: EdgeInsets.fromLTRB(
-              AppSpacing.lg,
-              top + AppSpacing.lg,
-              AppSpacing.lg,
-              AppSpacing.xl,
-            ),
-            decoration: const BoxDecoration(
-              gradient: LinearGradient(
-                colors: [Color(0xFF1E1B4B), Color(0xFF312E81)],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
+      body: SafeArea(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            // ── Heading — same icon+title vocabulary as the URL entry and
+            // handoff screens later in this flow ──────────────────────────
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.lg,
+                AppSpacing.lg,
+                AppSpacing.lg,
+                0,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Icon(
+                    Icons.phonelink_setup_outlined,
+                    size: 48,
+                    color: AppColors.brandPrimary,
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  Text(
+                    l10n.enrollTitle,
+                    style: theme.textTheme.headlineSmall
+                        ?.copyWith(fontWeight: FontWeight.w700),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    l10n.enrollSubtitle,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
               ),
             ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // Back button
-                GestureDetector(
-                  onTap: () => Navigator.of(context).maybePop(),
-                  child: Container(
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.12),
-                      borderRadius: AppRadii.smallAll,
-                    ),
-                    child: const Icon(
-                      Icons.arrow_back,
-                      color: Colors.white,
-                      size: 20,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.lg),
 
-                // Icon
-                Container(
-                  width: 52,
-                  height: 52,
-                  decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.15),
-                    borderRadius: AppRadii.mediumAll,
+            // ── Method options ────────────────────────────────────────────
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.all(AppSpacing.lg),
+                children: [
+                  _MethodCard(
+                    icon: Icons.qr_code_scanner_rounded,
+                    title: l10n.enrollQrTitle,
+                    body: l10n.enrollQrBody,
+                    badge: l10n.enrollQrBadge,
+                    badgeColor: const Color(0xFF6366F1),
+                    onTap: () {
+                      ref.read(selectedEnrollmentMethodProvider.notifier)
+                          .state = EnrollmentType.qrCode;
+                      onMethodChosen(EnrollmentType.qrCode);
+                    },
                   ),
-                  child: const Icon(
-                    Icons.phonelink_setup_outlined,
-                    color: Colors.white,
-                    size: 26,
+                  const SizedBox(height: AppSpacing.md),
+                  _MethodCard(
+                    icon: Icons.link_rounded,
+                    title: l10n.enrollUrlOptionTitle,
+                    body: l10n.enrollUrlOptionBody,
+                    onTap: () {
+                      ref.read(selectedEnrollmentMethodProvider.notifier)
+                          .state = EnrollmentType.enrollmentToken;
+                      onMethodChosen(EnrollmentType.enrollmentToken);
+                    },
                   ),
-                ),
-                const SizedBox(height: AppSpacing.md),
 
-                Text(
-                  l10n.enrollTitle,
-                  style: theme.textTheme.headlineSmall?.copyWith(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  l10n.enrollSubtitle,
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: Colors.white70,
-                  ),
-                ),
-              ],
-            ),
-          ),
-
-          // ── Method options ────────────────────────────────────────────
-          Expanded(
-            child: ListView(
-              padding: const EdgeInsets.all(AppSpacing.lg),
-              children: [
-                const SizedBox(height: AppSpacing.sm),
-                _MethodCard(
-                  icon: Icons.qr_code_scanner_rounded,
-                  title: l10n.enrollQrTitle,
-                  body: l10n.enrollQrBody,
-                  badge: l10n.enrollQrBadge,
-                  badgeColor: const Color(0xFF6366F1),
-                  onTap: () {
-                    ref.read(selectedEnrollmentMethodProvider.notifier).state =
-                        EnrollmentType.qrCode;
-                    onMethodChosen(EnrollmentType.qrCode);
-                  },
-                ),
-                const SizedBox(height: AppSpacing.md),
-                _MethodCard(
-                  icon: Icons.link_rounded,
-                  title: l10n.enrollUrlOptionTitle,
-                  body: l10n.enrollUrlOptionBody,
-                  onTap: () {
-                    ref.read(selectedEnrollmentMethodProvider.notifier).state =
-                        EnrollmentType.enrollmentToken;
-                    onMethodChosen(EnrollmentType.enrollmentToken);
-                  },
-                ),
-
-                // ── Debug-only: bypass the real enrollment handoff ─────────
-                if (kDebugMode && onSkip != null) ...[
-                  const SizedBox(height: AppSpacing.xl),
-                  _SkipEnrollmentButton(onTap: onSkip!),
+                  // ── Debug-only: bypass the real enrollment handoff ───────
+                  if (kDebugMode && onSkip != null) ...[
+                    const SizedBox(height: AppSpacing.xl),
+                    _SkipEnrollmentButton(onTap: onSkip!),
+                  ],
                 ],
-              ],
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

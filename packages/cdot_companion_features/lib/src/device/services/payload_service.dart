@@ -38,16 +38,57 @@ class PayloadService {
   static String? _tokenType;
   static String? _dpopPublicKeyHash;
 
-  // Serialises overlapping handshake runs (e.g. startup bootstrap racing with
+  /// When the held access token stops being usable, measured against the device
+  /// clock from the moment the token arrived. Null when the server stated no
+  /// lifetime — then a 401 is the only honest signal that it has lapsed, and
+  /// inventing an expiry would only throw away a token that still works.
+  static DateTime? _expiresAt;
+
+  // Serialises overlapping session runs (e.g. startup bootstrap racing with
   // a lazy telemetry post that also needs a token). Late callers await the
   // run already under way instead of starting a second one — or, worse,
   // giving up and proceeding without a token.
-  static Future<bool>? _handoffInFlight;
+  static Future<bool>? _sessionInFlight;
 
   static String? get accessToken => _accessToken;
   static String? get refreshToken => _refreshToken;
   static bool get isSessionExpired => _sessionExpired;
   static DateTime? get lastRequestTime => _lastRequestTime;
+
+  /// When the held access token lapses, or null when none is held or the
+  /// server stated no lifetime.
+  static DateTime? get expiresAt => _accessToken == null ? null : _expiresAt;
+
+  /// Whether the token in hand can still be used.
+  ///
+  /// This is what keeps the handoff off the hot path. Establishing a session
+  /// costs a hardware signature, a Play Integrity round trip and a server-side
+  /// TTL the console starts on receipt; running one per screen refresh spends
+  /// all of that to arrive back at a token we were already holding.
+  static bool get hasLiveSession {
+    if (_accessToken == null || _sessionExpired) return false;
+    final expiry = _expiresAt;
+    return expiry == null || DateTime.now().isBefore(expiry);
+  }
+
+  /// What is left of the current token's life. Null when nothing is held, or
+  /// when the server stated no lifetime to count down from.
+  static Duration? get sessionRemaining {
+    final expiry = expiresAt;
+    if (expiry == null) return null;
+    final left = expiry.difference(DateTime.now());
+    return left.isNegative ? Duration.zero : left;
+  }
+
+  /// Re-establish this far ahead of the stated expiry, so a token cannot lapse
+  /// in the gap between the check here and the server reading it. Small in
+  /// absolute terms because these tokens are short-lived (two minutes in this
+  /// deployment), and never more than a quarter of the lifetime — a guard wider
+  /// than the token would make every session look expired on arrival.
+  static Duration _guardFor(int lifetimeSec) {
+    final quarter = lifetimeSec ~/ 4;
+    return Duration(seconds: quarter < 10 ? quarter : 10);
+  }
 
   /// Backend UUID of this device, as returned by the handoff. Null until the
   /// handshake completes; callers fall back to `AppConfig.deviceId`.
@@ -80,8 +121,244 @@ class PayloadService {
     _deviceId = null;
     _agentId = null;
     _expiresInSec = null;
+    _expiresAt = null;
     _tokenType = null;
     _dpopPublicKeyHash = null;
+  }
+
+  /// Establishes a usable session, doing the least that will produce one:
+  ///
+  ///   1. the token already held, while it has not expired — no request at all;
+  ///   2. the refresh endpoint, when the deployment has one and a refresh token
+  ///      is held;
+  ///   3. the full handoff.
+  ///
+  /// This is the only entry point callers should use. Every screen refresh, every
+  /// retry and every telemetry tick passes through here, and all but the first
+  /// of them should cost nothing.
+  ///
+  /// [force] skips step 1, for a caller the server has just told that the token
+  /// it holds is no longer accepted.
+  ///
+  /// Concurrency-safe: a second caller arriving mid-run joins the run already in
+  /// flight and gets its result, so nothing proceeds tokenless just because it
+  /// asked while the first was still going.
+  Future<bool> ensureSession({bool force = false}) {
+    if (!force && hasLiveSession) {
+      debugPrint('[Session] ✔ Reusing the access token already held '
+          '(${_remainingLabel()}) — no handoff needed.');
+      return Future<bool>.value(true);
+    }
+
+    final inFlight = _sessionInFlight;
+    if (inFlight != null) {
+      debugPrint('[Session] A session run is already in progress — awaiting it '
+          'instead of starting a second one.');
+      return inFlight;
+    }
+
+    final run = _establishSession(force: force);
+    _sessionInFlight = run;
+    // Cleared here rather than in a `finally` inside the run: `whenComplete`
+    // is always scheduled asynchronously, so it can never fire before the
+    // assignment above. The identity check keeps a finishing run from
+    // clearing a newer one.
+    run.whenComplete(() {
+      if (identical(_sessionInFlight, run)) _sessionInFlight = null;
+    });
+    return run;
+  }
+
+  Future<bool> _establishSession({required bool force}) async {
+    // Re-checked inside the run: two callers can both miss the fast path above
+    // before either of them starts, and the second must not spend a second
+    // handoff on a session the first just established.
+    if (!force && hasLiveSession) return true;
+
+    if (_accessToken != null) {
+      final why = _sessionExpired
+          ? 'was refused and the session marked expired'
+          : force
+              ? 'was rejected by the server'
+              : 'has expired (${_expiresInSec ?? "?"}s lifetime)';
+      debugPrint('[Session] Held token $why — re-establishing.');
+    }
+
+    if (await _refreshSession()) return true;
+    return _runHandoff();
+  }
+
+  static String _remainingLabel() {
+    final left = sessionRemaining;
+    if (left == null) return 'no stated lifetime';
+    return 'expires in ${left.inSeconds}s';
+  }
+
+  /// Trades the refresh token for a new access token, skipping the attestation
+  /// and key-publishing phases a full handoff needs.
+  ///
+  /// Returns false — quietly, and without disturbing what is held — whenever
+  /// refreshing is not on the table: no refresh token, no endpoint configured
+  /// (this deployment has not shipped one yet), or no network. The caller falls
+  /// through to the full handoff, which logs the real diagnosis.
+  Future<bool> _refreshSession() async {
+    final refreshToken = _refreshToken;
+    final url = config.agentRefreshUrl;
+    if (refreshToken == null || url == null) {
+      debugPrint('[Session] Refresh skipped — ${refreshToken == null ? "no refresh token held" : "no agent_refresh_path configured"}.');
+      return false;
+    }
+
+    if (!await ConnectivityService.instance.isOnline()) {
+      debugPrint('[Session] Refresh skipped — device is offline.');
+      return false;
+    }
+
+    try {
+      // The proof below is stamped with `iat`, judged against the server's
+      // clock. A no-op when the clock was resolved recently.
+      await ClockSyncService.ensureSynced(config);
+
+      final keystore = KeystoreService();
+      const keyAlias = AppConstants.dpopKeyAlias;
+      final jwk = await keystore.getPublicJwk(keyAlias);
+
+      final dio = Dio(
+        BaseOptions(
+          connectTimeout: config.httpTimeout,
+          receiveTimeout: config.httpTimeout,
+          // Read the server's own words on why it refused, as the handoff does.
+          validateStatus: (_) => true,
+        ),
+      )..interceptors.add(NetworkLogInterceptor());
+
+      // No `ath` claim: the access token being replaced is the one that stopped
+      // being accepted, and this grant is proven by the key, not by it.
+      Future<String> signProof({String? nonce}) => DpopProofBuilder(
+            keystore: keystore,
+            keyAlias: keyAlias,
+            htm: config.dpopHtm,
+            htu: config.dpopHtu,
+            incrementIat: config.incrementIat,
+            decrementIat: config.decrementIat,
+            onProofSigned: dpopProofLogger(
+              config,
+              tag: '[Session]',
+              request: 'POST $url',
+            ),
+          ).build(httpMethod: 'POST', uri: Uri.parse(url), nonce: nonce);
+
+      Future<Response<dynamic>> send(String proof) => dio.post<dynamic>(
+            url,
+            data: {'refreshToken': refreshToken, 'agentId': _agentId},
+            options: Options(headers: {'DPoP': proof}),
+          );
+
+      debugPrint('[Session] → POST $url (refresh grant)');
+      var response = await send(await signProof());
+
+      // One remediation round, for the nonce the server may only hand out on
+      // the first call to an endpoint it has not seen us at before.
+      final offered = response.headers.value('DPoP-Nonce');
+      if (!_isHandoffSuccess(response) && offered != null && offered.isNotEmpty) {
+        debugPrint('[Session] ↻ Refresh refused with HTTP ${response.statusCode} '
+            '— re-signing with the server nonce.');
+        response = await send(await signProof(nonce: offered));
+      }
+
+      if (!_isHandoffSuccess(response)) {
+        debugPrint('[Session] ⚠ Refresh refused with HTTP ${response.statusCode} '
+            '— falling back to a full handoff.');
+        return false;
+      }
+
+      if (!_adoptTokens(_asMap(response.data), jwk: jwk, source: 'refresh')) {
+        return false;
+      }
+      debugPrint('[Session] ✔ Access token refreshed without a handoff '
+          '(${_remainingLabel()}).');
+      return true;
+    } catch (e) {
+      debugPrint('[Session] ⚠ Refresh failed ($e) — falling back to a full handoff.');
+      return false;
+    }
+  }
+
+  /// Takes the tokens out of a handoff or refresh response, after checking they
+  /// are bound to the key sitting in this device's keystore.
+  ///
+  /// Returns false when that binding does not hold: tokens we could never prove
+  /// possession of, so starting a session on them would produce a run of 401s
+  /// with a worse explanation than refusing them here.
+  ///
+  /// Fields absent from a refresh response keep the value the handoff
+  /// established — a refresh restates the token, not the whole session.
+  static bool _adoptTokens(
+    Map<String, dynamic> data, {
+    required EcPublicJwk jwk,
+    required String source,
+  }) {
+    final keyHash = _str(data, 'dpopPublicKeyHash');
+    if (keyHash != null && !jwk.matchesThumbprint(keyHash)) {
+      debugPrint('[Session] ❌ dpopPublicKeyHash mismatch on $source — server '
+          'bound tokens to "$keyHash", local key is "${jwk.thumbprint}". '
+          'Discarding them (possible interception or key substitution).');
+      resetSession();
+      return false;
+    }
+
+    final access = _str(data, 'accessToken');
+    if (access == null) {
+      debugPrint('[Session] ❌ $source response carried no accessToken.');
+      return false;
+    }
+
+    _accessToken = access;
+    _refreshToken = _str(data, 'refreshToken') ?? _refreshToken;
+    _expiresInSec = (data['expiresIn'] as num?)?.toInt() ?? _expiresInSec;
+    _tokenType = _str(data, 'tokenType') ?? _tokenType ?? 'DPoP';
+    _dpopPublicKeyHash = keyHash ?? _dpopPublicKeyHash;
+    _deviceId = _str(data, 'deviceId') ?? _deviceId;
+    _sessionExpired = false;
+
+    _expiresAt = _expiryFor(_expiresInSec);
+    updateLastRequestTime();
+    return true;
+  }
+
+  /// When a token with [lifetimeSec] of life left stops being offered, counted
+  /// from now on the device clock.
+  ///
+  /// A duration is the same length in any frame, so this needs no agreement
+  /// with the server about what time it *is* — unlike the `iat` on a proof,
+  /// which does. Null when the server stated no lifetime.
+  static DateTime? _expiryFor(int? lifetimeSec) {
+    if (lifetimeSec == null || lifetimeSec <= 0) return null;
+    return DateTime.now()
+        .add(Duration(seconds: lifetimeSec) - _guardFor(lifetimeSec));
+  }
+
+  /// Installs a session without a network round trip. Tests only — it is the
+  /// only way to exercise the reuse and expiry rules without standing a handoff
+  /// server up. [expiresAt] overrides the expiry [expiresInSec] would imply, so
+  /// a test can hold a token that has already lapsed.
+  @visibleForTesting
+  static void debugSetSession({
+    required String accessToken,
+    String? refreshToken,
+    int? expiresInSec,
+    DateTime? expiresAt,
+    String? agentId,
+    String? deviceId,
+  }) {
+    _accessToken = accessToken;
+    _refreshToken = refreshToken;
+    _expiresInSec = expiresInSec;
+    _expiresAt = expiresAt ?? _expiryFor(expiresInSec);
+    _agentId = agentId;
+    _deviceId = deviceId;
+    _tokenType = 'DPoP';
+    _sessionExpired = false;
   }
 
   /// Runs the post-enrollment agent handshake — Phases 3 → 4 → 5 of the
@@ -96,27 +373,8 @@ class PayloadService {
   /// Each step is logged with a `[Handshake]` prefix so the whole sequence can
   /// be followed in `flutter logs` / logcat.
   ///
-  /// Concurrency-safe: a second caller arriving mid-handshake joins the run
-  /// already in flight and gets its result, so nothing proceeds tokenless just
-  /// because it asked while the first handshake was still going.
-  Future<bool> performHandoff() {
-    final inFlight = _handoffInFlight;
-    if (inFlight != null) {
-      debugPrint('[Handshake] Handoff already in progress — awaiting it instead of starting a second run.');
-      return inFlight;
-    }
-    final run = _runHandoff();
-    _handoffInFlight = run;
-    // Cleared here rather than in a `finally` inside the run: `whenComplete`
-    // is always scheduled asynchronously, so it can never fire before the
-    // assignment above. The identity check keeps a finishing run from
-    // clearing a newer one.
-    run.whenComplete(() {
-      if (identical(_handoffInFlight, run)) _handoffInFlight = null;
-    });
-    return run;
-  }
-
+  /// Not called directly — [ensureSession] runs this only once reusing and
+  /// refreshing have both been ruled out, and serialises overlapping runs.
   Future<bool> _runHandoff() async {
     final elapsed = Stopwatch()..start();
     String at() => '+${elapsed.elapsedMilliseconds}ms';
@@ -328,36 +586,26 @@ class PayloadService {
         final data = _asMap(response.data);
         final keyHash = _str(data, 'dpopPublicKeyHash');
 
-        // 5.2  Verify the binding before trusting the tokens. The server
-        //      reports the thumbprint of the key it bound them to; if that is
-        //      not the key sitting in our keystore, something between us
-        //      substituted its own — tokens we could never prove possession
-        //      of anyway. Refuse them rather than start a session on a
-        //      credential we cannot use.
-        if (keyHash != null && !jwk.matchesThumbprint(keyHash)) {
-          debugPrint('[Handshake] [Phase 5] ❌ dpopPublicKeyHash mismatch — '
-              'server bound tokens to "$keyHash", local key is "${jwk.thumbprint}". '
-              'Discarding tokens (possible interception or key substitution).');
-          resetSession();
-          return false;
-        }
-
-        _accessToken = _str(data, 'accessToken');
-        _refreshToken = _str(data, 'refreshToken');
-        _expiresInSec = (data['expiresIn'] as num?)?.toInt();
-        _tokenType = _str(data, 'tokenType') ?? 'DPoP';
-        _dpopPublicKeyHash = keyHash;
-        _deviceId = _str(data, 'deviceId');
+        // 5.2  The binding is verified inside [_adoptTokens]: the server
+        //      reports the thumbprint of the key it bound the tokens to, and if
+        //      that is not the key in our keystore something between us
+        //      substituted its own. Those tokens are refused rather than used
+        //      to start a session on a credential we could never prove
+        //      possession of.
+        //
+        //      A fresh handoff replaces the session outright, so nothing of the
+        //      old one is carried over into it.
+        resetSession();
+        if (!_adoptTokens(data, jwk: jwk, source: 'handoff')) return false;
         _agentId = agentId.id;
-        _sessionExpired = false;
-        updateLastRequestTime();
+
         debugPrint(
           keyHash != null
               ? '[Handshake] [Phase 5] ✔ Key binding verified — tokens bound to our keystore key.'
               : '[Handshake] [Phase 5] ⚠ Response carried no dpopPublicKeyHash — binding unverified.',
         );
         debugPrint('[Handshake] [Phase 5] ✔ Received $_tokenType-bound session tokens '
-            '(access+refresh, expiresIn=${_expiresInSec ?? "?"}s).');
+            '(access+refresh, expiresIn=${_expiresInSec ?? "?"}s, ${_remainingLabel()}).');
         // 5.3  The deviceId drives every subsequent UEM console call — the
         //      detailed device summary, and the profile id it carries.
         debugPrint(
@@ -403,6 +651,15 @@ class PayloadService {
         'WWW-Authenticate=${response.headers.value("www-authenticate") ?? "(none)"}');
     debugPrint('[Handshake] [Phase 5] ← body: ${jsonEncode(response.data)}');
   }
+
+  /// True when a refusal is about the *proof*, not the token.
+  ///
+  /// The distinction decides who handles it: a proof challenge belongs to the
+  /// DPoP interceptor, which re-signs and retries on its own, and re-minting
+  /// the session for one would spend a handoff on a problem a new token cannot
+  /// fix.
+  static bool isProofChallenge(Response<dynamic> response) =>
+      _proofChallenge(response) != null;
 
   /// The server's stated reason for refusing the proof, or null when the
   /// response is not a proof rejection. Keycloak answers `use_dpop_nonce` /
@@ -520,8 +777,10 @@ class PayloadService {
 
     // Establish the session first. Callers assemble their payload up front, so
     // at this point `agentId` may still be the null that `buildPayload` saw.
-    if (_accessToken == null) {
-      final success = await performHandoff();
+    // Costs nothing on the common path: the token from the last tick is reused
+    // until it actually expires.
+    if (!hasLiveSession) {
+      final success = await ensureSession();
       if (!success) {
         // Record the un-sent payload so it still shows up in the debug
         // Network Logs screen, flagged with why it never left the device.
@@ -539,6 +798,9 @@ class PayloadService {
         debugPrint('[PayloadService] ❌ Payload NOT sent: handoff failed (no access token).');
         return PostResult.configError;
       }
+    } else {
+      debugPrint('[PayloadService] Session in hand (${_remainingLabel()}) — '
+          'posting without a handoff.');
     }
 
     // Now that the handoff has run, re-read the identity it minted. This is a
@@ -595,6 +857,27 @@ class PayloadService {
     // headers that interceptor injects; mirrors the post into Network Logs.
     dio.interceptors.add(NetworkLogInterceptor());
 
+    // A 401 mid-loop means the token stopped being accepted — it lapsed early,
+    // or the server dropped the session. Worth exactly one recovery: a refresh
+    // if the deployment has an endpoint for it, a full handoff otherwise. A
+    // second 401 on a freshly minted token is not a token problem, and retrying
+    // it would only spend handoffs on a server that is refusing us for some
+    // other reason.
+    var recoveryTried = false;
+    Future<bool> recoverSession(Response<dynamic>? response) async {
+      if (recoveryTried) return false;
+      if (response != null && isProofChallenge(response)) return false;
+      recoveryTried = true;
+      debugPrint('[PayloadService] ↻ 401 — re-establishing the session, then '
+          'retrying this post once.');
+      final ok = await ensureSession(force: true);
+      // A full handoff mints a new agentId, and the body is re-encoded from
+      // this map on every attempt — so the retry must carry the new identity,
+      // not the one the refused post was keyed on.
+      if (ok) payload['agentId'] = _agentId;
+      return ok;
+    }
+
     // Each attempt is a distinct `dio.post`, so the NetworkLogInterceptor on
     // `dio` records each round trip in the Network Logs screen on its own.
     for (int attempt = 0; attempt <= config.retryCount; attempt++) {
@@ -615,6 +898,14 @@ class PayloadService {
         }
 
         if (response.statusCode == 401) {
+          // The recovery round is not charged as a retry: `attempt--` here and
+          // the loop's `attempt++` cancel out, so the post is made again with
+          // the new token and the configured retry budget is left intact. It
+          // can only happen once — `recoverSession` refuses a second time.
+          if (await recoverSession(response)) {
+            attempt--;
+            continue;
+          }
           _sessionExpired = true;
           onSessionExpired?.call();
           return PostResult.unauthorized;
@@ -631,6 +922,10 @@ class PayloadService {
         final statusCode = e.response?.statusCode;
 
         if (statusCode == 401) {
+          if (await recoverSession(e.response)) {
+            attempt--;
+            continue;
+          }
           _sessionExpired = true;
           debugPrint('[PayloadService] ❌ Telemetry rejected with 401 (Session expired!)');
           onSessionExpired?.call();

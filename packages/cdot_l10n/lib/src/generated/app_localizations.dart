@@ -983,7 +983,7 @@ abstract class AppLocalizations {
   /// No description provided for @appsWorkCaption.
   ///
   /// In en, this message translates to:
-  /// **'Pushed by your organisation\'s profile.'**
+  /// **'Pushed by your organisation\'s profile. Tap an app to install or open it.'**
   String get appsWorkCaption;
 
   /// No description provided for @appsSectionUnsynced.
@@ -1039,6 +1039,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Disabled'**
   String get appsTagDisabled;
+
+  /// No description provided for @appsActionInstall.
+  ///
+  /// In en, this message translates to:
+  /// **'Install'**
+  String get appsActionInstall;
+
+  /// No description provided for @appsActionOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Open'**
+  String get appsActionOpen;
+
+  /// No description provided for @appsStoreUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'No app store is available on this device.'**
+  String get appsStoreUnavailable;
+
+  /// No description provided for @appsOpenUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'{app} cannot be opened from here.'**
+  String appsOpenUnavailable(String app);
 
   /// No description provided for @appStateInstalled.
   ///
