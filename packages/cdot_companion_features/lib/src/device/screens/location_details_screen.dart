@@ -485,81 +485,75 @@ class _LocationDetailsScreenState extends ConsumerState<LocationDetailsScreen>
           ),
           const SizedBox(height: AppSpacing.md),
         ],
-        AppSectionHeader(label: l10n.locationSectionCoordinates),
-        AppCard(
-          child: Column(
-            children: [
-              AppListTile(
-                title: l10n.locationLatitude,
-                subtitle: geo != null ? '${geo.latitude}' : l10n.valueNone,
-                leading: const Icon(Icons.explore),
-              ),
-              AppListTile(
-                title: l10n.locationLongitude,
-                subtitle: geo != null ? '${geo.longitude}' : l10n.valueNone,
-                leading: const Icon(Icons.explore_outlined),
-              ),
-              // Accuracy is a diagnostic metric — debug builds only.
-              if (debugMode)
-                AppListTile(
-                  title: l10n.locationAccuracy,
-                  subtitle: geo != null
-                      ? l10n.unitMeters(
-                          geo.accuracy?.toStringAsFixed(1) ?? l10n.valueNone,
-                        )
-                      : l10n.valueNone,
-                  leading: const Icon(Icons.gps_fixed),
-                ),
-            ],
-          ),
-        ),
-        const SizedBox(height: AppSpacing.md),
-        AppSectionHeader(label: l10n.locationSectionAltitudeSpeed),
-        AppCard(
-          child: Column(
-            children: [
-              AppListTile(
-                title: l10n.locationAltitude,
-                subtitle: geo != null
+        // SpecList/SectionRule, not AppCard+AppListTile — these are readings,
+        // and every other Device screen speaks the same dossier vocabulary
+        // for readings. A plain leading Icon() with no tint tile was the one
+        // place in the Device tab that didn't.
+        SectionRule(index: 1, label: l10n.locationSectionCoordinates),
+        SpecList(
+          items: [
+            Spec(
+              l10n.locationLatitude,
+              geo != null ? '${geo.latitude}' : l10n.valueNone,
+              mono: geo != null,
+            ),
+            Spec(
+              l10n.locationLongitude,
+              geo != null ? '${geo.longitude}' : l10n.valueNone,
+              mono: geo != null,
+            ),
+            // Accuracy is a diagnostic metric — debug builds only.
+            if (debugMode)
+              Spec(
+                l10n.locationAccuracy,
+                geo != null
                     ? l10n.unitMeters(
-                        geo.altitude?.toStringAsFixed(1) ?? l10n.valueNone,
+                        geo.accuracy?.toStringAsFixed(1) ?? l10n.valueNone,
                       )
                     : l10n.valueNone,
-                leading: const Icon(Icons.height),
               ),
-              AppListTile(
-                title: l10n.locationSpeed,
-                subtitle: geo != null
-                    ? l10n.unitMetersPerSecond(
-                        geo.speed?.toStringAsFixed(1) ?? l10n.valueNone,
-                      )
-                    : l10n.valueNone,
-                leading: const Icon(Icons.speed),
-              ),
-            ],
-          ),
+          ],
+        ),
+        const SizedBox(height: AppSpacing.lg),
+        SectionRule(index: 2, label: l10n.locationSectionAltitudeSpeed),
+        SpecList(
+          items: [
+            Spec(
+              l10n.locationAltitude,
+              geo != null
+                  ? l10n.unitMeters(
+                      geo.altitude?.toStringAsFixed(1) ?? l10n.valueNone,
+                    )
+                  : l10n.valueNone,
+            ),
+            Spec(
+              l10n.locationSpeed,
+              geo != null
+                  ? l10n.unitMetersPerSecond(
+                      geo.speed?.toStringAsFixed(1) ?? l10n.valueNone,
+                    )
+                  : l10n.valueNone,
+            ),
+          ],
         ),
         if (geo != null) ...[
-          const SizedBox(height: AppSpacing.md),
-          AppCard(
-            child: AppListTile(
-              title: l10n.locationViewInMaps,
-              subtitle: l10n.locationViewInMapsSubtitle,
-              leading: const Icon(Icons.map_outlined),
-              trailing: const Icon(Icons.open_in_new),
-              onTap: () => _openInMaps(geo),
-            ),
+          const SizedBox(height: AppSpacing.lg),
+          DossierGroup(
+            children: [
+              DossierNavRow(
+                icon: Icons.map_outlined,
+                title: l10n.locationViewInMaps,
+                subtitle: l10n.locationViewInMapsSubtitle,
+                onTap: () => _openInMaps(geo),
+              ),
+            ],
           ),
         ],
         if (geo?.reversedAddress != null) ...[
-          const SizedBox(height: AppSpacing.md),
-          AppSectionHeader(label: l10n.locationSectionGeocoded),
-          AppCard(
-            child: AppListTile(
-              title: l10n.locationResolvedAddress,
-              subtitle: geo!.reversedAddress!,
-              leading: const Icon(Icons.home_outlined),
-            ),
+          const SizedBox(height: AppSpacing.lg),
+          SectionRule(index: 3, label: l10n.locationSectionGeocoded),
+          SpecList(
+            items: [Spec(l10n.locationResolvedAddress, geo!.reversedAddress!)],
           ),
         ],
       ],

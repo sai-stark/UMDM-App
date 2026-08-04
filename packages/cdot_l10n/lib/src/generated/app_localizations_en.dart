@@ -32,6 +32,23 @@ class AppLocalizationsEn extends AppLocalizations {
       'The management server didn\'t respond in time. Check your connection and try again.';
 
   @override
+  String get syncPendingTitle => 'Sync in progress';
+
+  @override
+  String get syncPendingMessage =>
+      'This device is still finishing its first sync with the management console. It usually takes about a minute. The app keeps checking on its own, so there is nothing you need to do.';
+
+  @override
+  String get syncPendingSlowTitle => 'Still syncing';
+
+  @override
+  String get syncPendingSlowMessage =>
+      'The first sync is taking longer than usual. The app is still checking. If it hasn\'t finished in a few minutes, contact your IT administrator.';
+
+  @override
+  String get actionCheckNow => 'Check now';
+
+  @override
   String get actionRetry => 'Retry';
 
   @override
@@ -383,6 +400,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get specManagement => 'Management';
+
+  @override
+  String get specManagementProfileOwnerHint =>
+      'Your organization manages a work profile on this device, not the whole device.';
+
+  @override
+  String get specManagementDeviceOwnerHint =>
+      'Your organization manages this entire device.';
 
   @override
   String get specPolicy => 'Policy';
@@ -1083,11 +1108,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get enrollQrBadge => 'Recommended';
 
   @override
-  String get enrollUrlOptionTitle => 'Enter enrollment URL';
+  String get enrollUrlOptionTitle => 'Enter code manually';
 
   @override
   String get enrollUrlOptionBody =>
-      'Type the enrollment URL sent to you by IT.';
+      'Type the enrollment link or token sent to you by IT.';
 
   @override
   String get enrollSkipDebug => 'Skip enrollment (debug)';
@@ -1096,14 +1121,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get enrollSkipDebugSemantic => 'Skip enrollment, debug only';
 
   @override
-  String get enrollUrlHeading => 'Enter enrollment URL';
+  String get enrollUrlHeading => 'Enter enrollment details';
 
   @override
   String get enrollUrlBody =>
-      'Paste the enrollment URL your IT team sent you. We\'ll hand it to Android to set up your secure work profile.';
+      'Paste the enrollment link or token your IT team sent you. We\'ll hand it to Android to set up your secure work profile.';
 
   @override
-  String get enrollUrlLabel => 'Enrollment URL';
+  String get enrollUrlLabel => 'Enrollment link or token';
 
   @override
   String get enrollUrlHint =>
@@ -1113,14 +1138,19 @@ class AppLocalizationsEn extends AppLocalizations {
   String get enrollUrlStart => 'Start enrollment';
 
   @override
-  String get enrollUrlErrorEmpty => 'Enter the enrollment URL provided by IT.';
+  String get enrollUrlErrorEmpty =>
+      'Enter the enrollment link or token provided by IT.';
 
   @override
   String get enrollUrlErrorInvalid =>
-      'That doesn\'t look like a valid enrollment URL. It should start with https://';
+      'That doesn\'t look like an enrollment link or token. Check the details IT sent you.';
 
   @override
   String get qrScanHint => 'Point your camera at the QR code provided by IT.';
+
+  @override
+  String get qrScanNotEnrollment =>
+      'That code isn\'t a device enrollment. Point the camera at the QR code IT sent you.';
 
   @override
   String get qrPermissionDenied =>
@@ -1134,7 +1164,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get handoffBody =>
-      'We handed your enrollment code to Android Device Policy, which will create your secure work profile.';
+      'We handed your enrollment code to Android, which will create your secure work profile and set up Android Device Policy.';
 
   @override
   String get handoffStep1 =>
@@ -1155,6 +1185,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get handoffOpening => 'Opening…';
 
   @override
+  String get handoffScannedTitle => 'Enrollment details';
+
+  @override
+  String get handoffTokenLabel => 'Enrollment token';
+
+  @override
+  String get handoffWifiLabel => 'Wi-Fi network';
+
+  @override
   String get handoffChooseAnother => 'Choose another method';
 
   @override
@@ -1162,7 +1201,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get handoffInvalidQr =>
-      'This QR is not a work-profile enrollment link. Fully-managed device codes can only be used during the Android setup wizard after a factory reset.';
+      'This isn\'t a work profile enrollment. Ask IT for the enrollment QR code, link or token.';
 
   @override
   String get handoffCouldNotOpen =>
@@ -1228,6 +1267,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get specAppPermissions => 'App permissions';
+
+  @override
+  String get specAppPermissionsHint =>
+      'Controls whether apps must ask before using things like your camera or location.';
 
   @override
   String get specScreenCapture => 'Screen capture';

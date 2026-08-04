@@ -140,6 +140,36 @@ abstract class AppLocalizations {
   /// **'The management server didn\'t respond in time. Check your connection and try again.'**
   String get errorTimeoutMessage;
 
+  /// Headline shown instead of an error while the management console is still registering this device, which it does on its own shortly after enrollment.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync in progress'**
+  String get syncPendingTitle;
+
+  /// Body for the first-sync waiting state. Must reassure rather than instruct: the app retries automatically.
+  ///
+  /// In en, this message translates to:
+  /// **'This device is still finishing its first sync with the management console. It usually takes about a minute. The app keeps checking on its own, so there is nothing you need to do.'**
+  String get syncPendingMessage;
+
+  /// Headline once the first sync has run past its usual minute and is still not complete.
+  ///
+  /// In en, this message translates to:
+  /// **'Still syncing'**
+  String get syncPendingSlowTitle;
+
+  /// Body once the first sync is overdue. Names the escalation path without declaring a failure.
+  ///
+  /// In en, this message translates to:
+  /// **'The first sync is taking longer than usual. The app is still checking. If it hasn\'t finished in a few minutes, contact your IT administrator.'**
+  String get syncPendingSlowMessage;
+
+  /// Optional button on the first-sync waiting state for a user who would rather retry immediately than wait for the next automatic check.
+  ///
+  /// In en, this message translates to:
+  /// **'Check now'**
+  String get actionCheckNow;
+
   /// No description provided for @actionRetry.
   ///
   /// In en, this message translates to:
@@ -757,6 +787,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Management'**
   String get specManagement;
+
+  /// No description provided for @specManagementProfileOwnerHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Your organization manages a work profile on this device, not the whole device.'**
+  String get specManagementProfileOwnerHint;
+
+  /// No description provided for @specManagementDeviceOwnerHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Your organization manages this entire device.'**
+  String get specManagementDeviceOwnerHint;
 
   /// No description provided for @specPolicy.
   ///
@@ -1943,13 +1985,13 @@ abstract class AppLocalizations {
   /// No description provided for @enrollUrlOptionTitle.
   ///
   /// In en, this message translates to:
-  /// **'Enter enrollment URL'**
+  /// **'Enter code manually'**
   String get enrollUrlOptionTitle;
 
   /// No description provided for @enrollUrlOptionBody.
   ///
   /// In en, this message translates to:
-  /// **'Type the enrollment URL sent to you by IT.'**
+  /// **'Type the enrollment link or token sent to you by IT.'**
   String get enrollUrlOptionBody;
 
   /// No description provided for @enrollSkipDebug.
@@ -1967,19 +2009,19 @@ abstract class AppLocalizations {
   /// No description provided for @enrollUrlHeading.
   ///
   /// In en, this message translates to:
-  /// **'Enter enrollment URL'**
+  /// **'Enter enrollment details'**
   String get enrollUrlHeading;
 
   /// No description provided for @enrollUrlBody.
   ///
   /// In en, this message translates to:
-  /// **'Paste the enrollment URL your IT team sent you. We\'ll hand it to Android to set up your secure work profile.'**
+  /// **'Paste the enrollment link or token your IT team sent you. We\'ll hand it to Android to set up your secure work profile.'**
   String get enrollUrlBody;
 
   /// No description provided for @enrollUrlLabel.
   ///
   /// In en, this message translates to:
-  /// **'Enrollment URL'**
+  /// **'Enrollment link or token'**
   String get enrollUrlLabel;
 
   /// No description provided for @enrollUrlHint.
@@ -1997,13 +2039,13 @@ abstract class AppLocalizations {
   /// No description provided for @enrollUrlErrorEmpty.
   ///
   /// In en, this message translates to:
-  /// **'Enter the enrollment URL provided by IT.'**
+  /// **'Enter the enrollment link or token provided by IT.'**
   String get enrollUrlErrorEmpty;
 
   /// No description provided for @enrollUrlErrorInvalid.
   ///
   /// In en, this message translates to:
-  /// **'That doesn\'t look like a valid enrollment URL. It should start with https://'**
+  /// **'That doesn\'t look like an enrollment link or token. Check the details IT sent you.'**
   String get enrollUrlErrorInvalid;
 
   /// No description provided for @qrScanHint.
@@ -2011,6 +2053,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Point your camera at the QR code provided by IT.'**
   String get qrScanHint;
+
+  /// No description provided for @qrScanNotEnrollment.
+  ///
+  /// In en, this message translates to:
+  /// **'That code isn\'t a device enrollment. Point the camera at the QR code IT sent you.'**
+  String get qrScanNotEnrollment;
 
   /// No description provided for @qrPermissionDenied.
   ///
@@ -2033,7 +2081,7 @@ abstract class AppLocalizations {
   /// No description provided for @handoffBody.
   ///
   /// In en, this message translates to:
-  /// **'We handed your enrollment code to Android Device Policy, which will create your secure work profile.'**
+  /// **'We handed your enrollment code to Android, which will create your secure work profile and set up Android Device Policy.'**
   String get handoffBody;
 
   /// No description provided for @handoffStep1.
@@ -2066,6 +2114,24 @@ abstract class AppLocalizations {
   /// **'Opening…'**
   String get handoffOpening;
 
+  /// No description provided for @handoffScannedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Enrollment details'**
+  String get handoffScannedTitle;
+
+  /// No description provided for @handoffTokenLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Enrollment token'**
+  String get handoffTokenLabel;
+
+  /// No description provided for @handoffWifiLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Wi-Fi network'**
+  String get handoffWifiLabel;
+
   /// No description provided for @handoffChooseAnother.
   ///
   /// In en, this message translates to:
@@ -2081,7 +2147,7 @@ abstract class AppLocalizations {
   /// No description provided for @handoffInvalidQr.
   ///
   /// In en, this message translates to:
-  /// **'This QR is not a work-profile enrollment link. Fully-managed device codes can only be used during the Android setup wizard after a factory reset.'**
+  /// **'This isn\'t a work profile enrollment. Ask IT for the enrollment QR code, link or token.'**
   String get handoffInvalidQr;
 
   /// No description provided for @handoffCouldNotOpen.
@@ -2179,6 +2245,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'App permissions'**
   String get specAppPermissions;
+
+  /// No description provided for @specAppPermissionsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Controls whether apps must ask before using things like your camera or location.'**
+  String get specAppPermissionsHint;
 
   /// No description provided for @specScreenCapture.
   ///

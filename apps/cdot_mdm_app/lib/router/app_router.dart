@@ -109,9 +109,9 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: RouteNames.enrollUrl,
         builder: (context, _) => EnrollUrlScreen(
-          onSubmit: (url) {
-            ref.read(enrollmentPayloadProvider.notifier).state = url;
-            // Hand the typed URL to Android Device Policy, same as a scanned QR.
+          onSubmit: (details) {
+            ref.read(enrollmentPayloadProvider.notifier).state = details;
+            // Same handoff as a scanned QR code.
             context.go(RouteNames.enrollHandoff);
           },
           onCancel: () => context.go(RouteNames.enrollMethod),
@@ -122,9 +122,9 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         builder: (context, _) => QrScanScreen(
           onScanned: (payload) {
             ref.read(enrollmentPayloadProvider.notifier).state = payload;
-            // The scanned QR is an Android Management API enrollment URL. An
-            // app can't enroll the device itself — hand the URL to Android
-            // Device Policy for real work-profile provisioning.
+            // Stored raw: the QR may be a provisioning bundle, an enrollment
+            // link or a bare token, and the handoff decides which route the
+            // platform can take from it. An app can't enroll the device itself.
             context.go(RouteNames.enrollHandoff);
           },
           onCancel: () => context.go(RouteNames.enrollMethod),

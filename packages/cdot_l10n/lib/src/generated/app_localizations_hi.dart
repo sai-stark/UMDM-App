@@ -32,6 +32,23 @@ class AppLocalizationsHi extends AppLocalizations {
       'प्रबंधन सर्वर ने समय पर उत्तर नहीं दिया। अपना कनेक्शन जाँचें और फिर से कोशिश करें।';
 
   @override
+  String get syncPendingTitle => 'सिंक जारी है';
+
+  @override
+  String get syncPendingMessage =>
+      'यह डिवाइस प्रबंधन कंसोल के साथ अपना पहला सिंक पूरा कर रहा है। इसमें आमतौर पर लगभग एक मिनट लगता है। ऐप अपने आप जाँचता रहेगा, आपको कुछ करने की ज़रूरत नहीं है।';
+
+  @override
+  String get syncPendingSlowTitle => 'सिंक अब भी जारी है';
+
+  @override
+  String get syncPendingSlowMessage =>
+      'पहले सिंक में सामान्य से अधिक समय लग रहा है। ऐप अब भी जाँच कर रहा है। यदि कुछ मिनटों में यह पूरा न हो, तो अपने आईटी प्रशासक से संपर्क करें।';
+
+  @override
+  String get actionCheckNow => 'अभी जाँचें';
+
+  @override
   String get actionRetry => 'पुनः प्रयास करें';
 
   @override
@@ -382,6 +399,14 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get specManagement => 'प्रबंधन';
+
+  @override
+  String get specManagementProfileOwnerHint =>
+      'आपका संगठन इस डिवाइस पर केवल एक वर्क प्रोफ़ाइल प्रबंधित करता है, पूरा डिवाइस नहीं।';
+
+  @override
+  String get specManagementDeviceOwnerHint =>
+      'आपका संगठन इस पूरे डिवाइस को प्रबंधित करता है।';
 
   @override
   String get specPolicy => 'नीति';
@@ -1083,10 +1108,11 @@ class AppLocalizationsHi extends AppLocalizations {
   String get enrollQrBadge => 'अनुशंसित';
 
   @override
-  String get enrollUrlOptionTitle => 'नामांकन URL दर्ज करें';
+  String get enrollUrlOptionTitle => 'कोड मैन्युअल रूप से दर्ज करें';
 
   @override
-  String get enrollUrlOptionBody => 'IT द्वारा भेजा गया नामांकन URL टाइप करें।';
+  String get enrollUrlOptionBody =>
+      'IT द्वारा भेजा गया नामांकन लिंक या टोकन टाइप करें।';
 
   @override
   String get enrollSkipDebug => 'नामांकन छोड़ें (डिबग)';
@@ -1095,14 +1121,14 @@ class AppLocalizationsHi extends AppLocalizations {
   String get enrollSkipDebugSemantic => 'नामांकन छोड़ें, केवल डिबग';
 
   @override
-  String get enrollUrlHeading => 'नामांकन URL दर्ज करें';
+  String get enrollUrlHeading => 'नामांकन विवरण दर्ज करें';
 
   @override
   String get enrollUrlBody =>
-      'आपकी IT टीम द्वारा भेजा गया नामांकन URL यहाँ पेस्ट करें। हम इसे Android को सौंपेंगे ताकि आपकी सुरक्षित कार्य प्रोफ़ाइल बन सके।';
+      'आपकी IT टीम द्वारा भेजा गया नामांकन लिंक या टोकन यहाँ पेस्ट करें। हम इसे Android को सौंपेंगे ताकि आपकी सुरक्षित कार्य प्रोफ़ाइल बन सके।';
 
   @override
-  String get enrollUrlLabel => 'नामांकन URL';
+  String get enrollUrlLabel => 'नामांकन लिंक या टोकन';
 
   @override
   String get enrollUrlHint =>
@@ -1112,15 +1138,20 @@ class AppLocalizationsHi extends AppLocalizations {
   String get enrollUrlStart => 'नामांकन शुरू करें';
 
   @override
-  String get enrollUrlErrorEmpty => 'IT द्वारा दिया गया नामांकन URL दर्ज करें।';
+  String get enrollUrlErrorEmpty =>
+      'IT द्वारा दिया गया नामांकन लिंक या टोकन दर्ज करें।';
 
   @override
   String get enrollUrlErrorInvalid =>
-      'यह मान्य नामांकन URL नहीं लगता। इसे https:// से शुरू होना चाहिए';
+      'यह नामांकन लिंक या टोकन नहीं लगता। IT द्वारा भेजे गए विवरण की जाँच करें।';
 
   @override
   String get qrScanHint =>
       'अपने कैमरे को IT द्वारा दिए गए QR कोड पर लक्षित करें।';
+
+  @override
+  String get qrScanNotEnrollment =>
+      'यह कोड डिवाइस नामांकन नहीं है। कैमरे को IT द्वारा भेजे गए QR कोड पर लक्षित करें।';
 
   @override
   String get qrPermissionDenied =>
@@ -1134,7 +1165,7 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get handoffBody =>
-      'हमने आपका नामांकन कोड Android Device Policy को सौंप दिया है, जो आपकी सुरक्षित कार्य प्रोफ़ाइल बनाएगा।';
+      'हमने आपका नामांकन कोड Android को सौंप दिया है, जो आपकी सुरक्षित कार्य प्रोफ़ाइल बनाएगा और Android Device Policy सेट अप करेगा।';
 
   @override
   String get handoffStep1 =>
@@ -1155,6 +1186,15 @@ class AppLocalizationsHi extends AppLocalizations {
   String get handoffOpening => 'खोला जा रहा है…';
 
   @override
+  String get handoffScannedTitle => 'नामांकन विवरण';
+
+  @override
+  String get handoffTokenLabel => 'नामांकन टोकन';
+
+  @override
+  String get handoffWifiLabel => 'वाई-फ़ाई नेटवर्क';
+
+  @override
   String get handoffChooseAnother => 'दूसरा तरीका चुनें';
 
   @override
@@ -1162,7 +1202,7 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get handoffInvalidQr =>
-      'यह QR कार्य-प्रोफ़ाइल नामांकन लिंक नहीं है। पूर्णतः प्रबंधित डिवाइस कोड केवल फ़ैक्टरी रीसेट के बाद Android सेटअप विज़ार्ड के दौरान ही उपयोग किए जा सकते हैं।';
+      'यह कार्य प्रोफ़ाइल नामांकन नहीं है। IT से नामांकन QR कोड, लिंक या टोकन माँगें।';
 
   @override
   String get handoffCouldNotOpen =>
@@ -1228,6 +1268,10 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get specAppPermissions => 'ऐप अनुमतियाँ';
+
+  @override
+  String get specAppPermissionsHint =>
+      'यह नियंत्रित करता है कि कैमरा या लोकेशन जैसी चीज़ों का उपयोग करने से पहले ऐप्स को अनुमति माँगनी होगी या नहीं।';
 
   @override
   String get specScreenCapture => 'स्क्रीन कैप्चर';

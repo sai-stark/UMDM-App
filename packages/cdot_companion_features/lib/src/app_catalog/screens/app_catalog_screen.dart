@@ -3,7 +3,7 @@ import 'package:cdot_l10n/cdot_l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../common/error_presentation.dart';
+import '../../common/widgets/async_body.dart';
 import '../../common/widgets/dossier.dart';
 import '../../device/state/device_summary_providers.dart';
 import '../models/device_application.dart';
@@ -82,18 +82,11 @@ class _AppCatalogScreenState extends ConsumerState<AppCatalogScreen>
           ref.invalidate(installedAppsProvider);
           await retryDeviceData(ref);
         },
-        child: viewAsync.when(
-          loading: () => AppLoadingView(
-            shape: LoadingShape.dossier,
-            semanticsLabel: l10n.commonLoading,
-          ),
-          error: (e, _) => ErrorPresentation.view(
-            l10n,
-            e,
-            fallbackTitle: l10n.appsErrorTitle,
-            onRetry: () => retryDeviceData(ref),
-          ),
-          data: _report,
+        child: AsyncBody<AppsView>(
+          value: viewAsync,
+          fallbackTitle: l10n.appsErrorTitle,
+          onRetry: () => retryDeviceData(ref),
+          builder: _report,
         ),
       ),
     );

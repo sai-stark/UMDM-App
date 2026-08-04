@@ -301,7 +301,11 @@ class UembApiClient {
 /// [toString] is the message verbatim (no exception-class prefix) because the
 /// error views render it straight to the user.
 class DeviceIdentityException implements Exception {
-  const DeviceIdentityException(this.title, this.message);
+  const DeviceIdentityException(
+    this.title,
+    this.message, {
+    this.pending = false,
+  });
 
   /// Short headline for the error view — a missing id is not a network fault,
   /// so screens show this instead of their generic "could not load" title.
@@ -309,12 +313,25 @@ class DeviceIdentityException implements Exception {
 
   final String message;
 
+  /// True when nothing is broken yet: the console simply has not finished
+  /// registering this device, which it does on its own within about a minute of
+  /// enrollment.
+  ///
+  /// It is the difference between a fault and a wait, and the two deserve
+  /// different screens. The first launch after enrollment reliably lands here,
+  /// so a red "could not load" is the first thing a new user would see on a
+  /// device that is working exactly as designed. Screens read this flag and
+  /// show the waiting state instead, which keeps retrying by itself. See
+  /// `ErrorPresentation.view`.
+  final bool pending;
+
   /// The device is not yet registered with the console.
   static const DeviceIdentityException noDeviceId = DeviceIdentityException(
     'Device not registered yet',
     "This device isn't registered with the management console yet. "
         'It registers automatically once enrollment finishes, pull to refresh '
         'in a moment, or contact your IT administrator if this keeps happening.',
+    pending: true,
   );
 
   /// No session token yet, so an authenticated call cannot be attempted.
@@ -323,9 +340,24 @@ class DeviceIdentityException implements Exception {
     "This device hasn't completed its secure handshake with the management "
         'server, so its details cannot be loaded yet. Pull to refresh to try '
         'again, or contact your IT administrator if this keeps happening.',
+    pending: true,
+  );
+
+  /// The console answered, and this device is not in the answer yet.
+  ///
+  /// Distinct from [noDeviceId]: an id *was* resolved, so the handoff worked;
+  /// the console's own record for it has simply not materialised. Same wait,
+  /// same automatic recovery.
+  static const DeviceIdentityException notListedYet = DeviceIdentityException(
+    'Device not listed yet',
+    'The management console has no record for this device yet. It appears '
+        'shortly after enrollment finishes.',
+    pending: true,
   );
 
   /// The device is known, but no management profile is attached to it.
+  ///
+  /// Not [pending]: this one waits on a person, not on a sync.
   static const DeviceIdentityException noProfileId = DeviceIdentityException(
     'No profile assigned',
     'No management profile is assigned to this device yet. '

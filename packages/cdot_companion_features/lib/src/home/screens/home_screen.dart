@@ -8,8 +8,8 @@ import 'package:intl/intl.dart';
 
 import '../../app_catalog/widgets/app_icon.dart';
 import '../../common/device_presentation.dart';
-import '../../common/error_presentation.dart';
 import '../../common/spoof_presentation.dart';
+import '../../common/widgets/async_body.dart';
 import '../../common/widgets/dossier.dart';
 import '../../device/models/device_summary.dart';
 import '../../device/services/location_spoof_detector.dart';
@@ -86,21 +86,15 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     return AppScaffold(
       body: RefreshIndicator(
         onRefresh: () => retryDeviceData(ref),
-        child: summaryAsync.when(
-          loading: () => AppLoadingView(
-            shape: LoadingShape.briefing,
-            semanticsLabel: l10n.commonLoading,
-          ),
-          // Framed by `AppPageState`, exactly as on every record screen. Home
-          // used to push this down by a fifth of the screen height, so the same
-          // "no internet" landed in a different place depending on the tab.
-          error: (e, _) => ErrorPresentation.view(
-            l10n,
-            e,
-            fallbackTitle: l10n.homeErrorTitle,
-            onRetry: () => retryDeviceData(ref),
-          ),
-          data: (summary) => _body(context, summary),
+        // Framed by `AppPageState`, exactly as on every record screen. Home
+        // used to push this down by a fifth of the screen height, so the same
+        // "no internet" landed in a different place depending on the tab.
+        child: AsyncBody<DeviceSummary>(
+          value: summaryAsync,
+          shape: LoadingShape.briefing,
+          fallbackTitle: l10n.homeErrorTitle,
+          onRetry: () => retryDeviceData(ref),
+          builder: (summary) => _body(context, summary),
         ),
       ),
     );
@@ -215,10 +209,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               onTap: widget.onOpenLocation,
             ),
             BriefingShortcut(
-              icon: Icons.support_agent_rounded,
-              label: l10n.homeShortcutSupport,
+              icon: Icons.grid_view_rounded,
+              label: l10n.navApps,
               tone: DossierTone.neutral,
-              onTap: widget.onReportIssue,
+              onTap: widget.onSeeAllApps,
             ),
           ],
         ),
@@ -343,6 +337,17 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final compliant = summary.policyCompliant ?? true;
     final actions = <BriefingAction>[];
 
+    // The management profile's app catalog carries a friendly name for every
+    // pushed work app, installed or not — the on-device installed-apps list
+    // doesn't, since a "not installed" issue is by definition missing from it.
+    final appNames = <String, String>{
+      for (final app
+          in ref.watch(deviceProfileProvider).valueOrNull?.applications ??
+              const <ApplicationPolicy>[])
+        if (app.packageName != null && app.applicationName != null)
+          app.packageName!: app.applicationName!,
+    };
+
     // First in the queue: while this holds, the device is not reporting a
     // location at all, which outranks anything else here.
     if (SpoofPresentation.isUserVisible(spoof)) {
@@ -370,7 +375,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           : prettyToken(issue.nonComplianceReason!);
       final detail = [
         reason,
-        if (issue.packageName != null) issue.packageName!,
+        if (issue.packageName != null)
+          appNames[issue.packageName!] ?? issue.packageName!,
       ].join(' · ');
       actions.add(
         BriefingAction(

@@ -85,6 +85,12 @@ class MainActivity : FlutterActivity() {
         // ── Installed apps — package manager inventory + launcher icons ───────
         InstalledAppsChannel.register(flutterEngine.dartExecutor.binaryMessenger, this)
 
+        // Work profile provisioning: enrollment QR to Android setup.
+        WorkProfileProvisioningChannel.register(
+            flutterEngine.dartExecutor.binaryMessenger,
+            this,
+        )
+
         // ── Delegate Config — read/write other apps' managed configs ──────────
         MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,

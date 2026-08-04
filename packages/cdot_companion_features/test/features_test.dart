@@ -30,7 +30,7 @@ void main() {
       _wrap(EnrollMethodScreen(onMethodChosen: (_) {})),
     );
     expect(find.text('Scan QR code'), findsOneWidget);
-    expect(find.text('Enter enrollment URL'), findsOneWidget);
+    expect(find.text('Enter code manually'), findsOneWidget);
     expect(find.text('Sign in with SSO'), findsNothing);
   });
 

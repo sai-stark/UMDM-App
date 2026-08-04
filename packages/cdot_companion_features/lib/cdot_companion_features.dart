@@ -4,14 +4,18 @@ library cdot_companion_features;
 
 // Shared presentation
 export 'src/common/error_presentation.dart';
+export 'src/common/widgets/async_body.dart';
 export 'src/common/widgets/dossier.dart';
+export 'src/common/widgets/sync_pending_view.dart';
 
 // Enrollment
 export 'src/enrollment/screens/qr_scan_screen.dart';
 export 'src/enrollment/screens/enroll_url_screen.dart';
 export 'src/enrollment/screens/enroll_handoff_screen.dart';
 export 'src/enrollment/screens/enroll_method_screen.dart';
+export 'src/enrollment/models/enrollment_payload.dart';
 export 'src/enrollment/services/silent_enrollment_service.dart';
+export 'src/enrollment/services/work_profile_provisioning_service.dart';
 export 'src/enrollment/state/enrollment_providers.dart';
 
 // Home

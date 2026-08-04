@@ -5,7 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../app_catalog/widgets/app_icon.dart';
-import '../../common/error_presentation.dart';
+import '../../common/widgets/async_body.dart';
 import '../../common/widgets/dossier.dart';
 import '../../device/state/device_summary_providers.dart';
 import '../models/android_profile.dart';
@@ -25,18 +25,11 @@ class ProfileDetailScreen extends ConsumerWidget {
       appBar: AppAppBar(title: l10n.profileTitle),
       body: RefreshIndicator(
         onRefresh: () => retryDeviceData(ref),
-        child: profileAsync.when(
-          loading: () => AppLoadingView(
-            shape: LoadingShape.dossier,
-            semanticsLabel: l10n.commonLoading,
-          ),
-          error: (e, _) => ErrorPresentation.view(
-            l10n,
-            e,
-            fallbackTitle: l10n.profileErrorTitle,
-            onRetry: () => retryDeviceData(ref),
-          ),
-          data: (p) => _Report(profile: p),
+        child: AsyncBody<AndroidProfile>(
+          value: profileAsync,
+          fallbackTitle: l10n.profileErrorTitle,
+          onRetry: () => retryDeviceData(ref),
+          builder: (p) => _Report(profile: p),
         ),
       ),
     );
@@ -114,6 +107,7 @@ class _Report extends StatelessWidget {
                   Spec(
                     l10n.specAppPermissions,
                     prettyToken(common.defaultAppPerms!),
+                    hint: l10n.specAppPermissionsHint,
                   ),
                 if (common.disableScreenCapture != null)
                   Spec(

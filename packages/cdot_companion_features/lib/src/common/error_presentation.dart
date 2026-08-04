@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../device/services/connectivity_service.dart';
 import '../device/services/uemb_api_client.dart';
+import 'widgets/sync_pending_view.dart';
 
 /// The two strings an [AppErrorView] needs, resolved from whatever a provider
 /// threw.
@@ -80,15 +81,29 @@ class ErrorPresentation {
     return ErrorPresentation(fallbackTitle, error.toString());
   }
 
-  /// The error view every data screen shows when its provider fails: resolved
-  /// copy plus a retry. Built here so the six `AsyncValue.error` branches stay
-  /// one line each and cannot drift apart.
-  static AppErrorView view(
+  /// True when [error] is the console still catching up rather than anything
+  /// being wrong, so the screen should wait it out instead of reporting a
+  /// failure. See [DeviceIdentityException.pending].
+  static bool isPendingSync(Object error) =>
+      error is DeviceIdentityException && error.pending;
+
+  /// The view every data screen shows when its provider fails: resolved copy
+  /// plus a retry. Built here so the six `AsyncValue.error` branches stay one
+  /// line each and cannot drift apart.
+  ///
+  /// A first sync that has not landed yet is not routed through the error copy
+  /// at all. It gets [SyncPendingView], which says so calmly and keeps retrying
+  /// on its own until the console answers.
+  static Widget view(
     AppLocalizations l10n,
     Object error, {
     required String fallbackTitle,
     required VoidCallback onRetry,
   }) {
+    if (isPendingSync(error)) {
+      return SyncPendingView(onRetry: onRetry);
+    }
+
     final copy = of(l10n, error, fallbackTitle);
     return AppErrorView(
       title: copy.title,

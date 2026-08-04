@@ -592,15 +592,13 @@ class _ShortcutTile extends StatelessWidget {
         onTap: shortcut.onTap,
         scaleBound: 0.97,
         child: Container(
+          // Unboxed — sits directly on the page rather than as its own card.
+          // Home already stacks the hero, Needs You group, and Work Apps as
+          // bordered blocks; a fourth repeats "identical card grid" and
+          // dilutes all of them equally instead of letting one lead. The
+          // tinted icon tile below still carries the tap affordance.
           constraints: const BoxConstraints(minHeight: 92),
-          decoration: BoxDecoration(
-            color: theme.colorScheme.surface,
-            borderRadius: AppRadii.cardAll,
-            border: Border.all(
-              color: theme.colorScheme.outline.withValues(alpha: 0.18),
-            ),
-          ),
-          padding: const EdgeInsets.all(AppSpacing.sm + 2),
+          padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm + 2),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisAlignment: MainAxisAlignment.spaceBetween,

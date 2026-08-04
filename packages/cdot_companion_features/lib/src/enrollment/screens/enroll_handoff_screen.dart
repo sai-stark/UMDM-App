@@ -3,24 +3,38 @@ import 'package:cdot_l10n/cdot_l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-/// Hands a scanned Android Management API enrollment URL off to the operating
-/// system so Google's **Android Device Policy** performs the real work-profile
-/// provisioning. A normal app cannot enroll the device itself — it can only
-/// launch the enrollment URL and let the OS take over. Once the work profile is
-/// created the managed app is reinstalled inside it and enrols silently via
+import '../models/enrollment_payload.dart';
+import '../services/work_profile_provisioning_service.dart';
+
+/// Turns a scanned or typed enrollment payload into a real work profile.
+///
+/// An app cannot enroll a device itself, so this screen hands the job to the
+/// platform by whichever route the payload supports:
+///
+///   1. **Direct**: when the QR carried the full provisioning bundle, Android's
+///      own work profile setup is started with the enrollment token in it.
+///   2. **Browser**: otherwise the enrollment URL is opened, and Google's page
+///      installs Android Device Policy, which picks the token up from there.
+///
+/// Both end in the same place: the work profile is created, the managed copy of
+/// this app is installed inside it, and that copy enrols silently from its
 /// managed configuration.
 class EnrollHandoffScreen extends StatefulWidget {
   const EnrollHandoffScreen({
     super.key,
     required this.payload,
     required this.onCancel,
+    this.provisioningService = const WorkProfileProvisioningService(),
   });
 
-  /// The decoded QR payload — expected to be an `https://…enroll?et=<token>` URL.
+  /// The raw decoded QR text, or the code the user typed.
   final String payload;
 
   /// Returns to the enrollment method picker.
   final VoidCallback onCancel;
+
+  /// Seam for tests; the default talks to the platform channel.
+  final WorkProfileProvisioningService provisioningService;
 
   @override
   State<EnrollHandoffScreen> createState() => _EnrollHandoffScreenState();
@@ -32,7 +46,7 @@ class EnrollHandoffScreen extends StatefulWidget {
 enum _HandoffError { notAnEnrollmentLink, couldNotOpen, launchThrew }
 
 class _EnrollHandoffScreenState extends State<EnrollHandoffScreen> {
-  Uri? _enrollUri;
+  EnrollmentPayload? _enrollment;
   _HandoffError? _error;
   String? _errorDetail;
   bool _launching = false;
@@ -40,29 +54,39 @@ class _EnrollHandoffScreenState extends State<EnrollHandoffScreen> {
   @override
   void initState() {
     super.initState();
-    final uri = Uri.tryParse(widget.payload.trim());
-    if (uri != null && (uri.scheme == 'http' || uri.scheme == 'https')) {
-      _enrollUri = uri;
-      WidgetsBinding.instance.addPostFrameCallback((_) => _launch());
-    } else {
+    final EnrollmentPayload? parsed =
+        EnrollmentPayload.tryParse(widget.payload);
+    if (parsed == null) {
       _error = _HandoffError.notAnEnrollmentLink;
+      return;
     }
+    _enrollment = parsed;
+    WidgetsBinding.instance.addPostFrameCallback((_) => _start());
   }
 
-  Future<void> _launch() async {
-    final uri = _enrollUri;
-    if (uri == null) return;
+  Future<void> _start() async {
+    final EnrollmentPayload? enrollment = _enrollment;
+    if (enrollment == null) return;
     setState(() {
       _launching = true;
       _error = null;
       _errorDetail = null;
     });
     try {
-      final ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
+      // Direct provisioning first, since it skips the browser entirely. It
+      // reports false rather than throwing when the device cannot take a work
+      // profile, which is exactly when the URL route is still worth trying.
+      final bool provisioned =
+          await widget.provisioningService.start(enrollment);
       if (!mounted) return;
-      if (!ok) {
-        setState(() => _error = _HandoffError.couldNotOpen);
-      }
+      if (provisioned) return;
+
+      final bool ok = await launchUrl(
+        enrollment.enrollmentUrl,
+        mode: LaunchMode.externalApplication,
+      );
+      if (!mounted) return;
+      if (!ok) setState(() => _error = _HandoffError.couldNotOpen);
     } catch (e) {
       if (!mounted) return;
       setState(() {
@@ -86,7 +110,8 @@ class _EnrollHandoffScreenState extends State<EnrollHandoffScreen> {
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
     final l10n = context.l10n;
-    final errorMessage = _errorMessage(l10n);
+    final String? errorMessage = _errorMessage(l10n);
+    final EnrollmentPayload? enrollment = _enrollment;
 
     return AppScaffold(
       body: SafeArea(
@@ -115,48 +140,61 @@ class _EnrollHandoffScreenState extends State<EnrollHandoffScreen> {
               ),
               const SizedBox(height: AppSpacing.xl),
 
-              const Icon(
-                Icons.admin_panel_settings_outlined,
-                size: 48,
-                color: AppColors.brandPrimary,
-              ),
-              const SizedBox(height: AppSpacing.md),
-              Text(
-                l10n.handoffHeading,
-                style: theme.textTheme.headlineSmall
-                    ?.copyWith(fontWeight: FontWeight.w700),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                l10n.handoffBody,
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
+              Expanded(
+                child: ListView(
+                  padding: EdgeInsets.zero,
+                  children: [
+                    const Icon(
+                      Icons.admin_panel_settings_outlined,
+                      size: 48,
+                      color: AppColors.brandPrimary,
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    Text(
+                      l10n.handoffHeading,
+                      style: theme.textTheme.headlineSmall
+                          ?.copyWith(fontWeight: FontWeight.w700),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      l10n.handoffBody,
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.xl),
+
+                    _Step(number: 1, text: l10n.handoffStep1),
+                    _Step(number: 2, text: l10n.handoffStep2),
+                    _Step(number: 3, text: l10n.handoffStep3),
+
+                    // What the code actually said, so the user can check it
+                    // against what IT told them before consenting. Only fields
+                    // the payload carried are shown.
+                    if (enrollment != null) ...[
+                      const SizedBox(height: AppSpacing.sm),
+                      _ScannedSummary(enrollment: enrollment),
+                    ],
+                  ],
                 ),
               ),
-              const SizedBox(height: AppSpacing.xl),
-
-              _Step(number: 1, text: l10n.handoffStep1),
-              _Step(number: 2, text: l10n.handoffStep2),
-              _Step(number: 3, text: l10n.handoffStep3),
-
-              const Spacer(),
 
               if (errorMessage != null) ...[
+                const SizedBox(height: AppSpacing.md),
                 AppErrorView(
                   title: l10n.handoffErrorTitle,
                   message: errorMessage,
                   retryLabel: l10n.actionTryAgain,
-                  onRetry: _enrollUri == null ? null : _launch,
+                  onRetry: enrollment == null ? null : _start,
                 ),
-                const SizedBox(height: AppSpacing.md),
               ],
+              const SizedBox(height: AppSpacing.md),
 
-              if (_enrollUri != null)
+              if (enrollment != null)
                 AppButton(
-                  label: _launching
-                      ? l10n.handoffOpening
-                      : l10n.handoffOpenSetup,
-                  onPressed: _launching ? null : _launch,
+                  label:
+                      _launching ? l10n.handoffOpening : l10n.handoffOpenSetup,
+                  onPressed: _launching ? null : _start,
                   size: AppButtonSize.large,
                   expand: true,
                 ),
@@ -170,6 +208,85 @@ class _EnrollHandoffScreenState extends State<EnrollHandoffScreen> {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Quiet read-back of the enrollment the QR described.
+class _ScannedSummary extends StatelessWidget {
+  const _ScannedSummary({required this.enrollment});
+
+  final EnrollmentPayload enrollment;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final String? wifi = enrollment.wifiSsid;
+    return AppCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            l10n.handoffScannedTitle,
+            style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                  fontWeight: FontWeight.w600,
+                ),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          _SummaryRow(
+            label: l10n.handoffTokenLabel,
+            value: enrollment.token,
+            monospace: true,
+          ),
+          if (wifi != null)
+            _SummaryRow(label: l10n.handoffWifiLabel, value: wifi),
+        ],
+      ),
+    );
+  }
+}
+
+class _SummaryRow extends StatelessWidget {
+  const _SummaryRow({
+    required this.label,
+    required this.value,
+    this.monospace = false,
+  });
+
+  final String label;
+  final String value;
+  final bool monospace;
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(top: AppSpacing.xs),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: Text(
+              label,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+          const SizedBox(width: AppSpacing.md),
+          Expanded(
+            child: Text(
+              value,
+              textAlign: TextAlign.end,
+              style: theme.textTheme.bodySmall?.copyWith(
+                fontWeight: FontWeight.w600,
+                fontFeatures:
+                    monospace ? const [FontFeature.tabularFigures()] : null,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

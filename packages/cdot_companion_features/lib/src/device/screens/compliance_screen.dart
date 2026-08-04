@@ -4,8 +4,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../common/device_presentation.dart';
-import '../../common/error_presentation.dart';
+import '../../common/widgets/async_body.dart';
 import '../../common/widgets/dossier.dart';
+import '../../profile/models/android_profile.dart';
+import '../../profile/state/profile_providers.dart';
 import '../models/device_summary.dart';
 import '../state/device_summary_providers.dart';
 
@@ -22,18 +24,22 @@ class ComplianceScreen extends ConsumerWidget {
       appBar: AppAppBar(title: l10n.complianceTitle),
       body: RefreshIndicator(
         onRefresh: () => retryDeviceData(ref),
-        child: summaryAsync.when(
-          loading: () => AppLoadingView(
-            shape: LoadingShape.dossier,
-            semanticsLabel: l10n.commonLoading,
+        child: AsyncBody<DeviceSummary>(
+          value: summaryAsync,
+          fallbackTitle: l10n.complianceErrorTitle,
+          onRetry: () => retryDeviceData(ref),
+          builder: (summary) => _Body(
+            summary: summary,
+            appNames: <String, String>{
+              for (final app in ref
+                      .watch(deviceProfileProvider)
+                      .valueOrNull
+                      ?.applications ??
+                  const <ApplicationPolicy>[])
+                if (app.packageName != null && app.applicationName != null)
+                  app.packageName!: app.applicationName!,
+            },
           ),
-          error: (e, _) => ErrorPresentation.view(
-            l10n,
-            e,
-            fallbackTitle: l10n.complianceErrorTitle,
-            onRetry: () => retryDeviceData(ref),
-          ),
-          data: (summary) => _Body(summary: summary),
         ),
       ),
     );
@@ -41,8 +47,13 @@ class ComplianceScreen extends ConsumerWidget {
 }
 
 class _Body extends StatelessWidget {
-  const _Body({required this.summary});
+  const _Body({required this.summary, required this.appNames});
   final DeviceSummary summary;
+
+  /// Package name → friendly app name, from the management profile's catalog
+  /// (which, unlike the on-device installed-apps list, still names an app
+  /// that's flagged precisely because it *isn't* installed).
+  final Map<String, String> appNames;
 
   @override
   Widget build(BuildContext context) {
@@ -85,7 +96,7 @@ class _Body extends StatelessWidget {
             SectionRule(label: l10n.complianceDetailsCount(issues.length)),
           ),
           const SizedBox(height: AppSpacing.xs),
-          reveal(_IssueList(details: issues)),
+          reveal(_IssueList(details: issues, appNames: appNames)),
         ],
       ],
     );
@@ -124,8 +135,9 @@ class _AllClear extends StatelessWidget {
 }
 
 class _IssueList extends StatelessWidget {
-  const _IssueList({required this.details});
+  const _IssueList({required this.details, required this.appNames});
   final List<NonComplianceDetail> details;
+  final Map<String, String> appNames;
 
   @override
   Widget build(BuildContext context) {
@@ -170,7 +182,8 @@ class _IssueList extends StatelessWidget {
                           if (details[i].nonComplianceReason != null)
                             prettyToken(details[i].nonComplianceReason!),
                           if (details[i].packageName != null)
-                            details[i].packageName!,
+                            appNames[details[i].packageName!] ??
+                                details[i].packageName!,
                         ].join(' · '),
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: theme.colorScheme.onSurfaceVariant,

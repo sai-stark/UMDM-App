@@ -2,11 +2,15 @@ import 'package:cdot_design_system/cdot_design_system.dart';
 import 'package:cdot_l10n/cdot_l10n.dart';
 import 'package:flutter/material.dart';
 
-/// Manual enrollment entry: the user types the enrollment URL their IT team
-/// provided. On submit the URL is passed to [onSubmit], which launches the
-/// Android Device Policy provisioning flow (the same path a scanned QR code
-/// takes) — the app itself never enrolls the device, it only hands the URL to
-/// the OS to create the work profile.
+import '../models/enrollment_payload.dart';
+
+/// Manual enrollment entry for when the QR code cannot be scanned: the user
+/// types whichever form of the enrollment their IT team sent them, be it the
+/// full enrollment link or the token on its own.
+///
+/// On submit the text is passed to [onSubmit], which takes the same handoff
+/// path as a scanned QR code. The app itself never enrolls the device; it hands
+/// the enrollment to Android, which creates the work profile.
 class EnrollUrlScreen extends StatefulWidget {
   const EnrollUrlScreen({
     super.key,
@@ -14,7 +18,7 @@ class EnrollUrlScreen extends StatefulWidget {
     required this.onCancel,
   });
 
-  /// Called with the validated enrollment URL the user entered.
+  /// Called with the validated enrollment text the user entered.
   final ValueChanged<String> onSubmit;
 
   /// Returns to the enrollment method picker.
@@ -24,7 +28,7 @@ class EnrollUrlScreen extends StatefulWidget {
   State<EnrollUrlScreen> createState() => _EnrollUrlScreenState();
 }
 
-/// Why the entered URL was rejected. Held as a value rather than a rendered
+/// Why the entered text was rejected. Held as a value rather than a rendered
 /// string so the message re-resolves if the language changes while it is shown.
 enum _UrlError { empty, malformed }
 
@@ -44,10 +48,9 @@ class _EnrollUrlScreenState extends State<EnrollUrlScreen> {
       setState(() => _error = _UrlError.empty);
       return;
     }
-    final uri = Uri.tryParse(value);
-    if (uri == null ||
-        !(uri.scheme == 'http' || uri.scheme == 'https') ||
-        uri.host.isEmpty) {
+    // Accepts every shape a console hands out: the enrollment link, the token
+    // on its own, or the provisioning JSON pasted from a ticket.
+    if (EnrollmentPayload.tryParse(value) == null) {
       setState(() => _error = _UrlError.malformed);
       return;
     }

@@ -4,7 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
-import '../../common/error_presentation.dart';
+import '../../common/device_presentation.dart';
+import '../../common/widgets/async_body.dart';
 import '../../common/widgets/dossier.dart';
 import '../models/device_summary.dart';
 import '../state/device_summary_providers.dart';
@@ -24,18 +25,11 @@ class DeviceSummaryScreen extends ConsumerWidget {
       appBar: AppAppBar(title: l10n.deviceSummaryTitle),
       body: RefreshIndicator(
         onRefresh: () => retryDeviceData(ref),
-        child: summaryAsync.when(
-          loading: () => AppLoadingView(
-            shape: LoadingShape.dossier,
-            semanticsLabel: l10n.commonLoading,
-          ),
-          error: (e, _) => ErrorPresentation.view(
-            l10n,
-            e,
-            fallbackTitle: l10n.deviceSummaryErrorTitle,
-            onRetry: () => retryDeviceData(ref),
-          ),
-          data: (d) => _Report(summary: d),
+        child: AsyncBody<DeviceSummary>(
+          value: summaryAsync,
+          fallbackTitle: l10n.deviceSummaryErrorTitle,
+          onRetry: () => retryDeviceData(ref),
+          builder: (d) => _Report(summary: d),
         ),
       ),
     );
@@ -144,7 +138,11 @@ class _Report extends StatelessWidget {
               if (summary.ownership != null)
                 Spec(l10n.specOwnership, prettyToken(summary.ownership!)),
               if (summary.managementMode != null)
-                Spec(l10n.specManagement, prettyToken(summary.managementMode!)),
+                Spec(
+                  l10n.specManagement,
+                  prettyToken(summary.managementMode!),
+                  hint: managementModeHint(l10n, summary.managementMode!),
+                ),
               if (summary.policyShortName != null)
                 Spec(l10n.specPolicy, summary.policyShortName!),
             ],

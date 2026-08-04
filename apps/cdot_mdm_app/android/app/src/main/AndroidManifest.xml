@@ -56,6 +56,14 @@
             <data android:scheme="https" />
         </intent>
 
+        <!-- The short enrollment path: hand the QR's provisioning bundle
+             straight to Android's work profile setup instead of routing the
+             user through the browser. Without this declaration the intent
+             resolves to null on Android 11+ and the fast path is skipped. -->
+        <intent>
+            <action android:name="android.app.action.PROVISION_MANAGED_PROFILE" />
+        </intent>
+
         <!-- Work apps a profile marks AVAILABLE are installed from the store,
              not from here. Resolving market:// by name is what lets the apps
              screen hand a package to managed Google Play. -->

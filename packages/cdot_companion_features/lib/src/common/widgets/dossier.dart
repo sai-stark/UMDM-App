@@ -484,12 +484,24 @@ class SectionRule extends StatelessWidget {
 // ── Definition-list spec rows ────────────────────────────────────────────────
 
 class Spec {
-  const Spec(this.label, this.value, {this.mono = false, this.valueColor});
+  const Spec(
+    this.label,
+    this.value, {
+    this.mono = false,
+    this.valueColor,
+    this.hint,
+  });
 
   final String label;
   final String value;
   final bool mono;
   final Color? valueColor;
+
+  /// A short plain-language line shown under the value, for MDM/Android
+  /// Enterprise terms ("Profile Owner", policy enum names) a non-technical
+  /// reader wouldn't otherwise be able to place. Omit for self-explanatory
+  /// specs — most of them don't need this.
+  final String? hint;
 }
 
 /// A definition list — fixed-width label column, confident value, hairline
@@ -529,19 +541,35 @@ class SpecList extends StatelessWidget {
                 ),
                 const SizedBox(width: AppSpacing.sm),
                 Expanded(
-                  child: Text(
-                    items[i].value,
-                    style: (items[i].mono
-                            ? theme.textTheme.bodyMedium?.copyWith(
-                                fontFamily: 'monospace',
-                                letterSpacing: 0.2,
-                              )
-                            : theme.textTheme.bodyLarge)
-                        ?.copyWith(
-                      fontWeight: FontWeight.w600,
-                      height: 1.35,
-                      color: items[i].valueColor ?? theme.colorScheme.onSurface,
-                    ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        items[i].value,
+                        style: (items[i].mono
+                                ? theme.textTheme.bodyMedium?.copyWith(
+                                    fontFamily: 'monospace',
+                                    letterSpacing: 0.2,
+                                  )
+                                : theme.textTheme.bodyLarge)
+                            ?.copyWith(
+                          fontWeight: FontWeight.w600,
+                          height: 1.35,
+                          color:
+                              items[i].valueColor ?? theme.colorScheme.onSurface,
+                        ),
+                      ),
+                      if (items[i].hint != null) ...[
+                        const SizedBox(height: 1),
+                        Text(
+                          items[i].hint!,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                            height: 1.3,
+                          ),
+                        ),
+                      ],
+                    ],
                   ),
                 ),
               ],

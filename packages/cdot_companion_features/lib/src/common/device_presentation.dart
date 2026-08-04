@@ -116,6 +116,21 @@ String deviceTitle(AppLocalizations l10n, DeviceSummary s) {
   return parts.isEmpty ? l10n.deviceFallbackName : parts;
 }
 
+/// Plain-language explanation for the device's Android Enterprise management
+/// mode — "Profile Owner" / "Device Owner" are correct but meaningless to a
+/// reader who isn't an IT administrator. Returns null for anything else
+/// (there isn't a stable, small enum to explain for other values).
+String? managementModeHint(AppLocalizations l10n, String raw) {
+  final upper = raw.toUpperCase();
+  if (upper.contains('PROFILE_OWNER')) {
+    return l10n.specManagementProfileOwnerHint;
+  }
+  if (upper.contains('DEVICE_OWNER')) {
+    return l10n.specManagementDeviceOwnerHint;
+  }
+  return null;
+}
+
 String formatBytes(int bytes) {
   const gb = 1024 * 1024 * 1024;
   const mb = 1024 * 1024;

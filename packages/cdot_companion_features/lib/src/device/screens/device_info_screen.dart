@@ -7,7 +7,7 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import '../../common/device_presentation.dart';
-import '../../common/error_presentation.dart';
+import '../../common/widgets/async_body.dart';
 import '../../common/widgets/dossier.dart';
 import '../models/device_summary.dart';
 import '../state/device_providers.dart';
@@ -29,18 +29,11 @@ class DeviceInfoScreen extends ConsumerWidget {
       appBar: AppAppBar(title: l10n.deviceScreenTitle),
       body: RefreshIndicator(
         onRefresh: () => retryDeviceData(ref),
-        child: summaryAsync.when(
-          loading: () => AppLoadingView(
-            shape: LoadingShape.dossier,
-            semanticsLabel: l10n.commonLoading,
-          ),
-          error: (e, _) => ErrorPresentation.view(
-            l10n,
-            e,
-            fallbackTitle: l10n.deviceErrorTitle,
-            onRetry: () => retryDeviceData(ref),
-          ),
-          data: (summary) => _Body(summary: summary, debugMode: debugMode),
+        child: AsyncBody<DeviceSummary>(
+          value: summaryAsync,
+          fallbackTitle: l10n.deviceErrorTitle,
+          onRetry: () => retryDeviceData(ref),
+          builder: (summary) => _Body(summary: summary, debugMode: debugMode),
         ),
       ),
     );
@@ -143,7 +136,11 @@ class _Body extends StatelessWidget {
               if (summary.ownership != null)
                 Spec(l10n.specOwnership, prettyToken(summary.ownership!)),
               if (summary.managementMode != null)
-                Spec(l10n.specManagement, prettyToken(summary.managementMode!)),
+                Spec(
+                  l10n.specManagement,
+                  prettyToken(summary.managementMode!),
+                  hint: managementModeHint(l10n, summary.managementMode!),
+                ),
               if (summary.policyShortName != null)
                 Spec(l10n.specPolicy, summary.policyShortName!),
               if (network?.networkOperatorName != null)

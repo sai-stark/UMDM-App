@@ -27,6 +27,27 @@
     "description": "Error body for a request that timed out while the device had a network connection."
   },
 
+  "syncPendingTitle": "Sync in progress",
+  "@syncPendingTitle": {
+    "description": "Headline shown instead of an error while the management console is still registering this device, which it does on its own shortly after enrollment."
+  },
+  "syncPendingMessage": "This device is still finishing its first sync with the management console. It usually takes about a minute. The app keeps checking on its own, so there is nothing you need to do.",
+  "@syncPendingMessage": {
+    "description": "Body for the first-sync waiting state. Must reassure rather than instruct: the app retries automatically."
+  },
+  "syncPendingSlowTitle": "Still syncing",
+  "@syncPendingSlowTitle": {
+    "description": "Headline once the first sync has run past its usual minute and is still not complete."
+  },
+  "syncPendingSlowMessage": "The first sync is taking longer than usual. The app is still checking. If it hasn't finished in a few minutes, contact your IT administrator.",
+  "@syncPendingSlowMessage": {
+    "description": "Body once the first sync is overdue. Names the escalation path without declaring a failure."
+  },
+
+  "actionCheckNow": "Check now",
+  "@actionCheckNow": {
+    "description": "Optional button on the first-sync waiting state for a user who would rather retry immediately than wait for the next automatic check."
+  },
   "actionRetry": "Retry",
   "actionCancel": "Cancel",
   "actionContinue": "Continue",
@@ -161,6 +182,8 @@
   "specEnrolled": "Enrolled",
   "specOwnership": "Ownership",
   "specManagement": "Management",
+  "specManagementProfileOwnerHint": "Your organization manages a work profile on this device, not the whole device.",
+  "specManagementDeviceOwnerHint": "Your organization manages this entire device.",
   "specPolicy": "Policy",
   "specOperator": "Operator",
   "specImei": "IMEI",
@@ -441,33 +464,37 @@
   "enrollQrTitle": "Scan QR code",
   "enrollQrBody": "Point the camera at the QR code provided by IT.",
   "enrollQrBadge": "Recommended",
-  "enrollUrlOptionTitle": "Enter enrollment URL",
-  "enrollUrlOptionBody": "Type the enrollment URL sent to you by IT.",
+  "enrollUrlOptionTitle": "Enter code manually",
+  "enrollUrlOptionBody": "Type the enrollment link or token sent to you by IT.",
   "enrollSkipDebug": "Skip enrollment (debug)",
   "enrollSkipDebugSemantic": "Skip enrollment, debug only",
 
-  "enrollUrlHeading": "Enter enrollment URL",
-  "enrollUrlBody": "Paste the enrollment URL your IT team sent you. We'll hand it to Android to set up your secure work profile.",
-  "enrollUrlLabel": "Enrollment URL",
+  "enrollUrlHeading": "Enter enrollment details",
+  "enrollUrlBody": "Paste the enrollment link or token your IT team sent you. We'll hand it to Android to set up your secure work profile.",
+  "enrollUrlLabel": "Enrollment link or token",
   "enrollUrlHint": "https://enterprise.google.com/android/enroll?et=…",
   "enrollUrlStart": "Start enrollment",
-  "enrollUrlErrorEmpty": "Enter the enrollment URL provided by IT.",
-  "enrollUrlErrorInvalid": "That doesn't look like a valid enrollment URL. It should start with https://",
+  "enrollUrlErrorEmpty": "Enter the enrollment link or token provided by IT.",
+  "enrollUrlErrorInvalid": "That doesn't look like an enrollment link or token. Check the details IT sent you.",
 
   "qrScanHint": "Point your camera at the QR code provided by IT.",
+  "qrScanNotEnrollment": "That code isn't a device enrollment. Point the camera at the QR code IT sent you.",
   "qrPermissionDenied": "Camera permission is required to scan the QR code. Enable it in Settings and try again.",
   "qrCameraUnavailable": "Unable to start the camera.",
 
   "handoffHeading": "Finish enrollment in Android",
-  "handoffBody": "We handed your enrollment code to Android Device Policy, which will create your secure work profile.",
+  "handoffBody": "We handed your enrollment code to Android, which will create your secure work profile and set up Android Device Policy.",
   "handoffStep1": "Follow the on-screen Android setup to create the work profile.",
   "handoffStep2": "The managed app reinstalls automatically inside the work profile.",
   "handoffStep3": "Open the app from your work profile. It enrols and signs you in automatically.",
   "handoffOpenSetup": "Open Android setup",
   "handoffOpening": "Opening…",
+  "handoffScannedTitle": "Enrollment details",
+  "handoffTokenLabel": "Enrollment token",
+  "handoffWifiLabel": "Wi-Fi network",
   "handoffChooseAnother": "Choose another method",
   "handoffErrorTitle": "Could not start enrollment",
-  "handoffInvalidQr": "This QR is not a work-profile enrollment link. Fully-managed device codes can only be used during the Android setup wizard after a factory reset.",
+  "handoffInvalidQr": "This isn't a work profile enrollment. Ask IT for the enrollment QR code, link or token.",
   "handoffCouldNotOpen": "Couldn't open the Android enrollment flow. Make sure Android Device Policy is available, then try again.",
   "handoffFailed": "Failed to start enrollment: {error}",
   "@handoffFailed": {
@@ -494,6 +521,7 @@
   "@sectionManagedApps": { "placeholders": { "count": { "type": "int" } } },
   "sectionRestrictions": "Restrictions",
   "specAppPermissions": "App permissions",
+  "specAppPermissionsHint": "Controls whether apps must ask before using things like your camera or location.",
   "specScreenCapture": "Screen capture",
   "specSystemUpdates": "System updates",
   "specUpdateWindow": "Update window",

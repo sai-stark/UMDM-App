@@ -138,7 +138,11 @@ final deviceSummaryProvider = FutureProvider<DeviceSummary>((ref) async {
 
     final content = envelope['content'];
     if (content is! List || content.isEmpty) {
-      throw const UembApiException('No device found for the requested id');
+      // Not an API fault: on the first launch after enrollment the console
+      // routinely answers with an empty page for a device it has accepted but
+      // not yet materialised. Thrown as a pending identity error so the screens
+      // wait it out instead of accusing the server.
+      throw DeviceIdentityException.notListedYet;
     }
     final first = (content.first as Map).cast<String, dynamic>();
     await cache.write(cacheKey, first);

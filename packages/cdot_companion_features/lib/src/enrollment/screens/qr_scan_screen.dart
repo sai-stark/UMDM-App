@@ -3,10 +3,15 @@ import 'package:cdot_l10n/cdot_l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 
+import '../models/enrollment_payload.dart';
+
 /// Live camera screen that scans a QR code for device enrollment.
 ///
-/// Opens the rear camera, looks for a QR barcode, and fires [onScanned] once
-/// with the decoded text. Returns to the previous screen via [onCancel].
+/// Opens the rear camera and fires [onScanned] once with the decoded text of
+/// the first code that is actually an enrollment instruction. Anything else in
+/// the frame is reported on screen and scanning continues, so a stray code
+/// nearby does not drop the user out of the camera. Returns to the previous
+/// screen via [onCancel].
 class QrScanScreen extends StatefulWidget {
   const QrScanScreen({
     super.key,
@@ -34,6 +39,9 @@ class _QrScanScreenState extends State<QrScanScreen> {
   // before the navigation transition completes.
   bool _handled = false;
 
+  // Set once a readable code turns out not to be an enrollment payload.
+  bool _sawUnrelatedCode = false;
+
   @override
   void dispose() {
     _controller.dispose();
@@ -46,6 +54,16 @@ class _QrScanScreenState extends State<QrScanScreen> {
         .map((b) => b.rawValue)
         .firstWhere((v) => v != null && v.isNotEmpty, orElse: () => null);
     if (value == null) return;
+
+    // Validate before leaving the camera: an enrollment QR can be a
+    // provisioning bundle, a link or a bare token, and everything else is just
+    // some other code that happened to be in shot.
+    if (EnrollmentPayload.tryParse(value) == null) {
+      if (!_sawUnrelatedCode && mounted) {
+        setState(() => _sawUnrelatedCode = true);
+      }
+      return;
+    }
 
     _handled = true;
     _controller.stop();
@@ -120,12 +138,45 @@ class _QrScanScreenState extends State<QrScanScreen> {
                 const Spacer(),
                 Padding(
                   padding: const EdgeInsets.all(AppSpacing.xl),
-                  child: Text(
-                    context.l10n.qrScanHint,
-                    textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                          color: Colors.white,
-                        ),
+                  child: Semantics(
+                    liveRegion: _sawUnrelatedCode,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.md,
+                        vertical: AppSpacing.sm,
+                      ),
+                      decoration: BoxDecoration(
+                        // Keeps the text legible whatever the camera is
+                        // pointed at, in both themes.
+                        color: Colors.black.withValues(alpha: 0.6),
+                        borderRadius: AppRadii.mediumAll,
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (_sawUnrelatedCode) ...[
+                            const Icon(
+                              Icons.error_outline_rounded,
+                              size: 18,
+                              color: Colors.white,
+                            ),
+                            const SizedBox(width: AppSpacing.xs),
+                          ],
+                          Flexible(
+                            child: Text(
+                              _sawUnrelatedCode
+                                  ? context.l10n.qrScanNotEnrollment
+                                  : context.l10n.qrScanHint,
+                              textAlign: TextAlign.center,
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .bodyMedium
+                                  ?.copyWith(color: Colors.white),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                   ),
                 ),
                 const SizedBox(height: AppSpacing.xl),
