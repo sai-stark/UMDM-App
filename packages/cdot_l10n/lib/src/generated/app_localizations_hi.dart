@@ -776,6 +776,67 @@ class AppLocalizationsHi extends AppLocalizations {
   String get settingsAccountUnavailable => 'उपयोगकर्ता विवरण उपलब्ध नहीं';
 
   @override
+  String get settingsAccountOpen => 'खाता विवरण खोलें';
+
+  @override
+  String get accountTitle => 'खाता';
+
+  @override
+  String get accountEyebrow => 'खाताधारक';
+
+  @override
+  String get accountErrorTitle => 'खाता विवरण लोड नहीं हो सका';
+
+  @override
+  String get accountFallbackName => 'प्रबंधित उपयोगकर्ता';
+
+  @override
+  String get accountSectionIdentity => 'पहचान';
+
+  @override
+  String get accountSectionContact => 'संपर्क';
+
+  @override
+  String get accountSectionStatus => 'स्थिति';
+
+  @override
+  String get accountSpecUsername => 'उपयोगकर्ता नाम';
+
+  @override
+  String get accountSpecFirstName => 'पहला नाम';
+
+  @override
+  String get accountSpecLastName => 'अंतिम नाम';
+
+  @override
+  String get accountSpecEmail => 'ईमेल';
+
+  @override
+  String get accountSpecEmailVerified => 'ईमेल सत्यापित';
+
+  @override
+  String get accountSpecSignIn => 'साइन-इन';
+
+  @override
+  String get accountValueVerified => 'सत्यापित';
+
+  @override
+  String get accountValueNotVerified => 'सत्यापित नहीं';
+
+  @override
+  String get accountValueEnabled => 'सक्रिय';
+
+  @override
+  String get accountValueDisabled => 'निष्क्रिय';
+
+  @override
+  String get accountDisabledTitle => 'यह खाता निष्क्रिय है';
+
+  @override
+  String get accountDisabledDetail =>
+      'जब तक आपके आईटी प्रशासक इसे फिर से सक्रिय नहीं करते, साइन-इन अवरुद्ध रहेगा। डिवाइस दोनों ही स्थिति में प्रबंधित रहता है।';
+
+  @override
   String get settingsSectionAppearance => 'दिखावट';
 
   @override

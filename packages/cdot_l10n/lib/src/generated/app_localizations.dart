@@ -1442,6 +1442,126 @@ abstract class AppLocalizations {
   /// **'User details not available'**
   String get settingsAccountUnavailable;
 
+  /// Screen-reader label for the Settings account card once it becomes a button to the full record.
+  ///
+  /// In en, this message translates to:
+  /// **'Open account details'**
+  String get settingsAccountOpen;
+
+  /// No description provided for @accountTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Account'**
+  String get accountTitle;
+
+  /// No description provided for @accountEyebrow.
+  ///
+  /// In en, this message translates to:
+  /// **'Account holder'**
+  String get accountEyebrow;
+
+  /// No description provided for @accountErrorTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load account details'**
+  String get accountErrorTitle;
+
+  /// Stands in as the account's title when the console record carries no name, username or email at all.
+  ///
+  /// In en, this message translates to:
+  /// **'Managed user'**
+  String get accountFallbackName;
+
+  /// No description provided for @accountSectionIdentity.
+  ///
+  /// In en, this message translates to:
+  /// **'Identity'**
+  String get accountSectionIdentity;
+
+  /// No description provided for @accountSectionContact.
+  ///
+  /// In en, this message translates to:
+  /// **'Contact'**
+  String get accountSectionContact;
+
+  /// No description provided for @accountSectionStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'Status'**
+  String get accountSectionStatus;
+
+  /// No description provided for @accountSpecUsername.
+  ///
+  /// In en, this message translates to:
+  /// **'Username'**
+  String get accountSpecUsername;
+
+  /// No description provided for @accountSpecFirstName.
+  ///
+  /// In en, this message translates to:
+  /// **'First name'**
+  String get accountSpecFirstName;
+
+  /// No description provided for @accountSpecLastName.
+  ///
+  /// In en, this message translates to:
+  /// **'Last name'**
+  String get accountSpecLastName;
+
+  /// No description provided for @accountSpecEmail.
+  ///
+  /// In en, this message translates to:
+  /// **'Email'**
+  String get accountSpecEmail;
+
+  /// No description provided for @accountSpecEmailVerified.
+  ///
+  /// In en, this message translates to:
+  /// **'Email verified'**
+  String get accountSpecEmailVerified;
+
+  /// No description provided for @accountSpecSignIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign-in'**
+  String get accountSpecSignIn;
+
+  /// No description provided for @accountValueVerified.
+  ///
+  /// In en, this message translates to:
+  /// **'Verified'**
+  String get accountValueVerified;
+
+  /// No description provided for @accountValueNotVerified.
+  ///
+  /// In en, this message translates to:
+  /// **'Not verified'**
+  String get accountValueNotVerified;
+
+  /// No description provided for @accountValueEnabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Enabled'**
+  String get accountValueEnabled;
+
+  /// No description provided for @accountValueDisabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Disabled'**
+  String get accountValueDisabled;
+
+  /// No description provided for @accountDisabledTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'This account is disabled'**
+  String get accountDisabledTitle;
+
+  /// Shown when the console reports enabled=false. Must say who can fix it and reassure that device management is unaffected.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign-in is blocked until your IT administrator re-enables it. The device stays managed either way.'**
+  String get accountDisabledDetail;
+
   /// No description provided for @settingsSectionAppearance.
   ///
   /// In en, this message translates to:

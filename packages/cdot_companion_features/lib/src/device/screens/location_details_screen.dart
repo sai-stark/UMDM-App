@@ -47,6 +47,11 @@ class _LocationDetailsScreenState extends ConsumerState<LocationDetailsScreen>
   _LocationScreenState _state = _LocationScreenState.permissionPending;
   GeoData? _lastGeoData;
 
+  /// Last permission read, kept so the posted payload can say which grant the
+  /// fix was taken under instead of assuming the background one.
+  LocationPermissionStatus _permissionStatus =
+      LocationPermissionStatus.notDetermined;
+
   /// Verdict for the most recent fix — kept even when that fix was refused, so
   /// the blocked screen can explain itself.
   SpoofReport? _spoofReport;
@@ -86,6 +91,10 @@ class _LocationDetailsScreenState extends ConsumerState<LocationDetailsScreen>
         state == AppLifecycleState.detached) {
       _cancelTimer();
     } else if (state == AppLifecycleState.resumed) {
+      // Android 11+ answers the background-location request in Settings, not in
+      // a dialog, so returning to the app is the only moment we learn the user
+      // upgraded the grant.
+      unawaited(_refreshPermissionStatus());
       if (_autoRefreshEnabled && _state == _LocationScreenState.acquired) {
         _startTimer();
       }
@@ -109,26 +118,39 @@ class _LocationDetailsScreenState extends ConsumerState<LocationDetailsScreen>
   Future<void> _checkPermissionAndFetch() async {
     final status = await _locationService.checkStatus();
     _applyPermissionStatus(status);
-    if (status == LocationPermissionStatus.granted) {
+    if (status.canAttemptFix) {
       await _fetchLocation();
     }
+  }
+
+  /// Re-reads the permission without asking for anything or forcing a fix.
+  Future<void> _refreshPermissionStatus() async {
+    final status = await _locationService.checkStatus();
+    if (!mounted || status == _permissionStatus) return;
+    _applyPermissionStatus(status);
   }
 
   Future<void> _requestPermission() async {
     final status = await _locationService.requestPermission();
     _applyPermissionStatus(status);
-    if (status == LocationPermissionStatus.granted) {
+    if (status.canAttemptFix) {
       await _fetchLocation();
     }
   }
 
   void _applyPermissionStatus(LocationPermissionStatus status) {
     setState(() {
+      _permissionStatus = status;
       switch (status) {
         case LocationPermissionStatus.notDetermined:
           _state = _LocationScreenState.permissionPending;
           break;
+        // Foreground-only is not an error on this screen — the user is looking
+        // at it, which is precisely when that grant works. What it costs is
+        // reboot-survival for the background service, and that is reported on
+        // the wire rather than said here.
         case LocationPermissionStatus.granted:
+        case LocationPermissionStatus.grantedForegroundOnly:
           if (_state != _LocationScreenState.acquired &&
               _state != _LocationScreenState.fetching &&
               _state != _LocationScreenState.locationError &&
@@ -210,10 +232,12 @@ class _LocationDetailsScreenState extends ConsumerState<LocationDetailsScreen>
   Future<void> _postPayload(GeoData geo) async {
     try {
       final payloadService = PayloadService(_config ?? AppConfig.defaults());
-      // Only reached with a fix in hand, so the permission is granted.
+      // Only reached with a fix in hand, so one of the two grants is held —
+      // which one is what the backend needs to know, since only the background
+      // grant means this device will still be reporting after a reboot.
       final payload = payloadService.buildPayload(
         geo: geo,
-        locationStatus: LocationPermissionStatus.granted,
+        locationStatus: _permissionStatus,
       );
 
       final result = await payloadService.post(payload);

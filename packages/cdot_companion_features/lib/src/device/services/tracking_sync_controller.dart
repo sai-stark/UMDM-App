@@ -251,7 +251,7 @@ class TrackingSyncController {
 
       GeoData? geo;
       SpoofReport? spoofReport;
-      if (status == LocationPermissionStatus.granted) {
+      if (status.canAttemptFix) {
         try {
           final fix = await _locationService.getCurrentPosition(
             timeout: _fixTimeout,

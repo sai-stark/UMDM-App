@@ -18,6 +18,11 @@ export 'src/enrollment/services/silent_enrollment_service.dart';
 export 'src/enrollment/services/work_profile_provisioning_service.dart';
 export 'src/enrollment/state/enrollment_providers.dart';
 
+// Account
+export 'src/account/models/account_user.dart';
+export 'src/account/screens/account_detail_screen.dart';
+export 'src/account/state/account_providers.dart';
+
 // Home
 export 'src/home/screens/home_screen.dart';
 export 'src/home/state/home_providers.dart';

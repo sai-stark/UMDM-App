@@ -9,6 +9,7 @@ is calling:
     POST /{platform}/device/agent/telemetry
     GET  /{platform}/detailed-device-summary?pageNumber=&pageSize=&ids=
     GET  /{platform}/profiles/{id}
+    GET  /api/admin/users/{userId}
 
 The handoff returns the `deviceId` the app then uses for the summary call; the
 summary carries the `profileId` used for the profile call. Nothing is
@@ -68,6 +69,15 @@ DEVICE = json.loads(r'''
 # The app reads the applied profile's UUID off the device summary rather than
 # from a hardcoded constant, so the canned device must carry it.
 DEVICE["profileId"] = PROFILE["id"]
+
+# The Keycloak record behind the Settings account card. The device summary names
+# the user id, the app then reads the person from the Keycloak admin service.
+USER = json.loads(r'''
+{"id":"72afb815-5da6-47a0-8f4a-6472b237b3ee","username":"johndoe","email":"john.doe@example.com","firstName":"John","lastName":"Doe","enabled":true,"emailVerified":true}
+''')
+
+# Which is only reachable because the device record says who holds the device.
+DEVICE["userId"] = USER["id"]
 
 
 def _now() -> str:
@@ -175,6 +185,13 @@ class Handler(BaseHTTPRequestHandler):
 
         if path.endswith("/detailed-device-summary"):
             return self._device_summary(query)
+
+        if "/users/" in path:
+            user_id = path.rsplit("/", 1)[-1]
+            body = dict(USER)
+            if user_id:
+                body["id"] = user_id  # echo requested id back
+            return self._json(200, body)
 
         if path in ("", "/health", "/uemb"):
             return self._json(200, {"status": "ok", "service": "mock-uemb"})

@@ -243,6 +243,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                       : null,
                   onNetworkLogsTap: () =>
                       context.push(RouteNames.networkLogs),
+                  onAccountTap: () => context.push(RouteNames.account),
                   onSignOut: () {
                     // Stops the foreground service and clears the durable
                     // enrollment flag. Without this the service would keep
@@ -254,6 +255,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                   },
                 ),
                 routes: [
+                  GoRoute(
+                    path: 'account',
+                    builder: (_, __) => const AccountDetailScreen(),
+                  ),
                   GoRoute(
                     path: 'about',
                     builder: (_, __) => const AboutScreen(),

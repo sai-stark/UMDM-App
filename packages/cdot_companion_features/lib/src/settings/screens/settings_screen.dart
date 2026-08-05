@@ -3,6 +3,7 @@ import 'package:cdot_l10n/cdot_l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../account/state/account_providers.dart';
 import '../../common/error_presentation.dart';
 import '../../common/widgets/dossier.dart';
 import '../../device/state/device_providers.dart';
@@ -15,12 +16,16 @@ class SettingsScreen extends ConsumerWidget {
     this.onAboutTap,
     this.onSecurityDebugTap,
     this.onNetworkLogsTap,
+    this.onAccountTap,
     this.onSignOut,
   });
 
   final VoidCallback? onAboutTap;
   final VoidCallback? onSecurityDebugTap;
   final VoidCallback? onNetworkLogsTap;
+
+  /// Opens the full account record. Null in a host that has no route for it.
+  final VoidCallback? onAccountTap;
   final VoidCallback? onSignOut;
 
   // Language + notification-toggle rows sit behind a 20px icon, so their
@@ -74,7 +79,7 @@ class SettingsScreen extends ConsumerWidget {
                 AppSpacing.md,
               ),
               children: [
-                reveal(const _AccountCard()),
+                reveal(_AccountCard(onTap: onAccountTap)),
                 reveal(
                   block(
                     l10n.settingsSectionAppearance,
@@ -254,13 +259,46 @@ class SettingsScreen extends ConsumerWidget {
 
 // ── Account card ─────────────────────────────────────────────────────────────
 
-class _AccountCard extends StatelessWidget {
-  const _AccountCard();
+/// Who this device is registered to, at the head of Settings.
+///
+/// It used to be a permanent "User details not available", which is a strange
+/// thing for the app to say about the person holding the phone. The console
+/// knows: the device summary names a Keycloak user, and that record carries
+/// their name, email and whether the account still works.
+///
+/// The card states the two facts worth reading at a glance, name and email, and
+/// opens the full record for the rest. Nothing here is editable, so the card is
+/// a way in, not a form.
+class _AccountCard extends ConsumerWidget {
+  const _AccountCard({this.onTap});
+
+  final VoidCallback? onTap;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
-    return DecoratedBox(
+    final l10n = context.l10n;
+    final account = ref.watch(accountUserProvider);
+    final user = account.valueOrNull;
+
+    // Title and subtitle, in that order. Until the record arrives the card
+    // keeps its shape and says only what is true so far, rather than flashing a
+    // skeleton at the top of a screen that is otherwise instantly readable.
+    final title = user?.fullName ?? l10n.settingsAccount;
+    final subtitle = switch (account) {
+      AsyncData(:final value) => value.email ?? value.username,
+      // Nothing rather than a placeholder while the record is on its way: the
+      // line is about to be filled in, and "loading" is not news.
+      AsyncLoading() => null,
+      _ => l10n.settingsAccountUnavailable,
+    };
+    final disabled = user?.enabled == false;
+
+    // Only offered once there is a record to open. A tap that leads to an
+    // error view is worse than a card that is plainly not a button yet.
+    final open = user == null ? null : onTap;
+
+    final card = DecoratedBox(
       decoration: BoxDecoration(
         color: theme.colorScheme.surface,
         borderRadius: AppRadii.cardAll,
@@ -275,15 +313,24 @@ class _AccountCard extends StatelessWidget {
             Container(
               width: 48,
               height: 48,
+              alignment: Alignment.center,
               decoration: BoxDecoration(
                 color: theme.colorScheme.surfaceContainerHighest,
                 borderRadius: AppRadii.mediumAll,
               ),
-              child: Icon(
-                Icons.person_outline_rounded,
-                color: theme.colorScheme.onSurfaceVariant,
-                size: 24,
-              ),
+              child: user?.initials == null
+                  ? Icon(
+                      Icons.person_outline_rounded,
+                      color: theme.colorScheme.onSurfaceVariant,
+                      size: 24,
+                    )
+                  : Text(
+                      user!.initials!,
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
             ),
             const SizedBox(width: AppSpacing.md),
             Expanded(
@@ -291,23 +338,56 @@ class _AccountCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    context.l10n.settingsAccount,
+                    title,
                     style: theme.textTheme.titleMedium?.copyWith(
                       fontWeight: FontWeight.w700,
                     ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                   ),
                   const SizedBox(height: 1),
-                  Text(
-                    context.l10n.settingsAccountUnavailable,
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
+                  if (subtitle != null)
+                    Text(
+                      subtitle,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
-                  ),
+                  // A locked-out account explains a problem the user is
+                  // probably already having, so it is said here and not only
+                  // one tap deeper.
+                  if (disabled) ...[
+                    const SizedBox(height: AppSpacing.xs),
+                    DossierTag(
+                      label: l10n.accountValueDisabled,
+                      tone: DossierTone.warning,
+                      icon: Icons.person_off_outlined,
+                    ),
+                  ],
                 ],
               ),
             ),
+            if (open != null)
+              Icon(
+                Icons.chevron_right_rounded,
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
           ],
         ),
+      ),
+    );
+
+    if (open == null) return card;
+
+    return Semantics(
+      button: true,
+      label: l10n.settingsAccountOpen,
+      child: InkWell(
+        onTap: open,
+        borderRadius: AppRadii.cardAll,
+        child: card,
       ),
     );
   }

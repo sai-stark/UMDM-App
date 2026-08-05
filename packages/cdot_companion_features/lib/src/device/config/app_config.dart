@@ -83,6 +83,12 @@ class AppConfig {
   /// operator needs one, and then it is here.
   final int? timeApiTimeoutSec;
 
+  // ── Account ───────────────────────────────────────────────────────────
+  /// Path of the Keycloak user endpoint, appended to [baseUrl], with
+  /// `{userId}` substituted at request time. Empty means the deployment does
+  /// not expose it, and the account details are omitted rather than guessed at.
+  final String userApiPath;
+
   // ── Silent enrollment identity ────────────────────────────────────────
   // Populated by the DPC at enrollment time via app_restrictions.xml.
   // When non-empty the app skips the login screen entirely.
@@ -137,6 +143,7 @@ class AppConfig {
     // TODO: revert to `this.timeApiUrlOverride,` after testing.
     this.timeApiUrlOverride = 'http://172.29.3.56:8080/uemb/api/admin/keycloak/tim',
     this.timeApiTimeoutSec,
+    this.userApiPath = AppConstants.keycloakUserPath,
     this.userEmail,
     this.authToken,
     this.userId,
@@ -251,6 +258,10 @@ class AppConfig {
         min: AppConstants.minHttpTimeoutSec,
         max: AppConstants.maxHttpTimeoutSec,
       ),
+      // ── Account ─────────────────────────────────────────────────────
+      userApiPath: map.containsKey('user_api_path')
+          ? (_nonEmpty(map['user_api_path'] as String?) ?? '')
+          : AppConstants.keycloakUserPath,
       // ── Silent enrollment identity ──────────────────────────────────
       userEmail: _nonEmpty(map['user_email'] as String?),
       authToken: _nonEmpty(map['auth_token'] as String?),
@@ -422,6 +433,10 @@ class AppConfig {
           'time_api_timeout_sec',
           timeApiTimeoutSec?.toString() ??
               '${timeApiTimeout.inSeconds} (from http_timeout_sec)',
+        ),
+        MapEntry(
+          'user_api_path',
+          userApiPath.isEmpty ? '(cleared)' : userApiPath,
         ),
         MapEntry('source', isUsingDefaults ? 'defaults' : 'MDM managed config'),
         MapEntry('enrollment_source', enrollmentSource),

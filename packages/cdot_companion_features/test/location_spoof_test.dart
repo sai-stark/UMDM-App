@@ -508,4 +508,52 @@ void main() {
       expect(sent, containsAll(LocationSpoofDetector.defaultSpoofPackages));
     });
   });
+
+  group('location grant', () {
+    test('the two grants are distinct on the wire', () {
+      expect(LocationPermissionStatus.granted.wireName, 'granted');
+      expect(
+        LocationPermissionStatus.grantedForegroundOnly.wireName,
+        'granted_foreground_only',
+      );
+    });
+
+    test('both grants are worth asking for a fix under', () {
+      expect(LocationPermissionStatus.granted.canAttemptFix, isTrue);
+      expect(
+        LocationPermissionStatus.grantedForegroundOnly.canAttemptFix,
+        isTrue,
+      );
+      expect(LocationPermissionStatus.denied.canAttemptFix, isFalse);
+      expect(LocationPermissionStatus.serviceDisabled.canAttemptFix, isFalse);
+      expect(LocationPermissionStatus.notDetermined.canAttemptFix, isFalse);
+    });
+
+    test('only the background grant survives a reboot', () {
+      expect(LocationPermissionStatus.granted.survivesReboot, isTrue);
+
+      // The whole point of the split: a boot-started foreground service gets
+      // no while-in-use location, so this device reports in with no
+      // coordinates and must not be counted as tracking.
+      expect(
+        LocationPermissionStatus.grantedForegroundOnly.survivesReboot,
+        isFalse,
+      );
+    });
+
+    test('a foreground-only fix is posted as such, not as granted', () {
+      final payload = PayloadService(AppConfig.defaults()).buildPayload(
+        geo: GeoData(
+          latitude: 28.6139,
+          longitude: 77.2090,
+          isMocked: false,
+          locationTimestamp: DateTime.utc(2026, 7, 27, 10),
+        ),
+        locationStatus: LocationPermissionStatus.grantedForegroundOnly,
+      );
+
+      expect(payload['locationStatus'], 'granted_foreground_only');
+      expect((payload['geoData']! as Map)['latitude'], 28.6139);
+    });
+  });
 }

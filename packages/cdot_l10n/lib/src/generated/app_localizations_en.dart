@@ -775,6 +775,67 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsAccountUnavailable => 'User details not available';
 
   @override
+  String get settingsAccountOpen => 'Open account details';
+
+  @override
+  String get accountTitle => 'Account';
+
+  @override
+  String get accountEyebrow => 'Account holder';
+
+  @override
+  String get accountErrorTitle => 'Could not load account details';
+
+  @override
+  String get accountFallbackName => 'Managed user';
+
+  @override
+  String get accountSectionIdentity => 'Identity';
+
+  @override
+  String get accountSectionContact => 'Contact';
+
+  @override
+  String get accountSectionStatus => 'Status';
+
+  @override
+  String get accountSpecUsername => 'Username';
+
+  @override
+  String get accountSpecFirstName => 'First name';
+
+  @override
+  String get accountSpecLastName => 'Last name';
+
+  @override
+  String get accountSpecEmail => 'Email';
+
+  @override
+  String get accountSpecEmailVerified => 'Email verified';
+
+  @override
+  String get accountSpecSignIn => 'Sign-in';
+
+  @override
+  String get accountValueVerified => 'Verified';
+
+  @override
+  String get accountValueNotVerified => 'Not verified';
+
+  @override
+  String get accountValueEnabled => 'Enabled';
+
+  @override
+  String get accountValueDisabled => 'Disabled';
+
+  @override
+  String get accountDisabledTitle => 'This account is disabled';
+
+  @override
+  String get accountDisabledDetail =>
+      'Sign-in is blocked until your IT administrator re-enables it. The device stays managed either way.';
+
+  @override
   String get settingsSectionAppearance => 'Appearance';
 
   @override

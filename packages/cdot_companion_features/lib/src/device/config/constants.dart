@@ -85,6 +85,16 @@ class AppConstants {
   /// (`time_api_path`); empty skips it and leaves the device clock.
   static const String keycloakTimePath = '/api/admin/keycloak/tim';
 
+  /// The signed-in employee's record, on the same Keycloak admin service as the
+  /// time endpoint above: `GET {base}/api/admin/users/{userId}` →
+  /// `UserRepresentation`. The id is substituted for `{userId}` and comes from
+  /// the device summary, not from a login: this app never authenticates a
+  /// person, it authenticates a device, and the console is what knows who that
+  /// device belongs to. Overridable via managed config (`user_api_path`);
+  /// empty means the deployment does not expose it and the account details
+  /// are simply not shown.
+  static const String keycloakUserPath = '/api/admin/users/{userId}';
+
   /// How long a resolved time sample is reused before the chain runs again.
   static const int timeSyncMaxAgeSec = 900;
 

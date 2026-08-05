@@ -1,12 +1,25 @@
-import 'package:geolocator/geolocator.dart';
 import 'package:geocoding/geocoding.dart';
+import 'package:geolocator/geolocator.dart';
+import 'package:permission_handler/permission_handler.dart' as ph;
+
 import '../models/geo_payload.dart';
 import 'location_spoof_detector.dart';
 
 /// Permission states used by the Location screen state machine.
 enum LocationPermissionStatus {
   notDetermined,
+
+  /// "Allow all the time" — `ACCESS_BACKGROUND_LOCATION` is held.
   granted,
+
+  /// "While using the app". Enough for a fix the user is watching, and not
+  /// enough for the boot-started telemetry service: Android withholds
+  /// while-in-use access from a foreground service that was started from the
+  /// background, which is exactly what the `BOOT_COMPLETED` receiver does. A
+  /// device in this state reports in on schedule and never has coordinates,
+  /// so it is worth a wire name of its own rather than being filed as granted.
+  grantedForegroundOnly,
+
   denied,
   deniedForever,
   serviceDisabled,
@@ -27,6 +40,8 @@ extension LocationPermissionStatusWire on LocationPermissionStatus {
         return 'not_determined';
       case LocationPermissionStatus.granted:
         return 'granted';
+      case LocationPermissionStatus.grantedForegroundOnly:
+        return 'granted_foreground_only';
       case LocationPermissionStatus.denied:
         return 'denied';
       case LocationPermissionStatus.deniedForever:
@@ -37,6 +52,17 @@ extension LocationPermissionStatusWire on LocationPermissionStatus {
         return 'spoof_detected';
     }
   }
+
+  /// Whether a fix is worth asking for at all. Both grants qualify: foreground
+  /// access still works whenever the user is looking at the screen, and the
+  /// tracking loop still tries, because the service may have been started by
+  /// the UI rather than by boot.
+  bool get canAttemptFix =>
+      this == LocationPermissionStatus.granted ||
+      this == LocationPermissionStatus.grantedForegroundOnly;
+
+  /// Whether telemetry will survive a reboot. Only the background grant does.
+  bool get survivesReboot => this == LocationPermissionStatus.granted;
 }
 
 /// Wraps geolocator to provide permission management and position acquisition.
@@ -59,12 +85,41 @@ class LocationService {
   }
 
   /// Request permission from the user; returns updated status.
+  ///
+  /// Two steps, because Android will not do it in one. From Android 10 the
+  /// foreground dialog cannot offer "Allow all the time" at all, so
+  /// [Geolocator.requestPermission] tops out at while-in-use and the background
+  /// grant has to be asked for separately, once the foreground one is in hand.
   Future<LocationPermissionStatus> requestPermission() async {
     final serviceEnabled = await Geolocator.isLocationServiceEnabled();
     if (!serviceEnabled) return LocationPermissionStatus.serviceDisabled;
 
-    final permission = await Geolocator.requestPermission();
-    return _mapPermission(permission);
+    final status = _mapPermission(await Geolocator.requestPermission());
+    if (status != LocationPermissionStatus.grantedForegroundOnly) return status;
+
+    return requestBackgroundPermission();
+  }
+
+  /// Asks for "Allow all the time" — the grant the boot-started tracking
+  /// service needs.
+  ///
+  /// On a managed device this never reaches the user: `ACCESS_BACKGROUND_LOCATION`
+  /// in the policy's `permissionGrants` is applied silently, and the recheck
+  /// below already reads back [LocationPermissionStatus.granted]. The request is
+  /// here for unmanaged installs and for devices whose policy has not landed.
+  ///
+  /// Android 11+ routes this to a Settings page rather than a dialog, so the
+  /// answer may not arrive before this returns; the status is re-read on resume
+  /// by the caller either way. Returns whatever the permission actually is now,
+  /// never an assumption about what the user picked.
+  Future<LocationPermissionStatus> requestBackgroundPermission() async {
+    try {
+      await ph.Permission.locationAlways.request();
+    } catch (_) {
+      // No background grant on this platform, or the request was dismissed.
+      // The recheck below is the authority regardless.
+    }
+    return checkStatus();
   }
 
   /// Acquire the current position (throws [LocationServiceDisabledException]
@@ -145,8 +200,9 @@ class LocationService {
   LocationPermissionStatus _mapPermission(LocationPermission p) {
     switch (p) {
       case LocationPermission.always:
-      case LocationPermission.whileInUse:
         return LocationPermissionStatus.granted;
+      case LocationPermission.whileInUse:
+        return LocationPermissionStatus.grantedForegroundOnly;
       case LocationPermission.denied:
         return LocationPermissionStatus.denied;
       case LocationPermission.deniedForever:

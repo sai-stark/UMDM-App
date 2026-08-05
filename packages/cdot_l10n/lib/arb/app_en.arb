@@ -335,6 +335,36 @@
   "settingsTitle": "Settings",
   "settingsAccount": "Account",
   "settingsAccountUnavailable": "User details not available",
+  "settingsAccountOpen": "Open account details",
+  "@settingsAccountOpen": {
+    "description": "Screen-reader label for the Settings account card once it becomes a button to the full record."
+  },
+
+  "accountTitle": "Account",
+  "accountEyebrow": "Account holder",
+  "accountErrorTitle": "Could not load account details",
+  "accountFallbackName": "Managed user",
+  "@accountFallbackName": {
+    "description": "Stands in as the account's title when the console record carries no name, username or email at all."
+  },
+  "accountSectionIdentity": "Identity",
+  "accountSectionContact": "Contact",
+  "accountSectionStatus": "Status",
+  "accountSpecUsername": "Username",
+  "accountSpecFirstName": "First name",
+  "accountSpecLastName": "Last name",
+  "accountSpecEmail": "Email",
+  "accountSpecEmailVerified": "Email verified",
+  "accountSpecSignIn": "Sign-in",
+  "accountValueVerified": "Verified",
+  "accountValueNotVerified": "Not verified",
+  "accountValueEnabled": "Enabled",
+  "accountValueDisabled": "Disabled",
+  "accountDisabledTitle": "This account is disabled",
+  "accountDisabledDetail": "Sign-in is blocked until your IT administrator re-enables it. The device stays managed either way.",
+  "@accountDisabledDetail": {
+    "description": "Shown when the console reports enabled=false. Must say who can fix it and reassure that device management is unaffected."
+  },
   "settingsSectionAppearance": "Appearance",
   "settingsTheme": "Theme",
   "themeAuto": "Auto",

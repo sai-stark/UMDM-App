@@ -16,6 +16,7 @@ class DeviceSummary {
     this.name,
     this.serialNo,
     this.deviceUser,
+    this.userId,
     this.enrollmentTime,
     this.status,
     this.androidVersion,
@@ -43,7 +44,19 @@ class DeviceSummary {
   final String? platform;
   final String? name;
   final String? serialNo;
+
+  /// The device's user as Android Enterprise names them, e.g.
+  /// `enterprises/LC0123rq7u/users/113126822327673872752`. A Google resource
+  /// name, not an id the console's own services accept — see [userId].
   final String? deviceUser;
+
+  /// Keycloak id of the employee this device is assigned to, which is what the
+  /// account lookup is keyed on (`GET /api/admin/users/{userId}`).
+  ///
+  /// Kept apart from [deviceUser] on purpose. They both name a person, but only
+  /// this one is an id Keycloak will answer to, and sending the other would
+  /// either 404 or, worse, match something unintended.
+  final String? userId;
   final DateTime? enrollmentTime;
   final String? status;
   final String? androidVersion;
@@ -85,6 +98,12 @@ class DeviceSummary {
       name: json['name'] as String?,
       serialNo: json['serialNo'] as String?,
       deviceUser: json['deviceUser'] as String?,
+      // Spelled a few ways across console versions, as the profile id is.
+      userId: _firstString(json, const [
+        'userId',
+        'user_id',
+        'keycloakUserId',
+      ]),
       enrollmentTime: _parseDate(json['enrollmentTime']),
       status: json['status'] as String?,
       androidVersion: json['androidVersion'] as String?,

@@ -118,6 +118,19 @@ class UembApiClient {
     return _asMap(data);
   }
 
+  /// `GET /api/admin/users/{userId}` → the Keycloak `UserRepresentation` for
+  /// the employee this device is assigned to.
+  ///
+  /// Unlike every other call here the path carries no `{platform}` segment:
+  /// this is the Keycloak admin service, the same one that answers the clock
+  /// probe, not the device console.
+  Future<Map<String, dynamic>> getUser(String userId) async {
+    final data = await _getJson(
+      config.userApiPath.replaceAll('{userId}', Uri.encodeComponent(userId)),
+    );
+    return _asMap(data);
+  }
+
   /// `DELETE /{platform}/devices/{deviceId}` → unenrolls this device. The
   /// console drops the record and stops managing the device.
   ///
@@ -353,6 +366,22 @@ class DeviceIdentityException implements Exception {
     'The management console has no record for this device yet. It appears '
         'shortly after enrollment finishes.',
     pending: true,
+  );
+
+  /// The device record named no employee, and none was pushed.
+  ///
+  /// Not [pending]: the summary has already loaded by the time this is thrown,
+  /// so no amount of waiting adds a user to it.
+  static const DeviceIdentityException noUserId = DeviceIdentityException(
+    'No account linked',
+    'This device is not linked to a user account in the management console. '
+        'Your IT administrator can assign one.',
+  );
+
+  /// The deployment does not expose the Keycloak user endpoint.
+  static const DeviceIdentityException noUserEndpoint = DeviceIdentityException(
+    'Account details unavailable',
+    'This deployment does not publish account details to the app.',
   );
 
   /// The device is known, but no management profile is attached to it.

@@ -28,6 +28,7 @@ abstract final class RouteNames {
   static const deviceProfile = '/device/info/profile';
 
   // Settings
+  static const account = '/settings/account';
   static const about = '/settings/about';
   static const securityDebug = '/settings/security-debug';
   static const networkLogs = '/settings/network-logs';
