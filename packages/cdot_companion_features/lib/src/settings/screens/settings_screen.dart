@@ -131,15 +131,28 @@ class SettingsScreen extends ConsumerWidget {
                     l10n.settingsSectionDataSync,
                     DossierGroup(
                       children: [
+                        // Which console this device answers to. Pushed by
+                        // managed configuration and not editable here — stating
+                        // it is the whole job, so the row has no chevron and no
+                        // tap target.
                         DossierNavRow(
-                          icon: Icons.sync_rounded,
+                          icon: AppIcons.server,
+                          title: l10n.settingsServerUrl,
+                          subtitle: (config?.baseUrl.isNotEmpty ?? false)
+                              ? config!.baseUrl
+                              : l10n.valueUnknown,
+                          tone: DossierTone.neutral,
+                          trailing: const SizedBox.shrink(),
+                        ),
+                        DossierNavRow(
+                          icon: AppIcons.sync,
                           title: l10n.settingsLastSynced,
                           subtitle: _formatLastSynced(l10n, lastSynced),
                           tone: DossierTone.neutral,
                           trailing: const SizedBox.shrink(),
                         ),
                         DossierNavRow(
-                          icon: Icons.timelapse_rounded,
+                          icon: AppIcons.elapsed,
                           title: l10n.settingsSyncInterval,
                           subtitle: config != null
                               ? l10n.settingsSyncIntervalValue(
@@ -159,14 +172,14 @@ class SettingsScreen extends ConsumerWidget {
                     DossierGroup(
                       children: [
                         DossierNavRow(
-                          icon: Icons.info_outline_rounded,
+                          icon: AppIcons.info,
                           title: l10n.settingsAboutThisApp,
                           subtitle: l10n.settingsAppVersion,
                           onTap: onAboutTap,
                         ),
                         if (onSecurityDebugTap != null)
                           DossierNavRow(
-                            icon: Icons.security_rounded,
+                            icon: AppIcons.security,
                             title: l10n.settingsSecurityDebug,
                             subtitle: l10n.settingsSecurityDebugSubtitle,
                             tone: DossierTone.warning,
@@ -174,7 +187,7 @@ class SettingsScreen extends ConsumerWidget {
                           ),
                         if (debugMode && onNetworkLogsTap != null)
                           DossierNavRow(
-                            icon: Icons.network_ping_rounded,
+                            icon: AppIcons.networkCheck,
                             title: l10n.settingsNetworkLogs,
                             subtitle: l10n.settingsNetworkLogsSubtitle,
                             tone: DossierTone.neutral,
@@ -244,16 +257,14 @@ class SettingsScreen extends ConsumerWidget {
         'announcements' => l10n.notifAnnouncements,
         'compliance' => l10n.notifCompliance,
         'app_updates' => l10n.notifAppUpdates,
-        'maintenance' => l10n.notifMaintenance,
         _ => key,
       };
 
   static IconData _iconForNotif(String key) => switch (key) {
-        'announcements' => Icons.campaign_outlined,
-        'compliance' => Icons.verified_user_outlined,
-        'app_updates' => Icons.system_update_outlined,
-        'maintenance' => Icons.build_circle_outlined,
-        _ => Icons.notifications_outlined,
+        'announcements' => AppIcons.announcement,
+        'compliance' => AppIcons.verifiedUser,
+        'app_updates' => AppIcons.systemUpdate,
+        _ => AppIcons.notifications,
       };
 }
 
@@ -320,7 +331,7 @@ class _AccountCard extends ConsumerWidget {
               ),
               child: user?.initials == null
                   ? Icon(
-                      Icons.person_outline_rounded,
+                      AppIcons.user,
                       color: theme.colorScheme.onSurfaceVariant,
                       size: 24,
                     )
@@ -363,7 +374,7 @@ class _AccountCard extends ConsumerWidget {
                     DossierTag(
                       label: l10n.accountValueDisabled,
                       tone: DossierTone.warning,
-                      icon: Icons.person_off_outlined,
+                      icon: AppIcons.userBlocked,
                     ),
                   ],
                 ],
@@ -371,7 +382,7 @@ class _AccountCard extends ConsumerWidget {
             ),
             if (open != null)
               Icon(
-                Icons.chevron_right_rounded,
+                AppIcons.chevronRight,
                 color: theme.colorScheme.onSurfaceVariant,
               ),
           ],
@@ -405,9 +416,9 @@ class _ThemeSegmentedRow extends StatelessWidget {
     final theme = Theme.of(context);
     final l10n = context.l10n;
     final opts = [
-      (ThemeMode.system, Icons.brightness_auto_rounded, l10n.themeAuto),
-      (ThemeMode.light, Icons.light_mode_rounded, l10n.themeLight),
-      (ThemeMode.dark, Icons.dark_mode_rounded, l10n.themeDark),
+      (ThemeMode.system, AppIcons.themeAuto, l10n.themeAuto),
+      (ThemeMode.light, AppIcons.themeLight, l10n.themeLight),
+      (ThemeMode.dark, AppIcons.themeDark, l10n.themeDark),
     ];
 
     return Padding(
@@ -417,7 +428,7 @@ class _ThemeSegmentedRow extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
             child: Icon(
-              Icons.palette_outlined,
+              AppIcons.appearance,
               size: 20,
               color: theme.colorScheme.onSurfaceVariant,
             ),
@@ -505,7 +516,7 @@ class _LanguageToggleRow extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
             child: Icon(
-              Icons.translate_rounded,
+              AppIcons.language,
               size: 20,
               color: theme.colorScheme.onSurfaceVariant,
             ),
@@ -727,7 +738,7 @@ class _UnenrollButtonState extends ConsumerState<_UnenrollButton> {
       variant: AppButtonVariant.destructive,
       expand: true,
       loading: _busy,
-      leading: Icons.logout_rounded,
+      leading: AppIcons.signOut,
     );
   }
 }

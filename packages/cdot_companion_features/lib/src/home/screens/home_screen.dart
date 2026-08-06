@@ -61,12 +61,39 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   /// compliance report.
   static const int _maxVisibleActions = 4;
 
+  /// Scroll distance over which [BriefingStickyBar] fades in. Roughly the
+  /// height of the masthead, so the bar has fully arrived by the time the
+  /// greeting has fully left.
+  static const double _stickyTravel = 96;
+
+  final ScrollController _scroll = ScrollController();
+  double _stickyProgress = 0;
+
   @override
   void initState() {
     super.initState();
+    _scroll.addListener(_onScroll);
     if (kDebugMode) {
       _logAppCheckToken();
     }
+  }
+
+  @override
+  void dispose() {
+    _scroll
+      ..removeListener(_onScroll)
+      ..dispose();
+    super.dispose();
+  }
+
+  void _onScroll() {
+    if (!_scroll.hasClients) return;
+    final double next =
+        (_scroll.offset / _stickyTravel).clamp(0.0, 1.0).toDouble();
+    // Only rebuild on a visible step. A setState per scroll frame rebuilds the
+    // whole briefing, and the bar cannot show a change finer than this anyway.
+    if ((next - _stickyProgress).abs() < 0.02) return;
+    setState(() => _stickyProgress = next);
   }
 
   Future<void> _logAppCheckToken() async {
@@ -83,19 +110,45 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final l10n = context.l10n;
     final summaryAsync = ref.watch(deviceSummaryProvider);
 
+    final lastSynced = ref.watch(lastSyncedProvider);
+    final syncInterval = ref.watch(mdmConfigProvider).value?.syncInterval ??
+        const Duration(hours: 1);
+    final stale = lastSynced == null ||
+        DateTime.now().difference(lastSynced) > syncInterval * 2;
+
     return AppScaffold(
-      body: RefreshIndicator(
-        onRefresh: () => retryDeviceData(ref),
-        // Framed by `AppPageState`, exactly as on every record screen. Home
-        // used to push this down by a fifth of the screen height, so the same
-        // "no internet" landed in a different place depending on the tab.
-        child: AsyncBody<DeviceSummary>(
-          value: summaryAsync,
-          shape: LoadingShape.briefing,
-          fallbackTitle: l10n.homeErrorTitle,
-          onRetry: () => retryDeviceData(ref),
-          builder: (summary) => _body(context, summary),
-        ),
+      body: Stack(
+        children: [
+          RefreshIndicator(
+            onRefresh: () => retryDeviceData(ref),
+            // Framed by `AppPageState`, exactly as on every record screen.
+            // Home used to push this down by a fifth of the screen height, so
+            // the same "no internet" landed in a different place depending on
+            // the tab.
+            child: AsyncBody<DeviceSummary>(
+              value: summaryAsync,
+              shape: LoadingShape.briefing,
+              fallbackTitle: l10n.homeErrorTitle,
+              onRetry: () => retryDeviceData(ref),
+              builder: (summary) => _body(context, summary),
+            ),
+          ),
+          // Sits above the scroll rather than in it, so the greeting stays
+          // content and the chrome only appears once the greeting is gone.
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            child: BriefingStickyBar(
+              title: l10n.navHome,
+              progress: _stickyProgress,
+              freshness: lastSynced == null
+                  ? l10n.homeNotSyncedYet
+                  : l10n.homeSyncedAgo(_relative(l10n, lastSynced)),
+              stale: stale,
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -193,25 +246,23 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         ShortcutGrid(
           shortcuts: [
             BriefingShortcut(
-              icon: Icons.description_rounded,
+              icon: AppIcons.report,
               label: l10n.homeShortcutDevice,
               onTap: widget.onOpenDevice,
             ),
             BriefingShortcut(
-              icon: Icons.shield_rounded,
+              icon: AppIcons.shield,
               label: l10n.homeShortcutPolicy,
               onTap: widget.onOpenPolicy,
             ),
             BriefingShortcut(
-              icon: Icons.location_on_rounded,
+              icon: AppIcons.location,
               label: l10n.homeShortcutLocation,
-              tone: DossierTone.info,
               onTap: widget.onOpenLocation,
             ),
             BriefingShortcut(
-              icon: Icons.grid_view_rounded,
+              icon: AppIcons.grid,
               label: l10n.navApps,
-              tone: DossierTone.neutral,
               onTap: widget.onSeeAllApps,
             ),
           ],
@@ -241,6 +292,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     // one portrait column stretched across the window.
     if (window == AppWindowClass.expanded) {
       return SingleChildScrollView(
+        controller: _scroll,
         physics: const AlwaysScrollableScrollPhysics(),
         padding: padding,
         child: Center(
@@ -279,6 +331,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     }
 
     return ListView(
+      controller: _scroll,
       physics: const AlwaysScrollableScrollPhysics(),
       padding: padding,
       children: [
@@ -506,7 +559,7 @@ class _AppsUnavailable extends StatelessWidget {
         child: Row(
           children: [
             Icon(
-              Icons.apps_outlined,
+              AppIcons.apps,
               color: theme.colorScheme.onSurfaceVariant,
               size: 20,
             ),

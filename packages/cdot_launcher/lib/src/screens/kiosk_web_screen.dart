@@ -38,12 +38,12 @@ class KioskWebScreen extends ConsumerWidget {
         actions: [
           IconButton(
             onPressed: () => ref.invalidate(launcherStateProvider),
-            icon: const Icon(Icons.refresh),
+            icon: const Icon(AppIcons.refresh),
             tooltip: l10n.actionRefresh,
           ),
           IconButton(
             onPressed: onExit,
-            icon: const Icon(Icons.lock_outline),
+            icon: const Icon(AppIcons.lock),
             tooltip: l10n.launcherAdminExit,
           ),
         ],
@@ -59,7 +59,7 @@ class KioskWebScreen extends ConsumerWidget {
             color: theme.colorScheme.surfaceContainerHighest,
             child: Row(
               children: [
-                const Icon(Icons.lock_outline, size: 14),
+                const Icon(AppIcons.lock, size: 14),
                 const SizedBox(width: AppSpacing.xs),
                 Expanded(
                   child: Text(

@@ -1,11 +1,17 @@
 import 'package:flutter/widgets.dart';
 
+/// Corner radii.
+///
+/// Tightened for the ink & paper direction. Rounder corners read as software
+/// chrome; a record wants edges closer to a trimmed page. Nothing goes fully
+/// square — Flutter's ink splashes and focus rings need a little relief to
+/// look intentional.
 abstract final class AppRadii {
-  static const double small = 4;
-  static const double medium = 8;
-  static const double card = 12;
-  static const double modal = 16;
-  static const double large = 24;
+  static const double small = 2;
+  static const double medium = 6;
+  static const double card = 10;
+  static const double modal = 14;
+  static const double large = 20;
 
   static const smallR = Radius.circular(small);
   static const mediumR = Radius.circular(medium);

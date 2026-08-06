@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../device/models/device_summary.dart';
 import 'widgets/dossier.dart';
+import 'package:cdot_design_system/cdot_design_system.dart';
 
 /// Maps the real [DeviceSummary] (from the UEM API) into the shared dossier
 /// presentation types, so Home, the Device hub and the reports all derive
@@ -23,7 +24,7 @@ Posture summaryPosture(AppLocalizations l10n, DeviceSummary s) {
   if (compliant && issues == 0) {
     return Posture(
       DossierTone.success,
-      Icons.verified_user_rounded,
+      AppIcons.verifiedUser,
       l10n.postureSecureCompliant,
       s.securityPosture != null
           ? l10n.postureMeetsPolicyWith(prettyToken(s.securityPosture!))
@@ -33,14 +34,14 @@ Posture summaryPosture(AppLocalizations l10n, DeviceSummary s) {
   if (compliant) {
     return Posture(
       DossierTone.info,
-      Icons.info_rounded,
+      AppIcons.info,
       l10n.postureCompliantAdvisories(issues),
       l10n.postureMinorNotes,
     );
   }
   return Posture(
     DossierTone.danger,
-    Icons.gpp_maybe_rounded,
+    AppIcons.protectionWarning,
     l10n.postureNotCompliant,
     l10n.postureIssuesNeedAttention(issues),
   );
@@ -57,7 +58,7 @@ List<DossierMetric> summaryMetrics(AppLocalizations l10n, DeviceSummary s) {
     final pct = memory!.ramUsedPercent!;
     metrics.add(
       DossierMetric(
-        icon: Icons.memory_rounded,
+        icon: AppIcons.processor,
         label: l10n.metricRam,
         value: '$pct%',
         fraction: pct / 100,
@@ -73,7 +74,7 @@ List<DossierMetric> summaryMetrics(AppLocalizations l10n, DeviceSummary s) {
   if (storage != null) {
     metrics.add(
       DossierMetric(
-        icon: Icons.storage_rounded,
+        icon: AppIcons.storage,
         label: l10n.metricStorage,
         value: '${(storage * 100).round()}%',
         fraction: storage,
@@ -88,8 +89,8 @@ List<DossierMetric> summaryMetrics(AppLocalizations l10n, DeviceSummary s) {
     metrics.add(
       DossierMetric(
         icon: power.isCharging == true
-            ? Icons.battery_charging_full_rounded
-            : Icons.battery_full_rounded,
+            ? AppIcons.batteryCharging
+            : AppIcons.batteryFull,
         label: l10n.metricBattery,
         value: '$level%',
         fraction: level / 100,

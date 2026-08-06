@@ -231,7 +231,7 @@ void main() {
         'unused',
       );
       expect(offline.tone, AppStatusTone.neutral);
-      expect(offline.icon, isNot(Icons.error_outline_rounded));
+      expect(offline.icon, isNot(AppIcons.error));
 
       final timedOut = ErrorPresentation.of(
         en,

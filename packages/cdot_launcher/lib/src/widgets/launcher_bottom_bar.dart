@@ -42,7 +42,7 @@ class LauncherBottomBar extends StatelessWidget {
             // ── Left group: utility actions ──
             if (onDebug != null)
               _BottomIconAction(
-                icon: Icons.bug_report_outlined,
+                icon: AppIcons.debug,
                 tooltip: 'Debug logs',
                 onTap: onDebug!,
               ),
@@ -50,7 +50,7 @@ class LauncherBottomBar extends StatelessWidget {
               const SizedBox(width: AppSpacing.xs),
             if (onSupport != null)
               _BottomAction(
-                icon: Icons.support_agent_outlined,
+                icon: AppIcons.support,
                 label: 'Support',
                 onTap: onSupport!,
               ),
@@ -58,7 +58,7 @@ class LauncherBottomBar extends StatelessWidget {
               const SizedBox(width: AppSpacing.xs),
             if (onDeviceInfo != null)
               _BottomAction(
-                icon: Icons.info_outline_rounded,
+                icon: AppIcons.info,
                 label: 'Device info',
                 onTap: onDeviceInfo!,
               ),
@@ -72,7 +72,7 @@ class LauncherBottomBar extends StatelessWidget {
                 child: AppStatusChip(
                   label: 'Kiosk active',
                   tone: AppStatusTone.success,
-                  icon: Icons.lock_rounded,
+                  icon: AppIcons.lock,
                 ),
               )
             else if (onEnterKiosk != null)
@@ -81,7 +81,7 @@ class LauncherBottomBar extends StatelessWidget {
               const SizedBox(width: AppSpacing.sm),
             if (onExit != null)
               _BottomAction(
-                icon: Icons.admin_panel_settings_outlined,
+                icon: AppIcons.adminPolicy,
                 label: 'Admin exit',
                 onTap: onExit!,
               ),
@@ -117,7 +117,7 @@ class _KioskButton extends StatelessWidget {
       child: const Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(Icons.lock_open_rounded, size: 18),
+          Icon(AppIcons.unlocked, size: 18),
           SizedBox(width: AppSpacing.xs),
           Text('Enter kiosk'),
         ],

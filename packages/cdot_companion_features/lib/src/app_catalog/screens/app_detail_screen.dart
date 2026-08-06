@@ -21,7 +21,7 @@ class AppDetailScreen extends ConsumerWidget {
         body: AppEmptyState(
           title: l10n.appNotFoundTitle,
           message: l10n.appNotFoundBody,
-          icon: Icons.search_off,
+          icon: AppIcons.noResults,
         ),
       );
     }
@@ -92,7 +92,7 @@ class AppDetailScreen extends ConsumerWidget {
                     AppListTile(
                       title: p,
                       leading: Icon(
-                        Icons.lock_outline,
+                        AppIcons.lock,
                         color: theme.colorScheme.onSurfaceVariant,
                       ),
                     ),

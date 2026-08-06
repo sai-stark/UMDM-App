@@ -395,7 +395,7 @@ class _DefaultHomeBanner extends StatelessWidget {
         child: Row(
           children: [
             Icon(
-              Icons.warning_amber_rounded,
+              AppIcons.warning,
               color: theme.colorScheme.onErrorContainer,
             ),
             const SizedBox(width: 12),

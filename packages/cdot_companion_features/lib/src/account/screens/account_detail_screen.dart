@@ -97,7 +97,7 @@ class _Report extends StatelessWidget {
           reveal(
             PostureBanner(
               tone: DossierTone.warning,
-              icon: Icons.person_off_outlined,
+              icon: AppIcons.userBlocked,
               title: l10n.accountDisabledTitle,
               detail: l10n.accountDisabledDetail,
             ),

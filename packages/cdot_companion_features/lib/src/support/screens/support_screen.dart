@@ -18,20 +18,20 @@ class SupportScreen extends StatelessWidget {
             title: l10n.supportCallHelpdesk,
             subtitle: '+91 80 2222 1234',
             leading: Icon(
-              Icons.phone_outlined,
+              AppIcons.phone,
               color: theme.colorScheme.onSurfaceVariant,
             ),
-            trailing: const Icon(Icons.chevron_right),
+            trailing: const Icon(AppIcons.chevronRight),
             onTap: () {},
           ),
           AppListTile(
             title: l10n.supportEmailIt,
             subtitle: 'helpdesk@cdot.in',
             leading: Icon(
-              Icons.mail_outlined,
+              AppIcons.mail,
               color: theme.colorScheme.onSurfaceVariant,
             ),
-            trailing: const Icon(Icons.chevron_right),
+            trailing: const Icon(AppIcons.chevronRight),
             onTap: () {},
           ),
           AppSectionHeader(label: l10n.supportSectionReportIssue),
@@ -57,26 +57,26 @@ class SupportScreen extends StatelessWidget {
             title: l10n.specVersion,
             subtitle: '1.0.0 · build 1',
             leading: Icon(
-              Icons.info_outline,
+              AppIcons.info,
               color: theme.colorScheme.onSurfaceVariant,
             ),
           ),
           AppListTile(
             title: l10n.supportTermsOfService,
             leading: Icon(
-              Icons.article_outlined,
+              AppIcons.document,
               color: theme.colorScheme.onSurfaceVariant,
             ),
-            trailing: const Icon(Icons.chevron_right),
+            trailing: const Icon(AppIcons.chevronRight),
             onTap: () {},
           ),
           AppListTile(
             title: l10n.supportPrivacyPolicy,
             leading: Icon(
-              Icons.privacy_tip_outlined,
+              AppIcons.privacy,
               color: theme.colorScheme.onSurfaceVariant,
             ),
-            trailing: const Icon(Icons.chevron_right),
+            trailing: const Icon(AppIcons.chevronRight),
             onTap: () {},
           ),
           const SizedBox(height: AppSpacing.xl),
@@ -143,7 +143,7 @@ class _IssueFormState extends State<_IssueForm> {
       return AppCard(
         child: Row(
           children: [
-            const Icon(Icons.check_circle, color: AppColors.success),
+            const Icon(AppIcons.success, color: AppColors.success),
             const SizedBox(width: AppSpacing.sm),
             Expanded(
               child: Text(

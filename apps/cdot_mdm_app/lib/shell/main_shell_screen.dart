@@ -27,28 +27,28 @@ class MainShellScreen extends ConsumerWidget {
   static List<_TabSpec> _tabsFor(AppLocalizations l10n) => <_TabSpec>[
         _TabSpec(
           label: l10n.navHome,
-          iconOutlined: Icons.home_outlined,
-          iconFilled: Icons.home_rounded,
+          iconOutlined: AppIcons.home,
+          iconFilled: AppIcons.home,
         ),
         _TabSpec(
           label: l10n.navApps,
-          iconOutlined: Icons.grid_view_outlined,
-          iconFilled: Icons.grid_view_rounded,
+          iconOutlined: AppIcons.grid,
+          iconFilled: AppIcons.grid,
         ),
         _TabSpec(
           label: l10n.navInbox,
-          iconOutlined: Icons.mail_outline_rounded,
-          iconFilled: Icons.mail_rounded,
+          iconOutlined: AppIcons.mail,
+          iconFilled: AppIcons.mail,
         ),
         _TabSpec(
           label: l10n.navDevice,
-          iconOutlined: Icons.smartphone_outlined,
-          iconFilled: Icons.smartphone_rounded,
+          iconOutlined: AppIcons.device,
+          iconFilled: AppIcons.device,
         ),
         _TabSpec(
           label: l10n.navSettings,
-          iconOutlined: Icons.tune_outlined,
-          iconFilled: Icons.tune_rounded,
+          iconOutlined: AppIcons.tune,
+          iconFilled: AppIcons.tune,
         ),
       ];
 
@@ -98,7 +98,7 @@ class MainShellScreen extends ConsumerWidget {
                         next == DeviceMode.agent ? '/home' : '/launcher',
                       );
                     },
-                    child: const Icon(Icons.swap_horiz),
+                    child: const Icon(AppIcons.switchAccount),
                   ),
                   const SizedBox(width: AppSpacing.xs),
                 ],
@@ -114,7 +114,7 @@ class MainShellScreen extends ConsumerWidget {
                       ),
                     );
                   },
-                  child: const Icon(Icons.bug_report),
+                  child: const Icon(AppIcons.debug),
                 ),
               ],
             )

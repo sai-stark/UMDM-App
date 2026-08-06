@@ -101,7 +101,7 @@ class _AppCatalogScreenState extends ConsumerState<AppCatalogScreen>
       return AppEmptyState(
         title: l10n.appsEmptyTitle,
         message: l10n.appsEmptyBody,
-        icon: Icons.apps_outlined,
+        icon: AppIcons.apps,
       );
     }
 
@@ -229,8 +229,8 @@ class _AppCatalogScreenState extends ConsumerState<AppCatalogScreen>
                           ? l10n.appsSystemHide
                           : l10n.appsSystemShow(view.systemApps.length),
                       leading: _showSystem
-                          ? Icons.expand_less_rounded
-                          : Icons.expand_more_rounded,
+                          ? AppIcons.collapse
+                          : AppIcons.expand,
                       variant: AppButtonVariant.tertiary,
                       onPressed: () =>
                           setState(() => _showSystem = !_showSystem),
@@ -273,13 +273,19 @@ class _Tag {
   final DossierTone tone;
 }
 
-/// Shared row skeleton: icon, name, technical line, one or two trailing tags,
-/// and — on work rows only — an action affordance.
+/// Shared row skeleton: a large launcher icon, then three stacked lines —
+/// name, package id, version — one or two trailing tags, and, on work rows
+/// only, an action affordance.
+///
+/// The three facts used to share one crowded mono line, which made a wall of
+/// rows read as noise. Stacked and separately weighted, the name leads and the
+/// two identifiers sit under it at one calm size. Each line is omitted when the
+/// backend or the handset didn't supply it — never padded with a placeholder.
 class _AppRow extends StatelessWidget {
   const _AppRow({
     required this.packageName,
     required this.label,
-    required this.detail,
+    required this.version,
     required this.tags,
     this.dimmed = false,
     this.inset = true,
@@ -291,8 +297,9 @@ class _AppRow extends StatelessWidget {
   final String? packageName;
   final String label;
 
-  /// Version and package id — the identifying line, in mono.
-  final String detail;
+  /// Version string as the source reported it, with no leading `v` — the row
+  /// adds that. Null when nothing reported one.
+  final String? version;
 
   final List<_Tag> tags;
 
@@ -317,10 +324,24 @@ class _AppRow extends StatelessWidget {
   /// leave the action invisible to anyone not looking at it.
   final String? actionLabel;
 
+  /// Longest edge of the launcher tile — big enough that the artwork, not the
+  /// text, is what the eye lands on first, and close enough to the height of
+  /// the three lines beside it that the row reads as one block.
+  static const double _iconSize = 52;
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final interactive = onTap != null;
+    final muted = theme.colorScheme.onSurfaceVariant;
+
+    // One size for both identifier lines. They are peers — neither the package
+    // id nor the version outranks the other, and giving them different weights
+    // would invent a hierarchy that isn't there.
+    final identifier = theme.textTheme.labelLarge?.copyWith(
+      fontWeight: FontWeight.w400,
+      color: muted,
+    );
 
     final content = ConstrainedBox(
       // A control has to stay thumb-sized, even on a row whose text is short.
@@ -334,33 +355,47 @@ class _AppRow extends StatelessWidget {
         ),
         child: Row(
           children: [
-            AppIcon(packageName: packageName, label: label),
-            const SizedBox(width: AppSpacing.sm),
+            AppIcon(
+              packageName: packageName,
+              label: label,
+              size: _iconSize,
+            ),
+            const SizedBox(width: AppSpacing.sm + 2),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
                     label,
-                    maxLines: 1,
+                    maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.bodyLarge?.copyWith(
+                    style: theme.textTheme.titleLarge?.copyWith(
                       fontWeight: dimmed ? FontWeight.w500 : FontWeight.w600,
-                      color: dimmed
-                          ? theme.colorScheme.onSurfaceVariant
-                          : theme.colorScheme.onSurface,
+                      height: 1.2,
+                      letterSpacing: -0.2,
+                      color: dimmed ? muted : theme.colorScheme.onSurface,
                     ),
                   ),
-                  if (detail.isNotEmpty) ...[
-                    const SizedBox(height: 2),
+                  if (packageName != null && packageName!.isNotEmpty) ...[
+                    const SizedBox(height: 3),
                     Text(
-                      detail,
+                      packageName!,
+                      maxLines: 1,
+                      // A package id is a real identifier, so it keeps the mono
+                      // face. Truncation is from the tail: the leading segments
+                      // are what tell two vendors apart.
+                      overflow: TextOverflow.ellipsis,
+                      style: identifier?.copyWith(fontFamily: 'monospace'),
+                    ),
+                  ],
+                  if (version != null && version!.isNotEmpty) ...[
+                    const SizedBox(height: 1),
+                    Text(
+                      'v${version!}',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                        fontFamily: 'monospace',
-                        fontSize: 11,
+                      style: identifier?.copyWith(
+                        fontFeatures: const [FontFeature.tabularFigures()],
                       ),
                     ),
                   ],
@@ -403,7 +438,8 @@ class _AppRow extends StatelessWidget {
       onTap: onTap,
       label: [
         label,
-        detail,
+        if (packageName != null) packageName!,
+        if (version != null && version!.isNotEmpty) 'v${version!}',
         ...tags.map((t) => t.label),
         if (interactive && actionLabel != null) actionLabel!,
       ].where((s) => s.isNotEmpty).join(', '),
@@ -432,21 +468,21 @@ class _WorkRow extends ConsumerWidget {
     final policy = app.policy;
     final (stateLabel, stateTone) = _stateTag(l10n);
 
-    final (IconData?, String?) action = app.canOpen
-        ? (Icons.launch_rounded, l10n.appsActionOpen)
-        : app.canInstall
-            ? (Icons.download_rounded, l10n.appsActionInstall)
-            // Installed with no launcher activity, or blocked by policy: a
-            // record, with nothing honest to offer.
+    final (IconData?, String?) action = app.canInstall
+        ? (AppIcons.download, l10n.appsActionInstall)
+        : app.canViewInStore
+            ? (AppIcons.store, l10n.appsActionView)
+            // Blocked by policy, or a platform that cannot say what is
+            // installed: a record, with nothing honest to offer.
             : (null, null);
 
     return _AppRow(
       packageName: app.packageName.isEmpty ? null : app.packageName,
       label: app.label,
-      detail: [
-        if (policy.applicationVersion != null) 'v${policy.applicationVersion}',
-        if (app.packageName.isNotEmpty) app.packageName,
-      ].join('  ·  '),
+      // What is on the handset, when the handset is the one that knows. The
+      // policy version is what IT asked for, which is only the truth for an
+      // app that hasn't landed yet.
+      version: app.local?.versionName ?? policy.applicationVersion,
       tags: [
         _Tag(stateLabel, stateTone),
         // A required app that is missing is the one case worth colouring:
@@ -467,27 +503,19 @@ class _WorkRow extends ConsumerWidget {
     );
   }
 
-  /// Installing is managed Google Play's job, and opening is the app's. Both
-  /// are handoffs: this screen only reports what came back when the handset had
-  /// nowhere to send the request.
+  /// Every tap is the same handoff: show the package in the store, whether it
+  /// is already installed or not. An installed app is never launched from here
+  /// — the store listing is what this row links to, and this screen only
+  /// reports what came back when the handset had nowhere to send the request.
   Future<void> _act(BuildContext context, WidgetRef ref) async {
     final l10n = context.l10n;
     final messenger = ScaffoldMessenger.of(context);
     final service = ref.read(installedAppsServiceProvider);
 
-    final ok = app.canOpen
-        ? await service.launchApp(app.packageName)
-        : await service.openStore(app.packageName);
-    if (ok) return;
+    if (await service.openStore(app.packageName)) return;
 
     messenger.showSnackBar(
-      SnackBar(
-        content: Text(
-          app.canOpen
-              ? l10n.appsOpenUnavailable(app.label)
-              : l10n.appsStoreUnavailable,
-        ),
-      ),
+      SnackBar(content: Text(l10n.appsStoreUnavailable)),
     );
   }
 
@@ -544,10 +572,7 @@ class _InventoryRow extends StatelessWidget {
     return _AppRow(
       packageName: app.packageName,
       label: app.label,
-      detail: [
-        if (app.versionName != null) 'v${app.versionName}',
-        if (app.packageName != null) app.packageName!,
-      ].join('  ·  '),
+      version: app.versionName,
       dimmed: system,
       inset: inset,
       tags: [_Tag(label, tone)],
@@ -581,10 +606,7 @@ class _LocalRow extends StatelessWidget {
     return _AppRow(
       packageName: app.packageName,
       label: app.label,
-      detail: [
-        if (app.versionName != null) 'v${app.versionName}',
-        app.packageName,
-      ].join('  ·  '),
+      version: app.versionName,
       dimmed: app.systemApp,
       tags: [
         _Tag(l10n.appsTagNotSynced, DossierTone.warning),

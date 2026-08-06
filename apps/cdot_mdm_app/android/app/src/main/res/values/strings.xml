@@ -6,6 +6,6 @@
     Keep in step with packages/cdot_l10n/lib/arb/.
 -->
 <resources>
-    <string name="tracking_channel_name">Location reporting</string>
-    <string name="tracking_channel_description">Shown while this device is reporting its location to C-DoT device management.</string>
+    <string name="tracking_channel_name">Background service</string>
+    <string name="tracking_channel_description">Shown while the C-DoT UMDM app is running in the background.</string>
 </resources>

@@ -74,12 +74,18 @@ class _EnrollHandoffScreenState extends State<EnrollHandoffScreen> {
     });
     try {
       // Direct provisioning first, since it skips the browser entirely. It
-      // reports false rather than throwing when the device cannot take a work
-      // profile, which is exactly when the URL route is still worth trying.
-      final bool provisioned =
+      // reports an outcome rather than throwing when the device cannot take a
+      // work profile, which is exactly when the URL route is still worth
+      // trying.
+      final WorkProfileProvisioningOutcome outcome =
           await widget.provisioningService.start(enrollment);
       if (!mounted) return;
-      if (provisioned) return;
+      // Done, or deliberately abandoned. Pushing someone who just declined the
+      // platform's consent screen into a browser would only repeat the ask.
+      if (outcome == WorkProfileProvisioningOutcome.provisioned ||
+          outcome == WorkProfileProvisioningOutcome.cancelled) {
+        return;
+      }
 
       final bool ok = await launchUrl(
         enrollment.enrollmentUrl,
@@ -131,7 +137,7 @@ class _EnrollHandoffScreenState extends State<EnrollHandoffScreen> {
                       borderRadius: AppRadii.smallAll,
                     ),
                     child: Icon(
-                      Icons.arrow_back,
+                      AppIcons.back,
                       size: 20,
                       color: theme.colorScheme.onSurface,
                     ),
@@ -145,7 +151,7 @@ class _EnrollHandoffScreenState extends State<EnrollHandoffScreen> {
                   padding: EdgeInsets.zero,
                   children: [
                     const Icon(
-                      Icons.admin_panel_settings_outlined,
+                      AppIcons.adminPolicy,
                       size: 48,
                       color: AppColors.brandPrimary,
                     ),

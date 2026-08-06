@@ -295,8 +295,6 @@ Shader _sweepShader({
   ];
 
   return LinearGradient(
-    begin: Alignment.centerLeft,
-    end: Alignment.centerRight,
     colors: [base, highlight, base],
     stops: stops,
   ).createShader(rect);
@@ -487,12 +485,10 @@ _Composition _compositionFor({
             const _BlockSpec(
               height: 64,
               radius: AppRadii.cardAll,
-              gap: AppSpacing.sm,
             ),
             const _BlockSpec(
               height: 64,
               radius: AppRadii.cardAll,
-              gap: AppSpacing.sm,
             ),
             _BlockSpec(
               height: 64,
@@ -511,7 +507,6 @@ _Composition _compositionFor({
           height: 92,
           columns: 2,
           radius: AppRadii.cardAll,
-          gap: AppSpacing.sm,
         ),
         _BlockSpec(
           height: 92,
@@ -560,9 +555,9 @@ _Composition _compositionFor({
           ),
           // Numbered SectionRule, then a hairline SpecList.
           _BlockSpec(height: 12, widthFactor: 0.28, gap: AppSpacing.md),
-          _BlockSpec(height: 14, widthFactor: 0.9, gap: AppSpacing.sm),
-          _BlockSpec(height: 14, widthFactor: 0.75, gap: AppSpacing.sm),
-          _BlockSpec(height: 14, widthFactor: 0.85, gap: AppSpacing.sm),
+          _BlockSpec(height: 14, widthFactor: 0.9),
+          _BlockSpec(height: 14, widthFactor: 0.75),
+          _BlockSpec(height: 14, widthFactor: 0.85),
           _BlockSpec(height: 14, widthFactor: 0.6, gap: 0),
         ],
       );

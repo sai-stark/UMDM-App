@@ -37,7 +37,7 @@ class LockedScreen extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Icon(
-                  Icons.schedule_outlined,
+                  AppIcons.time,
                   size: 56,
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
@@ -63,7 +63,7 @@ class LockedScreen extends StatelessWidget {
                     child: Row(
                       children: [
                         Icon(
-                          Icons.support_agent_outlined,
+                          AppIcons.support,
                           color: theme.colorScheme.onSurfaceVariant,
                         ),
                         const SizedBox(width: AppSpacing.md),

@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../tokens/app_colors.dart';
 import '../tokens/app_spacing.dart';
+import '../tokens/app_icons.dart';
 
 /// Text field with explicit label above the field, helper/error text, a
 /// required-field asterisk, password reveal, and clear button.
@@ -96,7 +96,7 @@ class _AppTextFieldState extends State<AppTextField> {
             TextSpan(
               text: ' *',
               style: theme.textTheme.labelLarge
-                  ?.copyWith(color: AppColors.brandAccent),
+                  ?.copyWith(color: theme.colorScheme.error),
               semanticsLabel: ', required',
             ),
         ],
@@ -123,7 +123,6 @@ class _AppTextFieldState extends State<AppTextField> {
             widget.prefixIcon != null ? Icon(widget.prefixIcon) : null,
         suffixIcon: suffix,
         counterText: '',
-        errorText: null, // We render error below manually for a11y control.
       ),
     );
 
@@ -142,17 +141,17 @@ class _AppTextFieldState extends State<AppTextField> {
               liveRegion: true,
               child: Row(
                 children: [
-                  const Icon(
-                    Icons.error_outline,
+                  Icon(
+                    AppIcons.error,
                     size: 16,
-                    color: AppColors.danger,
+                    color: theme.colorScheme.error,
                   ),
                   const SizedBox(width: AppSpacing.xxs),
                   Expanded(
                     child: Text(
                       widget.errorText!,
                       style: theme.textTheme.labelMedium
-                          ?.copyWith(color: AppColors.danger),
+                          ?.copyWith(color: theme.colorScheme.error),
                     ),
                   ),
                 ],
@@ -175,7 +174,7 @@ class _AppTextFieldState extends State<AppTextField> {
     if (widget.enableClearButton && _controller.text.isNotEmpty) {
       children.add(
         IconButton(
-          icon: const Icon(Icons.close),
+          icon: const Icon(AppIcons.close),
           tooltip: 'Clear',
           onPressed: () => _controller.clear(),
         ),
@@ -184,7 +183,7 @@ class _AppTextFieldState extends State<AppTextField> {
     if (widget.obscureText) {
       children.add(
         IconButton(
-          icon: Icon(_obscured ? Icons.visibility : Icons.visibility_off),
+          icon: Icon(_obscured ? AppIcons.reveal : AppIcons.conceal),
           tooltip: _obscured ? 'Show password' : 'Hide password',
           onPressed: () => setState(() => _obscured = !_obscured),
         ),

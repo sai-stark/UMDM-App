@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'app_button.dart';
 import 'app_page_state.dart';
-import 'app_status_chip.dart';
+import '../tokens/app_icons.dart';
 
 /// A screen that loaded successfully and has nothing to show.
 ///
@@ -14,7 +14,7 @@ class AppEmptyState extends StatelessWidget {
     required this.title,
     required this.message,
     super.key,
-    this.icon = Icons.inbox_outlined,
+    this.icon = AppIcons.inbox,
     this.actionLabel,
     this.onAction,
   });
@@ -31,7 +31,6 @@ class AppEmptyState extends StatelessWidget {
       icon: icon,
       title: title,
       message: message,
-      tone: AppStatusTone.neutral,
       actionLabel: actionLabel,
       onAction: onAction,
       // Secondary: an empty state's action is an offer, not the thing the

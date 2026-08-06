@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../tokens/app_colors.dart';
+import '../tokens/app_radii.dart';
+import '../tokens/app_typography.dart';
 
 enum AppBadgeTone { neutral, brand, success, warning, danger, info }
 
@@ -17,26 +19,34 @@ class AppBadge extends StatelessWidget {
   final AppBadgeTone tone;
   final int maxDisplay;
 
-  Color _color() {
+  /// The badge is a filled pill, so it takes the tone's *ink* as its fill and
+  /// the page ground as its text. That pairing inverts cleanly: a dark fill
+  /// under light text on paper, a lifted fill under dark text on the ink
+  /// ground. Every combination measures above 6:1.
+  Color _fill({required bool isDark}) {
     switch (tone) {
       case AppBadgeTone.neutral:
-        return AppColors.textSecondaryLight;
+        return isDark
+            ? AppColors.textSecondaryDark
+            : AppColors.textSecondaryLight;
       case AppBadgeTone.brand:
-        return AppColors.brandPrimary;
+        return AppColors.brand(isDark: isDark);
       case AppBadgeTone.success:
-        return AppColors.success;
+        return AppColors.successInk(isDark: isDark);
       case AppBadgeTone.warning:
-        return AppColors.warning;
+        return AppColors.warningInk(isDark: isDark);
       case AppBadgeTone.danger:
-        return AppColors.danger;
+        return AppColors.dangerInk(isDark: isDark);
       case AppBadgeTone.info:
-        return AppColors.info;
+        return AppColors.infoInk(isDark: isDark);
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final Color bg = _color();
+    final ThemeData theme = Theme.of(context);
+    final bool isDark = theme.brightness == Brightness.dark;
+    final Color bg = _fill(isDark: isDark);
     if (count == null) {
       return Semantics(
         label: 'Notification indicator',
@@ -56,16 +66,18 @@ class AppBadge extends StatelessWidget {
         constraints: const BoxConstraints(minWidth: 18, minHeight: 18),
         decoration: BoxDecoration(
           color: bg,
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: AppRadii.cardAll,
         ),
         alignment: Alignment.center,
+        // Tabular so a count ticking 9 → 10 doesn't shift the pill's width.
         child: Text(
           label,
-          style: const TextStyle(
-            color: AppColors.brandOnPrimary,
-            fontSize: 11,
-            fontWeight: FontWeight.w600,
-            height: 1.1,
+          style: AppTypography.tabular(
+            theme.textTheme.labelSmall!.copyWith(
+              color: theme.colorScheme.surface,
+              letterSpacing: 0,
+              height: 1.1,
+            ),
           ),
         ),
       ),

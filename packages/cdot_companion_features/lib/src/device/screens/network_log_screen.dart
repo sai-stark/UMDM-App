@@ -31,11 +31,11 @@ class _NetworkLogScreenState extends State<NetworkLogScreen> {
         actions: [
           IconButton(
             tooltip: _httpOnly ? 'Showing HTTP/HTTPS only' : 'Showing all logs',
-            icon: Icon(_httpOnly ? Icons.filter_alt : Icons.filter_alt_off),
+            icon: Icon(_httpOnly ? AppIcons.filter : AppIcons.filterClear),
             onPressed: () => setState(() => _httpOnly = !_httpOnly),
           ),
           IconButton(
-            icon: const Icon(Icons.delete_outline),
+            icon: const Icon(AppIcons.delete),
             onPressed: () {
               logger.clear();
             },
@@ -54,7 +54,7 @@ class _NetworkLogScreenState extends State<NetworkLogScreen> {
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   Icon(
-                    Icons.network_ping,
+                    AppIcons.networkCheck,
                     size: 48,
                     color: theme.colorScheme.secondary,
                   ),
@@ -87,7 +87,7 @@ class _NetworkLogScreenState extends State<NetworkLogScreen> {
                       '${e.statusCode != null ? "Status: ${e.statusCode}" : (e.error ?? "Pending")} · '
                       '${e.duration != null ? "${e.duration!.inMilliseconds}ms" : "Attempt: ${e.attempt}"}',
                   leading: Icon(
-                    e.isSuccess ? Icons.cloud_done : Icons.cloud_off,
+                    e.isSuccess ? AppIcons.synced : AppIcons.offline,
                     color: statusColor,
                   ),
                   onTap: () => _showDetail(context, e),

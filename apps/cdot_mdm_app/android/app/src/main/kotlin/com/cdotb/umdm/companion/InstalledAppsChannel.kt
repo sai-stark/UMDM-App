@@ -31,9 +31,11 @@ import java.io.ByteArrayOutputStream
  * the channel before the first row paints. Dart asks for icons per package, as
  * rows scroll into view.
  *
- * The inventory calls are read-only. [openStore] and [launchApp] are the two
- * exceptions: they hand a work app off to the store that can install it, or to
- * the app itself. Neither installs anything here — installation stays with
+ * The inventory calls are read-only. [openStore] is the one exception: it hands
+ * a work app off to the store that can install it. There is deliberately no way
+ * to launch an installed app from here — the apps screen is a catalogue, and it
+ * links to the store listing whether or not the package is already on the
+ * device. Nothing installs anything here either; installation stays with
  * managed Google Play, which is the only component holding the entitlement.
  *
  * Package visibility is covered by the QUERY_ALL_PACKAGES permission the
@@ -45,8 +47,12 @@ class InstalledAppsChannel(private val context: Context) : MethodChannel.MethodC
         const val CHANNEL = "com.cdot.guard_device_track/installed_apps"
         private const val TAG = "InstalledApps"
 
-        /** Longest edge of a returned icon, in pixels. */
-        private const val ICON_PX = 96
+        /**
+         * Longest edge of a returned icon, in pixels. Sized for the apps list,
+         * which renders a 52dp tile — about 156px on a 3x screen, so anything
+         * smaller arrives soft.
+         */
+        private const val ICON_PX = 160
 
         /**
          * Managed Google Play. On an Android Enterprise device this is the
@@ -98,18 +104,6 @@ class InstalledAppsChannel(private val context: Context) : MethodChannel.MethodC
                 result.success(openStore(packageName))
             }
 
-            // Opens an already-installed work app. False when the package has
-            // no launcher activity — a background agent, for instance, which
-            // there is genuinely nothing to open.
-            "launchApp" -> {
-                val packageName = call.argument<String>("packageName")
-                if (packageName.isNullOrBlank()) {
-                    result.error("INVALID_ARG", "packageName is required", null)
-                    return
-                }
-                result.success(launchApp(packageName))
-            }
-
             else -> result.notImplemented()
         }
     }
@@ -140,13 +134,6 @@ class InstalledAppsChannel(private val context: Context) : MethodChannel.MethodC
 
         Log.w(TAG, "no store could show $packageName")
         return null
-    }
-
-    /** Opens [packageName]'s launcher activity. False if it has none. */
-    private fun launchApp(packageName: String): Boolean {
-        val intent = context.packageManager.getLaunchIntentForPackage(packageName)
-            ?: return false
-        return start(intent)
     }
 
     /**
@@ -238,8 +225,8 @@ class InstalledAppsChannel(private val context: Context) : MethodChannel.MethodC
                 drawable.draw(canvas)
                 bmp
             }
-            // Cap the payload: a row renders at 40dp, so anything past ICON_PX
-            // is bytes nobody sees.
+            // Cap the payload: anything past ICON_PX is finer than the largest
+            // tile the app draws, so it is bytes nobody sees.
             val longest = maxOf(source.width, source.height)
             val bitmap = if (longest > ICON_PX) {
                 val scale = ICON_PX.toFloat() / longest

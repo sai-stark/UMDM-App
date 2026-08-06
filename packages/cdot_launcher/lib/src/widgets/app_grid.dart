@@ -31,7 +31,7 @@ class AppGrid extends StatelessWidget {
       return AppEmptyState(
         title: context.l10n.launcherNoAppsTitle,
         message: context.l10n.launcherNoAppsBody,
-        icon: Icons.apps_outlined,
+        icon: AppIcons.apps,
       );
     }
 

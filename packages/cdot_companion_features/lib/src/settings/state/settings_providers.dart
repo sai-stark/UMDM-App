@@ -68,7 +68,6 @@ class NotificationPrefs extends StateNotifier<Map<String, bool>> {
           'announcements': true,
           'compliance': true,
           'app_updates': false,
-          'maintenance': true,
         });
 
   void toggle(String key) {

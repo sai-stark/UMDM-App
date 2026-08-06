@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="tracking_channel_name">स्थान रिपोर्टिंग</string>
-    <string name="tracking_channel_description">जब यह डिवाइस अपना स्थान C-DoT डिवाइस प्रबंधन को भेज रहा हो, तब दिखाया जाता है।</string>
+    <string name="tracking_channel_name">पृष्ठभूमि सेवा</string>
+    <string name="tracking_channel_description">जब C-DoT UMDM ऐप पृष्ठभूमि में चल रहा हो, तब दिखाया जाता है।</string>
 </resources>

@@ -30,7 +30,7 @@ class MessagesListScreen extends ConsumerWidget {
               child: AppStatusChip(
                 label: l10n.messagesUnreadCount(unreadCount),
                 tone: AppStatusTone.info,
-                icon: Icons.mark_email_unread_outlined,
+                icon: AppIcons.mailUnread,
                 compact: true,
               ),
             ),
@@ -40,7 +40,7 @@ class MessagesListScreen extends ConsumerWidget {
           ? AppEmptyState(
               title: l10n.messagesEmptyTitle,
               message: l10n.messagesEmptyBody,
-              icon: Icons.mail_outline,
+              icon: AppIcons.mail,
             )
           : CustomScrollView(
               slivers: [
@@ -74,7 +74,7 @@ class MessagesListScreen extends ConsumerWidget {
                             child: Row(
                               children: [
                                 Icon(
-                                  Icons.mark_email_read_outlined,
+                                  AppIcons.mailRead,
                                   color: AppColors.brandPrimary,
                                 ),
                                 const SizedBox(width: AppSpacing.xs),
@@ -202,14 +202,14 @@ class _MessageTile extends StatelessWidget {
                       AppStatusChip(
                         label: l10n.messagePriorityUrgent,
                         tone: AppStatusTone.danger,
-                        icon: Icons.priority_high,
+                        icon: AppIcons.priority,
                         compact: true,
                       )
                     else if (message.priority == MessagePriority.important)
                       AppStatusChip(
                         label: l10n.messagePriorityImportant,
                         tone: AppStatusTone.warning,
-                        icon: Icons.campaign_outlined,
+                        icon: AppIcons.announcement,
                         compact: true,
                       ),
                   ],

@@ -107,7 +107,7 @@ class _QrScanScreenState extends State<QrScanScreen> {
                             borderRadius: AppRadii.smallAll,
                           ),
                           child: const Icon(
-                            Icons.arrow_back,
+                            AppIcons.back,
                             color: Colors.white,
                             size: 22,
                           ),
@@ -126,7 +126,7 @@ class _QrScanScreenState extends State<QrScanScreen> {
                             borderRadius: AppRadii.smallAll,
                           ),
                           child: const Icon(
-                            Icons.flash_on,
+                            AppIcons.flash,
                             color: Colors.white,
                             size: 22,
                           ),
@@ -156,7 +156,7 @@ class _QrScanScreenState extends State<QrScanScreen> {
                         children: [
                           if (_sawUnrelatedCode) ...[
                             const Icon(
-                              Icons.error_outline_rounded,
+                              AppIcons.error,
                               size: 18,
                               color: Colors.white,
                             ),
@@ -227,7 +227,7 @@ class _PermissionError extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             const Icon(
-              Icons.no_photography_outlined,
+              AppIcons.cameraBlocked,
               color: Colors.white70,
               size: 48,
             ),

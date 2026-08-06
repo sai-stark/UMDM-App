@@ -136,7 +136,7 @@ class _SyncPendingViewState extends State<SyncPendingView> {
     // waiting message lands where the user is already looking. Info, not
     // warning: nothing has gone wrong yet.
     return AppPageState(
-      icon: Icons.sync_rounded,
+      icon: AppIcons.sync,
       tone: AppStatusTone.info,
       title: overdue ? l10n.syncPendingSlowTitle : l10n.syncPendingTitle,
       message: overdue ? l10n.syncPendingSlowMessage : l10n.syncPendingMessage,

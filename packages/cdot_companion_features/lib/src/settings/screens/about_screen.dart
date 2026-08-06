@@ -49,17 +49,17 @@ class AboutScreen extends StatelessWidget {
           const SizedBox(height: AppSpacing.xl),
           AppListTile(
             title: l10n.supportTermsOfService,
-            trailing: const Icon(Icons.chevron_right),
+            trailing: const Icon(AppIcons.chevronRight),
             onTap: () {},
           ),
           AppListTile(
             title: l10n.supportPrivacyPolicy,
-            trailing: const Icon(Icons.chevron_right),
+            trailing: const Icon(AppIcons.chevronRight),
             onTap: () {},
           ),
           AppListTile(
             title: l10n.aboutOpenSourceLicenses,
-            trailing: const Icon(Icons.chevron_right),
+            trailing: const Icon(AppIcons.chevronRight),
             onTap: () => showLicensePage(
               context: context,
               applicationName: l10n.appTitle,

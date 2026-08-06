@@ -282,7 +282,7 @@ class _Report extends StatelessWidget {
     if (compliant && issues == 0) {
       return PostureBanner(
         tone: DossierTone.success,
-        icon: Icons.verified_user_rounded,
+        icon: AppIcons.verifiedUser,
         title: l10n.postureSecureCompliant,
         detail: s.securityPosture != null
             ? l10n.postureMeetsPolicyWith(prettyToken(s.securityPosture!))
@@ -293,7 +293,7 @@ class _Report extends StatelessWidget {
     if (compliant) {
       return PostureBanner(
         tone: DossierTone.info,
-        icon: Icons.info_rounded,
+        icon: AppIcons.info,
         title: l10n.postureCompliantAdvisories(issues),
         detail: l10n.postureMinorNotesBelow,
         trailing: tag,
@@ -301,7 +301,7 @@ class _Report extends StatelessWidget {
     }
     return PostureBanner(
       tone: DossierTone.danger,
-      icon: Icons.gpp_maybe_rounded,
+      icon: AppIcons.protectionWarning,
       title: l10n.postureNotCompliant,
       detail: l10n.postureIssuesNeedAttention(issues),
       trailing: tag,
@@ -317,7 +317,7 @@ class _Report extends StatelessWidget {
       if (memory.ramUsedPercent != null) {
         metrics.add(
           DossierMetric(
-            icon: Icons.memory_rounded,
+            icon: AppIcons.processor,
             label: l10n.metricRam,
             value: '${memory.ramUsedPercent}%',
             fraction: memory.ramUsedPercent! / 100,
@@ -334,7 +334,7 @@ class _Report extends StatelessWidget {
       if (storage != null) {
         metrics.add(
           DossierMetric(
-            icon: Icons.storage_rounded,
+            icon: AppIcons.storage,
             label: l10n.metricStorage,
             value: '${(storage * 100).round()}%',
             fraction: storage,
@@ -353,8 +353,8 @@ class _Report extends StatelessWidget {
       metrics.add(
         DossierMetric(
           icon: power.isCharging == true
-              ? Icons.battery_charging_full_rounded
-              : Icons.battery_full_rounded,
+              ? AppIcons.batteryCharging
+              : AppIcons.batteryFull,
           label: l10n.metricBattery,
           value: '$level%',
           fraction: level / 100,
@@ -397,7 +397,7 @@ class _IssueList extends StatelessWidget {
                 const Padding(
                   padding: EdgeInsets.only(top: 2),
                   child: Icon(
-                    Icons.error_outline_rounded,
+                    AppIcons.error,
                     size: 17,
                     color: AppColors.warning,
                   ),

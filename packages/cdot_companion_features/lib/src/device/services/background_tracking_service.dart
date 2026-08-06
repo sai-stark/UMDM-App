@@ -96,7 +96,7 @@ class BackgroundTrackingService {
         notificationChannelId: AppConstants.trackingNotificationChannelId,
         foregroundServiceNotificationId: AppConstants.trackingNotificationId,
         initialNotificationTitle: 'CDOT UMDM',
-        initialNotificationContent: 'Starting location reporting…',
+        initialNotificationContent: 'Running in the background',
         foregroundServiceTypes: const [AndroidForegroundType.location],
       ),
       iosConfiguration: IosConfiguration(autoStart: false),
@@ -258,31 +258,11 @@ Future<void> backgroundTrackingEntrypoint(ServiceInstance service) async {
     await service.setAsForegroundService();
   }
 
-  late final TrackingSyncController controller;
+  // The notification is a standing disclosure that the service is up, not a
+  // status feed: it keeps its initial text for the whole life of the service.
+  // Per-cycle outcomes belong in the app, not on the lock screen.
 
-  Future<void> updateNotification(TrackingCycleResult result) async {
-    if (service is! AndroidServiceInstance) return;
-    if (!await service.isForegroundService()) return;
-
-    final String content;
-    switch (result.outcome) {
-      case TrackingCycleOutcome.sent:
-        content = 'Location reported ${_clockOf(result.at)}';
-      case TrackingCycleOutcome.sentWithoutLocation:
-        content = 'Reported without a location (${result.locationStatus})';
-      case TrackingCycleOutcome.offline:
-        content = 'Offline — will report when the network returns';
-      case TrackingCycleOutcome.failed:
-        content = 'Could not reach the management server';
-    }
-
-    await service.setForegroundNotificationInfo(
-      title: 'CDOT UMDM',
-      content: content,
-    );
-  }
-
-  controller = TrackingSyncController(
+  final controller = TrackingSyncController(
     config,
     autoStart: false,
     inForegroundService: true,
@@ -290,7 +270,6 @@ Future<void> backgroundTrackingEntrypoint(ServiceInstance service) async {
       // Mirrored to the UI isolate, which shows it instead of running a
       // second loop of its own.
       service.invoke(BackgroundTrackingService.eventCycle, result.toMap());
-      updateNotification(result);
     },
   );
 
@@ -321,8 +300,3 @@ Future<void> backgroundTrackingEntrypoint(ServiceInstance service) async {
 
   controller.start();
 }
-
-/// `HH:MM`, for the notification line. Deliberately not `intl`-formatted: the
-/// notification is rebuilt from a headless isolate that has no locale loaded.
-String _clockOf(DateTime at) =>
-    '${at.hour.toString().padLeft(2, '0')}:${at.minute.toString().padLeft(2, '0')}';

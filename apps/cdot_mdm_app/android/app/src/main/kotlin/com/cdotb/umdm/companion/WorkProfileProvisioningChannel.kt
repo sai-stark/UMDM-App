@@ -16,14 +16,19 @@ import io.flutter.plugin.common.MethodChannel
  *
  * An ordinary app cannot enroll a device itself. What it *can* do is act as the
  * provisioning initiator: `ACTION_PROVISION_MANAGED_PROFILE` asks the platform
- * to create the work profile and hand the named admin, Android Device Policy,
- * the enrollment token from the QR. The system runs its own consent flow, so
- * nothing here happens behind the user's back.
+ * to create the work profile and hand the named admin the enrollment token from
+ * the QR. The system runs its own consent flow, so nothing here happens behind
+ * the user's back.
  *
- * This is the short path. It only works when the QR carried the full
- * provisioning bundle and the device allows a new managed profile; the caller
- * falls back to opening the enrollment URL in a browser whenever [provision]
- * reports false.
+ * This is the short path, and the platform keeps it narrow. It needs all three
+ * of: a QR carrying the full provisioning bundle, a device that allows another
+ * managed profile, and — the constraint that rules out most enrollments — an
+ * admin component belonging to *this* app, since Android refuses to let one app
+ * install another as profile owner. A QR issued by the Android Management API
+ * names Android Device Policy instead, so it takes the browser route.
+ *
+ * The caller falls back to opening the enrollment URL whenever [provision]
+ * reports anything other than "provisioned".
  */
 object WorkProfileProvisioningChannel {
 
@@ -38,7 +43,37 @@ object WorkProfileProvisioningChannel {
     private const val KEY_SIGNATURE_CHECKSUM = "${EXTRA_PREFIX}PROVISIONING_DEVICE_ADMIN_SIGNATURE_CHECKSUM"
     private const val KEY_ADMIN_EXTRAS_BUNDLE = "${EXTRA_PREFIX}PROVISIONING_ADMIN_EXTRAS_BUNDLE"
 
+    /**
+     * Request code the provisioning flow is started with.
+     *
+     * The code itself is arbitrary, but starting *for a result* is not:
+     * `PreProvisioningActivity` reads `getCallingPackage()` to identify who
+     * asked, and that is only non-null for `startActivityForResult`. Launched
+     * with a plain `startActivity` the platform rejects the request outright
+     * ("Calling package is null… invalid intent or calling package") and shows
+     * the user its generic "contact your IT admin" screen.
+     */
+    private const val REQUEST_PROVISION = 0x0CD0
+
+    /** Outcomes reported back to Dart. Mirrors `WorkProfileProvisioningOutcome`. */
+    private const val STATUS_PROVISIONED = "provisioned"
+    private const val STATUS_CANCELLED = "cancelled"
+    private const val STATUS_FAILED = "failed"
+    private const val STATUS_UNSUPPORTED = "unsupported"
+
+    /**
+     * The `provision` call still waiting on the platform's own flow to finish.
+     *
+     * Provisioning is a whole separate activity, so the method call cannot be
+     * answered until it returns — the caller would otherwise be told "started"
+     * and never learn whether a profile was actually created.
+     */
+    private var pendingResult: MethodChannel.Result? = null
+
     fun register(messenger: BinaryMessenger, activity: Activity) {
+        // A fresh engine means any result held from a previous one can never be
+        // delivered; drop it rather than replying on a dead channel later.
+        pendingResult = null
         MethodChannel(messenger, CHANNEL).setMethodCallHandler { call, result ->
             when (call.method) {
                 "isSupported" -> result.success(isSupported(activity))
@@ -46,6 +81,30 @@ object WorkProfileProvisioningChannel {
                 else -> result.notImplemented()
             }
         }
+    }
+
+    /**
+     * Completes the pending `provision` call once Android's flow finishes.
+     *
+     * Returns true when the result belonged to us, so the host activity knows
+     * not to pass it further down.
+     */
+    fun handleActivityResult(requestCode: Int, resultCode: Int): Boolean {
+        if (requestCode != REQUEST_PROVISION) return false
+        val pending = pendingResult ?: return true
+        pendingResult = null
+        val status = when (resultCode) {
+            Activity.RESULT_OK -> STATUS_PROVISIONED
+            Activity.RESULT_CANCELED -> STATUS_CANCELLED
+            else -> STATUS_FAILED
+        }
+        // The engine can be gone by the time a long provisioning flow returns.
+        try {
+            pending.success(status)
+        } catch (e: Exception) {
+            // Nothing left to answer to.
+        }
+        return true
     }
 
     /**
@@ -85,8 +144,36 @@ object WorkProfileProvisioningChannel {
             return
         }
 
+        // Android only lets an app provision *itself* as the profile owner.
+        // `PreProvisioningActivityController` compares the calling package with
+        // the admin the intent names and refuses anything else outright:
+        //
+        //   E ManagedProvisioning: Permission denied, calling package tried to
+        //                          set a different package as owner.
+        //   E ManagedProvisioning: invalid intent or calling package
+        //
+        // An enrollment QR from the Android Management API names Android Device
+        // Policy, not this app, so the direct route cannot serve it — only the
+        // enrollment URL can, which is what reporting "unsupported" asks for.
+        // The exception the platform makes is for a caller that is already
+        // device owner, which a companion app on a personal device is not.
+        val requestedPackage = admin?.packageName ?: adminPackage
+        if (requestedPackage != activity.packageName) {
+            result.success(STATUS_UNSUPPORTED)
+            return
+        }
+
         if (!isSupported(activity)) {
-            result.success(false)
+            result.success(STATUS_UNSUPPORTED)
+            return
+        }
+
+        if (pendingResult != null) {
+            result.error(
+                "IN_PROGRESS",
+                "A provisioning request is already waiting on the platform",
+                null,
+            )
             return
         }
 
@@ -132,10 +219,13 @@ object WorkProfileProvisioningChannel {
         // honours them while provisioning a whole device from the setup wizard,
         // and a work profile is created on a device that is already online.
 
+        // Started for a result, and not only to hear the outcome: see
+        // [REQUEST_PROVISION]. The platform refuses a caller it cannot name.
         try {
-            activity.startActivity(intent)
-            result.success(true)
+            pendingResult = result
+            activity.startActivityForResult(intent, REQUEST_PROVISION)
         } catch (e: Exception) {
+            pendingResult = null
             result.error("PROVISIONING_FAILED", e.message, null)
         }
     }

@@ -3,6 +3,31 @@ import 'package:flutter/services.dart';
 
 import '../models/enrollment_payload.dart';
 
+/// How a work profile provisioning attempt ended.
+///
+/// Only [provisioned] means a work profile now exists. The rest are distinct
+/// because they call for different things: a user who backed out of the
+/// platform's consent screen should not be pushed into a browser, whereas a
+/// device the direct route could not serve still has the URL route left.
+enum WorkProfileProvisioningOutcome {
+  /// Android created the work profile and handed the token to the admin.
+  provisioned,
+
+  /// The user declined or dismissed the platform's own consent flow.
+  cancelled,
+
+  /// Provisioning started but the platform could not complete it.
+  failed,
+
+  /// The direct route was never available: no provisioning extras in the QR,
+  /// an admin component belonging to another app (Android refuses to let one
+  /// app install another as profile owner, which is the usual outcome for an
+  /// Android Management API token naming Android Device Policy), a device that
+  /// cannot take another managed profile, or a non-Android platform. The
+  /// caller should fall back to the enrollment URL.
+  unsupported,
+}
+
 /// Asks Android to create the work profile described by a scanned enrollment
 /// QR code, without sending the user through the browser first.
 ///
@@ -31,25 +56,34 @@ class WorkProfileProvisioningService {
     }
   }
 
-  /// Starts work profile setup for [payload].
+  /// Runs work profile setup for [payload] and waits for it to finish.
   ///
-  /// Returns true once Android's provisioning flow is on screen. False means
-  /// the direct path was unavailable and the caller should open
-  /// [EnrollmentPayload.enrollmentUrl] instead.
-  Future<bool> start(EnrollmentPayload payload) async {
-    if (!payload.supportsDirectProvisioning) return false;
-    if (defaultTargetPlatform != TargetPlatform.android) return false;
+  /// The returned future completes only once Android's own provisioning flow
+  /// has closed, so the outcome describes what actually happened rather than
+  /// merely that a screen was shown.
+  Future<WorkProfileProvisioningOutcome> start(EnrollmentPayload payload) async {
+    if (!payload.supportsDirectProvisioning) {
+      return WorkProfileProvisioningOutcome.unsupported;
+    }
+    if (defaultTargetPlatform != TargetPlatform.android) {
+      return WorkProfileProvisioningOutcome.unsupported;
+    }
     try {
-      final bool? started = await _channel.invokeMethod<bool>(
+      final String? status = await _channel.invokeMethod<String>(
         'provision',
         <String, Object?>{'extras': payload.provisioningExtras},
       );
-      return started ?? false;
+      return switch (status) {
+        'provisioned' => WorkProfileProvisioningOutcome.provisioned,
+        'cancelled' => WorkProfileProvisioningOutcome.cancelled,
+        'failed' => WorkProfileProvisioningOutcome.failed,
+        _ => WorkProfileProvisioningOutcome.unsupported,
+      };
     } on PlatformException catch (e) {
       debugPrint('[Provisioning] provision failed: ${e.code} ${e.message}');
-      return false;
+      return WorkProfileProvisioningOutcome.failed;
     } on MissingPluginException {
-      return false;
+      return WorkProfileProvisioningOutcome.unsupported;
     }
   }
 }

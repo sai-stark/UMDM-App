@@ -26,33 +26,45 @@ abstract final class AppTheme {
         isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight;
     final Color textSecondary =
         isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight;
+    // Hairline: separates rows, rules off sections, carries no state.
     final Color border =
         isDark ? AppColors.borderDark : AppColors.borderLight;
+    // Control boundary: 3:1, the only thing identifying a field or a
+    // focusable surface. See the note in AppColors on why these differ.
+    final Color borderControl = AppColors.borderControl(isDark: isDark);
+    // Brand ink for this brightness — the seal is unreadable on the dark
+    // ground, so text and icons switch to the lifted tone.
+    final Color brand = AppColors.brand(isDark: isDark);
 
     final ColorScheme scheme = ColorScheme(
       brightness: brightness,
-      primary: AppColors.brandPrimary,
-      onPrimary: AppColors.brandOnPrimary,
-      primaryContainer: AppColors.brandPrimaryDark,
+      // M3 inverts the brand pair in dark: `primary` becomes the light tone so
+      // it reads as ink, and `onPrimary` becomes the ground so filled buttons
+      // still work. Both directions measure above 9:1.
+      primary: brand,
+      onPrimary: isDark ? AppColors.surfaceDark : AppColors.brandOnPrimary,
+      primaryContainer:
+          isDark ? AppColors.brandPrimary : AppColors.brandPrimaryDark,
       onPrimaryContainer: AppColors.brandOnPrimary,
       secondary: AppColors.brandAccent,
       onSecondary: AppColors.brandOnPrimary,
       secondaryContainer:
           isDark ? AppColors.surfaceDarkMuted : AppColors.surfaceLightMuted,
       onSecondaryContainer: textPrimary,
-      error: AppColors.danger,
-      onError: AppColors.brandOnPrimary,
+      error: AppColors.dangerInk(isDark: isDark),
+      onError: isDark ? AppColors.surfaceDark : AppColors.brandOnPrimary,
       errorContainer:
           isDark ? AppColors.dangerSurfaceDark : AppColors.dangerSurface,
-      onErrorContainer: isDark ? AppColors.textPrimaryDark : AppColors.danger,
+      onErrorContainer: AppColors.dangerInk(isDark: isDark),
       surface: surface,
       onSurface: textPrimary,
       surfaceContainerHighest: surfaceAlt,
       onSurfaceVariant: textSecondary,
-      outline: border,
-      outlineVariant: isDark
-          ? AppColors.borderDarkStrong
-          : AppColors.borderLightStrong,
+      // Material reads `outline` for control borders and `outlineVariant` for
+      // dividers. The previous scheme had these the wrong way round, which is
+      // how a 1.2:1 hairline ended up outlining text fields.
+      outline: borderControl,
+      outlineVariant: border,
       shadow: Colors.black,
       scrim: AppColors.scrim,
       inverseSurface:
@@ -60,8 +72,8 @@ abstract final class AppTheme {
       onInverseSurface:
           isDark ? AppColors.textPrimaryLight : AppColors.textPrimaryDark,
       inversePrimary: AppColors.brandAccent,
-      tertiary: AppColors.info,
-      onTertiary: AppColors.brandOnPrimary,
+      tertiary: AppColors.infoInk(isDark: isDark),
+      onTertiary: isDark ? AppColors.surfaceDark : AppColors.brandOnPrimary,
     );
 
     final TextTheme textTheme = AppTypography.build(isDark: isDark);
@@ -84,10 +96,9 @@ abstract final class AppTheme {
         elevation: 0,
         scrolledUnderElevation: 0.5,
         centerTitle: false,
-        titleTextStyle: textTheme.titleLarge?.copyWith(
-          fontWeight: FontWeight.w700,
-          letterSpacing: -0.3,
-        ),
+        // titleLarge is already 16/w600 in the rebuilt scale; the old w700 and
+        // -0.3 tracking were compensating for a scale that had no headroom.
+        titleTextStyle: textTheme.titleLarge,
         iconTheme: IconThemeData(color: textPrimary),
       ),
       cardTheme: CardThemeData(
@@ -107,25 +118,33 @@ abstract final class AppTheme {
           horizontal: AppSpacing.md,
           vertical: AppSpacing.sm + 2,
         ),
+        // A field's outline is the only thing separating it from the page, so
+        // it uses the 3:1 control token rather than the hairline.
         border: OutlineInputBorder(
           borderRadius: AppRadii.mediumAll,
-          borderSide: BorderSide(color: border),
+          borderSide: BorderSide(color: borderControl),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: AppRadii.mediumAll,
-          borderSide: BorderSide(color: border),
+          borderSide: BorderSide(color: borderControl),
         ),
         focusedBorder: const OutlineInputBorder(
           borderRadius: AppRadii.mediumAll,
-          borderSide: BorderSide(color: AppColors.brandAccent, width: 2),
+          borderSide: BorderSide(color: AppColors.focusRing, width: 2),
         ),
-        errorBorder: const OutlineInputBorder(
+        errorBorder: OutlineInputBorder(
           borderRadius: AppRadii.mediumAll,
-          borderSide: BorderSide(color: AppColors.danger, width: 1.5),
+          borderSide: BorderSide(
+            color: AppColors.dangerInk(isDark: isDark),
+            width: 1.5,
+          ),
         ),
-        focusedErrorBorder: const OutlineInputBorder(
+        focusedErrorBorder: OutlineInputBorder(
           borderRadius: AppRadii.mediumAll,
-          borderSide: BorderSide(color: AppColors.danger, width: 2),
+          borderSide: BorderSide(
+            color: AppColors.dangerInk(isDark: isDark),
+            width: 2,
+          ),
         ),
         labelStyle: textTheme.bodyMedium?.copyWith(color: textSecondary),
         hintStyle: textTheme.bodyMedium?.copyWith(
@@ -136,7 +155,7 @@ abstract final class AppTheme {
       ),
       bottomNavigationBarTheme: BottomNavigationBarThemeData(
         backgroundColor: surface,
-        selectedItemColor: AppColors.brandPrimary,
+        selectedItemColor: brand,
         unselectedItemColor: textSecondary,
         selectedLabelStyle: textTheme.labelLarge,
         unselectedLabelStyle: textTheme.labelLarge,
@@ -149,27 +168,26 @@ abstract final class AppTheme {
         shadowColor: Colors.transparent,
         elevation: 0,
         height: 68,
-        indicatorColor: AppColors.brandPrimary.withValues(alpha: 0.10),
+        indicatorColor: brand.withValues(alpha: 0.12),
         indicatorShape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.all(Radius.circular(12)),
+          borderRadius: AppRadii.cardAll,
         ),
         labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
         labelTextStyle: WidgetStateProperty.resolveWith((states) {
           if (states.contains(WidgetState.selected)) {
-            return textTheme.labelSmall?.copyWith(
-              color: AppColors.brandPrimary,
+            return textTheme.labelMedium?.copyWith(
+              color: brand,
               fontWeight: FontWeight.w700,
-              letterSpacing: 0.1,
             );
           }
-          return textTheme.labelSmall?.copyWith(
+          return textTheme.labelMedium?.copyWith(
             color: textSecondary,
-            fontWeight: FontWeight.w400,
+            fontWeight: FontWeight.w500,
           );
         }),
         iconTheme: WidgetStateProperty.resolveWith((states) {
           if (states.contains(WidgetState.selected)) {
-            return const IconThemeData(color: AppColors.brandPrimary, size: 22);
+            return IconThemeData(color: brand, size: 22);
           }
           return IconThemeData(color: textSecondary, size: 22);
         }),
@@ -201,10 +219,10 @@ abstract final class AppTheme {
         behavior: SnackBarBehavior.floating,
         shape: const RoundedRectangleBorder(borderRadius: AppRadii.mediumAll),
       ),
-      focusColor: AppColors.focusRing.withValues(alpha: 0.2),
-      hoverColor: AppColors.brandAccent.withValues(alpha: 0.06),
-      splashColor: AppColors.brandAccent.withValues(alpha: 0.12),
-      highlightColor: AppColors.brandAccent.withValues(alpha: 0.08),
+      focusColor: AppColors.focusRing.withValues(alpha: 0.20),
+      hoverColor: brand.withValues(alpha: 0.06),
+      splashColor: brand.withValues(alpha: 0.12),
+      highlightColor: brand.withValues(alpha: 0.08),
       visualDensity: VisualDensity.standard,
       materialTapTargetSize: MaterialTapTargetSize.padded,
     );

@@ -364,7 +364,7 @@ class _OidcSignInButton extends StatelessWidget {
                     ),
                   )
                 : Icon(
-                    Icons.business_rounded,
+                    AppIcons.organisation,
                     color: isConfigured
                         ? colorScheme.primary
                         : colorScheme.onSurfaceVariant.withValues(alpha: 0.4),
@@ -399,7 +399,7 @@ class _OidcSignInButton extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               Icon(
-                Icons.info_outline_rounded,
+                AppIcons.info,
                 size: 14,
                 color: colorScheme.onSurfaceVariant.withValues(alpha: 0.5),
               ),
@@ -496,7 +496,7 @@ class _LocalLoginCard extends StatelessWidget {
               decoration: InputDecoration(
                 labelText: 'Username',
                 hintText: 'Enter your username',
-                prefixIcon: const Icon(Icons.person_outline_rounded),
+                prefixIcon: const Icon(AppIcons.user),
                 border: OutlineInputBorder(
                   borderRadius: AppRadii.mediumAll,
                 ),
@@ -536,12 +536,12 @@ class _LocalLoginCard extends StatelessWidget {
               decoration: InputDecoration(
                 labelText: 'Password',
                 hintText: 'Enter your password',
-                prefixIcon: const Icon(Icons.lock_outline_rounded),
+                prefixIcon: const Icon(AppIcons.lock),
                 suffixIcon: IconButton(
                   icon: Icon(
                     obscurePassword
-                        ? Icons.visibility_off_outlined
-                        : Icons.visibility_outlined,
+                        ? AppIcons.conceal
+                        : AppIcons.reveal,
                   ),
                   onPressed: onToggleObscure,
                 ),
@@ -581,7 +581,7 @@ class _LocalLoginCard extends StatelessWidget {
                 child: Row(
                   children: [
                     Icon(
-                      Icons.error_outline_rounded,
+                      AppIcons.error,
                       size: 16,
                       color: colorScheme.error,
                     ),
@@ -667,7 +667,7 @@ class _BrandHeader extends StatelessWidget {
             ],
           ),
           child: Icon(
-            Icons.shield_outlined,
+            AppIcons.shield,
             size: 32,
             color: colorScheme.onPrimary,
           ),
@@ -733,7 +733,7 @@ class _AppInfoChip extends StatelessWidget {
             )
           else
             Icon(
-              Icons.apps_rounded,
+              AppIcons.apps,
               size: 20,
               color: colorScheme.onSecondaryContainer,
             ),

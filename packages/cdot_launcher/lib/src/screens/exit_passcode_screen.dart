@@ -88,7 +88,7 @@ class _ExitPasscodeScreenState extends ConsumerState<ExitPasscodeScreen> {
         leading: widget.onCancel == null
             ? null
             : IconButton(
-                icon: const Icon(Icons.close),
+                icon: const Icon(AppIcons.close),
                 onPressed: widget.onCancel,
                 tooltip: l10n.actionCancel,
               ),
@@ -116,7 +116,7 @@ class _ExitPasscodeScreenState extends ConsumerState<ExitPasscodeScreen> {
                   AppStatusChip(
                     label: l10n.launcherTooManyAttempts,
                     tone: AppStatusTone.danger,
-                    icon: Icons.hourglass_bottom,
+                    icon: AppIcons.pending,
                   )
                 else if (_incorrect)
                   Semantics(
@@ -200,7 +200,7 @@ class _Keypad extends StatelessWidget {
             const Expanded(child: SizedBox()),
             digit('0'),
             _KeypadButton.icon(
-              icon: Icons.backspace_outlined,
+              icon: AppIcons.backspace,
               semanticLabel: context.l10n.actionDelete,
               onTap: enabled ? onDelete : null,
             ),

@@ -48,7 +48,7 @@ class _DebugConfigScreenState extends ConsumerState<DebugConfigScreen> {
         title: 'EMM Policy Settings',
         actions: [
           IconButton(
-            icon: const Icon(Icons.sync),
+            icon: const Icon(AppIcons.sync),
             onPressed: _syncing ? null : _sync,
           ),
         ],
@@ -73,7 +73,7 @@ class _DebugConfigScreenState extends ConsumerState<DebugConfigScreen> {
                     child: Row(
                       children: [
                         Icon(
-                          config.isUsingDefaults ? Icons.lock_open : Icons.gavel,
+                          config.isUsingDefaults ? AppIcons.unlocked : AppIcons.compliance,
                           color: config.isUsingDefaults ? AppColors.brandPrimary : AppColors.success,
                         ),
                         const SizedBox(width: AppSpacing.sm),
@@ -98,7 +98,7 @@ class _DebugConfigScreenState extends ConsumerState<DebugConfigScreen> {
                         AppListTile(
                           title: entries[i].key,
                           subtitle: entries[i].value,
-                          leading: const Icon(Icons.settings_ethernet),
+                          leading: const Icon(AppIcons.network),
                         ),
                     ],
                   ),

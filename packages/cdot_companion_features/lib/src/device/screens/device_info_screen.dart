@@ -84,7 +84,7 @@ class _Body extends StatelessWidget {
               title: posture.title,
               detail: posture.detail,
               trailing: Icon(
-                Icons.chevron_right_rounded,
+                AppIcons.chevronRight,
                 color: Theme.of(context).colorScheme.onSurfaceVariant,
               ),
             ),
@@ -103,13 +103,13 @@ class _Body extends StatelessWidget {
           DossierGroup(
             children: [
               DossierNavRow(
-                icon: Icons.description_rounded,
+                icon: AppIcons.report,
                 title: l10n.rowDeviceSummaryTitle,
                 subtitle: l10n.rowDeviceSummarySubtitle,
                 onTap: () => context.push(RouteNames.deviceSummary),
               ),
               DossierNavRow(
-                icon: Icons.shield_rounded,
+                icon: AppIcons.shield,
                 title: l10n.rowManagementProfileTitle,
                 subtitle: l10n.rowManagementProfileSubtitle,
                 onTap: () => context.push(RouteNames.deviceProfile),
@@ -159,14 +159,14 @@ class _Body extends StatelessWidget {
           DossierGroup(
             children: [
               DossierNavRow(
-                icon: Icons.location_on_rounded,
+                icon: AppIcons.location,
                 title: l10n.rowGeotrackingTitle,
                 subtitle: l10n.rowGeotrackingSubtitle,
                 tone: DossierTone.info,
                 onTap: () => context.push('/device/info/tracking'),
               ),
               DossierNavRow(
-                icon: Icons.verified_user_rounded,
+                icon: AppIcons.verifiedUser,
                 title: l10n.rowComplianceTitle,
                 subtitle: l10n.rowComplianceSubtitle,
                 tone: DossierTone.success,
@@ -174,7 +174,7 @@ class _Body extends StatelessWidget {
               ),
               if (debugMode)
                 DossierNavRow(
-                  icon: Icons.tune_rounded,
+                  icon: AppIcons.tune,
                   title: l10n.rowEmmConfigTitle,
                   subtitle: l10n.rowEmmConfigSubtitle,
                   tone: DossierTone.neutral,

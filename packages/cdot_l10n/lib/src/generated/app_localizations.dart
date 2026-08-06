@@ -143,13 +143,13 @@ abstract class AppLocalizations {
   /// Headline shown instead of an error while the management console is still registering this device, which it does on its own shortly after enrollment.
   ///
   /// In en, this message translates to:
-  /// **'Sync in progress'**
+  /// **'Syncing'**
   String get syncPendingTitle;
 
-  /// Body for the first-sync waiting state. Must reassure rather than instruct: the app retries automatically.
+  /// Body for the first-sync waiting state. Must reassure rather than instruct: the app retries automatically. Kept to one short line.
   ///
   /// In en, this message translates to:
-  /// **'This device is still finishing its first sync with the management console. It usually takes about a minute. The app keeps checking on its own, so there is nothing you need to do.'**
+  /// **'Device is syncing with the server. No action needed.'**
   String get syncPendingMessage;
 
   /// Headline once the first sync has run past its usual minute and is still not complete.
@@ -161,7 +161,7 @@ abstract class AppLocalizations {
   /// Body once the first sync is overdue. Names the escalation path without declaring a failure.
   ///
   /// In en, this message translates to:
-  /// **'The first sync is taking longer than usual. The app is still checking. If it hasn\'t finished in a few minutes, contact your IT administrator.'**
+  /// **'This is taking longer than usual. If it doesn\'t finish in a few minutes, contact your IT administrator.'**
   String get syncPendingSlowMessage;
 
   /// Optional button on the first-sync waiting state for a user who would rather retry immediately than wait for the next automatic check.
@@ -1025,7 +1025,7 @@ abstract class AppLocalizations {
   /// No description provided for @appsWorkCaption.
   ///
   /// In en, this message translates to:
-  /// **'Pushed by your organisation\'s profile. Tap an app to install or open it.'**
+  /// **'Pushed by your organisation\'s profile. Tap an app to see it in the store.'**
   String get appsWorkCaption;
 
   /// No description provided for @appsSectionUnsynced.
@@ -1088,23 +1088,17 @@ abstract class AppLocalizations {
   /// **'Install'**
   String get appsActionInstall;
 
-  /// No description provided for @appsActionOpen.
+  /// No description provided for @appsActionView.
   ///
   /// In en, this message translates to:
-  /// **'Open'**
-  String get appsActionOpen;
+  /// **'View in store'**
+  String get appsActionView;
 
   /// No description provided for @appsStoreUnavailable.
   ///
   /// In en, this message translates to:
   /// **'No app store is available on this device.'**
   String get appsStoreUnavailable;
-
-  /// No description provided for @appsOpenUnavailable.
-  ///
-  /// In en, this message translates to:
-  /// **'{app} cannot be opened from here.'**
-  String appsOpenUnavailable(String app);
 
   /// No description provided for @appStateInstalled.
   ///
@@ -1634,17 +1628,17 @@ abstract class AppLocalizations {
   /// **'App update alerts'**
   String get notifAppUpdates;
 
-  /// No description provided for @notifMaintenance.
-  ///
-  /// In en, this message translates to:
-  /// **'Maintenance windows'**
-  String get notifMaintenance;
-
   /// No description provided for @settingsSectionDataSync.
   ///
   /// In en, this message translates to:
   /// **'Data & Sync'**
   String get settingsSectionDataSync;
+
+  /// Read-only Settings row naming the management server this device syncs with. Comes from managed configuration; the user cannot change it.
+  ///
+  /// In en, this message translates to:
+  /// **'Server URL'**
+  String get settingsServerUrl;
 
   /// No description provided for @settingsLastSynced.
   ///

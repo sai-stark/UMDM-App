@@ -110,7 +110,7 @@ class _AllClear extends StatelessWidget {
     return Column(
       children: [
         const Icon(
-          Icons.verified_user_rounded,
+          AppIcons.verifiedUser,
           size: 44,
           color: AppColors.success,
         ),
@@ -158,7 +158,7 @@ class _IssueList extends StatelessWidget {
                 const Padding(
                   padding: EdgeInsets.only(top: 2),
                   child: Icon(
-                    Icons.error_outline_rounded,
+                    AppIcons.error,
                     size: 18,
                     color: AppColors.warning,
                   ),

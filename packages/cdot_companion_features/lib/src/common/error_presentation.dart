@@ -19,7 +19,7 @@ class ErrorPresentation {
     this.title,
     this.message, {
     this.tone = AppStatusTone.danger,
-    this.icon = Icons.error_outline_rounded,
+    this.icon = AppIcons.error,
   });
 
   /// Headline — what went wrong.
@@ -55,7 +55,7 @@ class ErrorPresentation {
             l10n.errorOfflineTitle,
             l10n.errorOfflineMessage,
             tone: AppStatusTone.neutral,
-            icon: Icons.cloud_off_rounded,
+            icon: AppIcons.offline,
           ),
         NetworkFailureKind.timedOut => ErrorPresentation(
             l10n.errorTimeoutTitle,
@@ -63,7 +63,7 @@ class ErrorPresentation {
             // Transient and worth retrying, but the connection did exist, so
             // this is a caution rather than a breakage.
             tone: AppStatusTone.warning,
-            icon: Icons.schedule_rounded,
+            icon: AppIcons.time,
           ),
       };
     }
@@ -74,7 +74,7 @@ class ErrorPresentation {
       return ErrorPresentation(
         error.title,
         error.message,
-        icon: Icons.badge_outlined,
+        icon: AppIcons.credential,
       );
     }
 

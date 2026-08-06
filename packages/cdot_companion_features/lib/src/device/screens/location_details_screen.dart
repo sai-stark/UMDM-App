@@ -328,7 +328,7 @@ class _LocationDetailsScreenState extends ConsumerState<LocationDetailsScreen>
         title: l10n.locationTitle,
         actions: [
           IconButton(
-            icon: const Icon(Icons.refresh),
+            icon: const Icon(AppIcons.refresh),
             tooltip: l10n.actionRefresh,
             onPressed:
                 _state == _LocationScreenState.fetching ? null : _fetchLocation,
@@ -343,7 +343,7 @@ class _LocationDetailsScreenState extends ConsumerState<LocationDetailsScreen>
     switch (_state) {
       case _LocationScreenState.permissionPending:
         return _buildActionView(
-          icon: Icons.location_on_outlined,
+          icon: AppIcons.location,
           title: l10n.locationPermissionRequiredTitle,
           description: l10n.locationPermissionRequiredBody,
           buttonLabel: l10n.locationPermissionRequiredAction,
@@ -351,7 +351,7 @@ class _LocationDetailsScreenState extends ConsumerState<LocationDetailsScreen>
         );
       case _LocationScreenState.permissionDenied:
         return _buildActionView(
-          icon: Icons.wrong_location_rounded,
+          icon: AppIcons.locationWrong,
           title: l10n.locationPermissionDeniedTitle,
           description: l10n.locationPermissionDeniedBody,
           buttonLabel: l10n.locationPermissionDeniedAction,
@@ -360,7 +360,7 @@ class _LocationDetailsScreenState extends ConsumerState<LocationDetailsScreen>
         );
       case _LocationScreenState.permissionDeniedForever:
         return _buildActionView(
-          icon: Icons.gpp_bad_rounded,
+          icon: AppIcons.protectionFailed,
           title: l10n.locationPermissionBlockedTitle,
           description: l10n.locationPermissionBlockedBody,
           buttonLabel: l10n.locationPermissionBlockedAction,
@@ -369,7 +369,7 @@ class _LocationDetailsScreenState extends ConsumerState<LocationDetailsScreen>
         );
       case _LocationScreenState.serviceDisabled:
         return _buildActionView(
-          icon: Icons.location_off_rounded,
+          icon: AppIcons.locationOff,
           title: l10n.locationServiceDisabledTitle,
           description: l10n.locationServiceDisabledBody,
           buttonLabel: l10n.locationServiceDisabledAction,
@@ -378,7 +378,7 @@ class _LocationDetailsScreenState extends ConsumerState<LocationDetailsScreen>
         );
       case _LocationScreenState.sessionExpired:
         return _buildActionView(
-          icon: Icons.lock_clock_rounded,
+          icon: AppIcons.lockTimed,
           title: l10n.locationSessionExpiredTitle,
           description: l10n.locationSessionExpiredBody,
           buttonLabel: l10n.locationSessionExpiredAction,
@@ -433,7 +433,7 @@ class _LocationDetailsScreenState extends ConsumerState<LocationDetailsScreen>
       padding: const EdgeInsets.all(AppSpacing.lg),
       children: [
         const SizedBox(height: AppSpacing.lg),
-        const Icon(Icons.gpp_bad, size: 64, color: AppColors.danger),
+        const Icon(AppIcons.protectionFailed, size: 64, color: AppColors.danger),
         const SizedBox(height: AppSpacing.md),
         Text(
           l10n.locationSpoofBlockedTitle,
@@ -483,7 +483,7 @@ class _LocationDetailsScreenState extends ConsumerState<LocationDetailsScreen>
               padding: const EdgeInsets.all(AppSpacing.md),
               child: Row(
                 children: [
-                  const Icon(Icons.error_outline, color: AppColors.danger),
+                  const Icon(AppIcons.error, color: AppColors.danger),
                   const SizedBox(width: AppSpacing.sm),
                   Expanded(
                     child: Text(
@@ -565,7 +565,7 @@ class _LocationDetailsScreenState extends ConsumerState<LocationDetailsScreen>
           DossierGroup(
             children: [
               DossierNavRow(
-                icon: Icons.map_outlined,
+                icon: AppIcons.map,
                 title: l10n.locationViewInMaps,
                 subtitle: l10n.locationViewInMapsSubtitle,
                 onTap: () => _openInMaps(geo),
@@ -623,7 +623,7 @@ class _SpoofWarningCard extends StatelessWidget {
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(Icons.gpp_bad, color: p.fg),
+                Icon(AppIcons.protectionFailed, color: p.fg),
                 const SizedBox(width: AppSpacing.sm),
                 Expanded(
                   child: Column(

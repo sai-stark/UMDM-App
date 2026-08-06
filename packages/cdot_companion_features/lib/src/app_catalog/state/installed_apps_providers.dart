@@ -89,10 +89,15 @@ class WorkApp {
     };
   }
 
-  /// True when the app is here and has something to open. A managed package
-  /// with no launcher activity is installed and un-openable, both at once.
-  bool get canOpen =>
-      status == WorkAppStatus.installed && (local?.launchable ?? false);
+  /// True when the store listing is worth showing for an app already here.
+  ///
+  /// Tapping a work app always goes to the store, never to the app itself: this
+  /// screen is the catalogue record, and the launcher is where apps get opened.
+  /// Excluded for [WorkAppStatus.blocked] — policy forbids the install, so a
+  /// store link would invite one — and for [WorkAppStatus.unknown], which has
+  /// no store to hand the package to either.
+  bool get canViewInStore =>
+      packageName.isNotEmpty && status == WorkAppStatus.installed;
 
   /// True when handing the package to a store is the useful thing to do.
   ///

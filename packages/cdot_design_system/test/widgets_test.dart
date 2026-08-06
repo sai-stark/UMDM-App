@@ -82,7 +82,13 @@ void main() {
           ),
         ),
       );
-      expect(find.text('Token'), findsOneWidget);
+      // `required: true` composes the label and its asterisk into one
+      // TextSpan tree, so the finder has to descend into rich text — and match
+      // on containment, since the tree's plain text is 'Token *'.
+      expect(
+        find.textContaining('Token', findRichText: true),
+        findsOneWidget,
+      );
       expect(find.text('Invalid'), findsOneWidget);
     });
 
@@ -105,12 +111,12 @@ void main() {
           const AppStatusChip(
             label: 'Compliant',
             tone: AppStatusTone.success,
-            icon: Icons.check_circle,
+            icon: AppIcons.success,
           ),
         ),
       );
       expect(find.text('Compliant'), findsOneWidget);
-      expect(find.byIcon(Icons.check_circle), findsOneWidget);
+      expect(find.byIcon(AppIcons.success), findsOneWidget);
     });
   });
 
@@ -141,7 +147,7 @@ void main() {
           const AppListTile(
             title: 'Wi-Fi',
             subtitle: 'CDOT-Secure',
-            trailing: Icon(Icons.chevron_right),
+            trailing: Icon(AppIcons.chevronRight),
           ),
         ),
       );

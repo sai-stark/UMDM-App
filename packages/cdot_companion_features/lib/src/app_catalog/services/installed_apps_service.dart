@@ -79,6 +79,9 @@ class InstalledAppsService {
   /// Shows [packageName] in whichever store can install it — managed Google
   /// Play first, then any other `market://` handler, then the web listing.
   ///
+  /// This is the only handoff the catalogue makes. A package already on the
+  /// device still goes to its store listing, never to the app itself.
+  ///
   /// Installation itself is never this app's job: it hands the package over and
   /// the store takes it from there. False when the handset has no store at all,
   /// or on a platform without the channel, so the caller can say so rather than
@@ -95,23 +98,6 @@ class InstalledAppsService {
       return false;
     } on PlatformException catch (e) {
       debugPrint('[InstalledApps] openStore($packageName) failed: ${e.message}');
-      return false;
-    }
-  }
-
-  /// Opens an installed app. False when the package has no launcher activity,
-  /// which is a real answer for a background agent, not an error.
-  Future<bool> launchApp(String packageName) async {
-    try {
-      final ok = await _channel.invokeMethod<bool>(
-        'launchApp',
-        {'packageName': packageName},
-      );
-      return ok ?? false;
-    } on MissingPluginException {
-      return false;
-    } on PlatformException catch (e) {
-      debugPrint('[InstalledApps] launchApp($packageName) failed: ${e.message}');
       return false;
     }
   }

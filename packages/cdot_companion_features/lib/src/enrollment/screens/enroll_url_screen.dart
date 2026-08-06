@@ -87,7 +87,7 @@ class _EnrollUrlScreenState extends State<EnrollUrlScreen> {
                       borderRadius: AppRadii.smallAll,
                     ),
                     child: Icon(
-                      Icons.arrow_back,
+                      AppIcons.back,
                       size: 20,
                       color: theme.colorScheme.onSurface,
                     ),
@@ -97,7 +97,7 @@ class _EnrollUrlScreenState extends State<EnrollUrlScreen> {
               const SizedBox(height: AppSpacing.xl),
 
               const Icon(
-                Icons.link_rounded,
+                AppIcons.link,
                 size: 48,
                 color: AppColors.brandPrimary,
               ),
@@ -124,7 +124,7 @@ class _EnrollUrlScreenState extends State<EnrollUrlScreen> {
                 keyboardType: TextInputType.url,
                 textInputAction: TextInputAction.go,
                 enableClearButton: true,
-                prefixIcon: Icons.link,
+                prefixIcon: AppIcons.link,
                 autofillHints: const [AutofillHints.url],
                 onSubmitted: (_) => _submit(),
               ),

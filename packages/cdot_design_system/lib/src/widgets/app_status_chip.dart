@@ -18,30 +18,34 @@ class AppToneColors {
 /// Resolves [tone] against [theme]. Shared by every surface that speaks in
 /// tones (chips, page states, banners) so a tone means one thing everywhere and
 /// a new surface cannot invent its own amber.
+/// The background half of each pair already switched by theme; the foreground
+/// did not, so every tone rendered its light-theme ink on a dark chip. Both
+/// halves now resolve together — a tone is a *pair*, and splitting it is how a
+/// 1.5:1 label ships.
 AppToneColors appToneColors(ThemeData theme, AppStatusTone tone) {
   final bool dark = theme.brightness == Brightness.dark;
   switch (tone) {
     case AppStatusTone.success:
       return AppToneColors(
-        foreground: AppColors.success,
+        foreground: AppColors.successInk(isDark: dark),
         background:
             dark ? AppColors.successSurfaceDark : AppColors.successSurface,
       );
     case AppStatusTone.warning:
       return AppToneColors(
-        foreground: AppColors.warning,
+        foreground: AppColors.warningInk(isDark: dark),
         background:
             dark ? AppColors.warningSurfaceDark : AppColors.warningSurface,
       );
     case AppStatusTone.danger:
       return AppToneColors(
-        foreground: AppColors.danger,
+        foreground: AppColors.dangerInk(isDark: dark),
         background:
             dark ? AppColors.dangerSurfaceDark : AppColors.dangerSurface,
       );
     case AppStatusTone.info:
       return AppToneColors(
-        foreground: AppColors.info,
+        foreground: AppColors.infoInk(isDark: dark),
         background: dark ? AppColors.infoSurfaceDark : AppColors.infoSurface,
       );
     case AppStatusTone.neutral:

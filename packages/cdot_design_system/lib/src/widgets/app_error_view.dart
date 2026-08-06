@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'app_page_state.dart';
 import 'app_status_chip.dart';
+import '../tokens/app_icons.dart';
 
 /// A screen that could not load what it was asked for.
 ///
@@ -19,7 +20,7 @@ class AppErrorView extends StatelessWidget {
     this.onRetry,
     this.retryLabel = 'Retry',
     this.tone = AppStatusTone.danger,
-    this.icon = Icons.error_outline_rounded,
+    this.icon = AppIcons.error,
   });
 
   final String title;

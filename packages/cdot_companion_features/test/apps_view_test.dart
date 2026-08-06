@@ -211,8 +211,8 @@ void main() {
       final umdm = byPackage['com.cdotb.umdm.companion']!;
       expect(umdm.status, WorkAppStatus.installed);
       expect(umdm.isRequired, isTrue);
-      // Installed and launchable: opening it is the offer, not installing it.
-      expect(umdm.canOpen, isTrue);
+      // Already here: the store listing is the offer, not an install.
+      expect(umdm.canViewInStore, isTrue);
       expect(umdm.canInstall, isFalse);
 
       // INSTALL_REMOVABLE, but the package never landed. What the profile
@@ -220,7 +220,7 @@ void main() {
       final paytm = byPackage['com.paytm.business']!;
       expect(paytm.status, WorkAppStatus.available);
       expect(paytm.canInstall, isTrue);
-      expect(paytm.canOpen, isFalse);
+      expect(paytm.canViewInStore, isFalse);
     });
 
     test('offers nothing for a blocked app, whatever the device reports',
@@ -234,7 +234,7 @@ void main() {
 
       expect(view.work.single.status, WorkAppStatus.blocked);
       expect(view.work.single.canInstall, isFalse);
-      expect(view.work.single.canOpen, isFalse);
+      expect(view.work.single.canViewInStore, isFalse);
     });
 
     test('offers no install when the platform cannot say what is installed',
@@ -248,7 +248,7 @@ void main() {
       expect(view.work.every((w) => w.status == WorkAppStatus.unknown), isTrue);
       // A store handoff on a platform with no package manager would be a guess
       // dressed as an action.
-      expect(view.work.every((w) => !w.canInstall && !w.canOpen), isTrue);
+      expect(view.work.every((w) => !w.canInstall && !w.canViewInStore), isTrue);
     });
 
     test('drops work apps rather than the screen when no profile resolves',
@@ -371,6 +371,39 @@ void main() {
       // Required, and present — stated once, beside the state that matters.
       expect(find.text('Required'), findsOneWidget);
     });
+
+    testWidgets('stacks name, package and version on every row', (tester) async {
+      await tester.pumpWidget(_wrap(const AppCatalogScreen(), _overrides()));
+      await tester.pumpAndSettle();
+
+      // The work row for UMDM: three separate lines, in that order. The
+      // version is the one the handset reports (1.0.16), not the older policy
+      // version (1.0.0) that also sits in the profile.
+      final name = tester.getTopLeft(find.text('UMDM').first).dy;
+      final package =
+          tester.getTopLeft(find.text('com.cdotb.umdm.companion').first).dy;
+      final version = tester.getTopLeft(find.text('v1.0.16').first).dy;
+      expect(name, lessThan(package));
+      expect(package, lessThan(version));
+      expect(find.text('v1.0.0'), findsNothing);
+    });
+
+    testWidgets('survives a compact phone without overflowing a row',
+        (tester) async {
+      // The one viewport the tall-surface setUp hides: a 360dp handset, where
+      // a long package id has to share a row with an icon and two tags.
+      final view =
+          TestWidgetsFlutterBinding.instance.platformDispatcher.views.first;
+      view.physicalSize = const Size(360, 780);
+      view.devicePixelRatio = 1.0;
+
+      await tester.pumpWidget(_wrap(const AppCatalogScreen(), _overrides()));
+      await tester.pumpAndSettle();
+
+      // An overflow paints as an exception, not just a stripe.
+      expect(tester.takeException(), isNull);
+      expect(find.text('UMDM'), findsWidgets);
+    });
   });
 
   group('AppCatalogScreen · work app handoff', () {
@@ -379,16 +412,15 @@ void main() {
     late List<MethodCall> calls;
 
     /// Answers the inventory calls the screen makes anyway, and records the
-    /// handoffs. [storeOpened] / [appLaunched] are what the platform reports
-    /// back — false is a device with nowhere to send the request.
-    void mockChannel({bool storeOpened = true, bool appLaunched = true}) {
+    /// handoffs. [storeOpened] is what the platform reports back — false is a
+    /// device with nowhere to send the request.
+    void mockChannel({bool storeOpened = true}) {
       calls = <MethodCall>[];
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(channel, (call) async {
         calls.add(call);
         return switch (call.method) {
           'openStore' => storeOpened ? 'play' : null,
-          'launchApp' => appLaunched,
           _ => null,
         };
       });
@@ -424,7 +456,7 @@ void main() {
       );
     });
 
-    testWidgets('opens an installed work app instead of storefronting it',
+    testWidgets('sends an installed work app to the store, not to the app',
         (tester) async {
       await tester.pumpWidget(_wrap(const AppCatalogScreen(), _overrides()));
       await tester.pumpAndSettle();
@@ -433,8 +465,13 @@ void main() {
       await tester.tap(find.text('UMDM').first);
       await tester.pumpAndSettle();
 
-      expect(calls.where((c) => c.method == 'launchApp'), hasLength(1));
-      expect(calls.where((c) => c.method == 'openStore'), isEmpty);
+      final handoff = calls.where((c) => c.method == 'openStore');
+      expect(handoff, hasLength(1));
+      expect(
+        (handoff.single.arguments as Map)['packageName'],
+        'com.cdotb.umdm.companion',
+      );
+      expect(calls.where((c) => c.method == 'launchApp'), isEmpty);
     });
 
     testWidgets('says so when the device has no store to hand the app to',

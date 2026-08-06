@@ -32,18 +32,18 @@ class AppLocalizationsHi extends AppLocalizations {
       'प्रबंधन सर्वर ने समय पर उत्तर नहीं दिया। अपना कनेक्शन जाँचें और फिर से कोशिश करें।';
 
   @override
-  String get syncPendingTitle => 'सिंक जारी है';
+  String get syncPendingTitle => 'सिंक हो रहा है';
 
   @override
   String get syncPendingMessage =>
-      'यह डिवाइस प्रबंधन कंसोल के साथ अपना पहला सिंक पूरा कर रहा है। इसमें आमतौर पर लगभग एक मिनट लगता है। ऐप अपने आप जाँचता रहेगा, आपको कुछ करने की ज़रूरत नहीं है।';
+      'डिवाइस सर्वर से सिंक हो रहा है। कुछ करने की ज़रूरत नहीं।';
 
   @override
   String get syncPendingSlowTitle => 'सिंक अब भी जारी है';
 
   @override
   String get syncPendingSlowMessage =>
-      'पहले सिंक में सामान्य से अधिक समय लग रहा है। ऐप अब भी जाँच कर रहा है। यदि कुछ मिनटों में यह पूरा न हो, तो अपने आईटी प्रशासक से संपर्क करें।';
+      'इसमें सामान्य से अधिक समय लग रहा है। यदि कुछ मिनटों में यह पूरा न हो, तो अपने आईटी प्रशासक से संपर्क करें।';
 
   @override
   String get actionCheckNow => 'अभी जाँचें';
@@ -539,7 +539,7 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get appsWorkCaption =>
-      'आपके संगठन की प्रोफ़ाइल द्वारा भेजे गए। इंस्टॉल करने या खोलने के लिए किसी ऐप पर टैप करें।';
+      'आपके संगठन की प्रोफ़ाइल द्वारा भेजे गए। स्टोर में देखने के लिए किसी ऐप पर टैप करें।';
 
   @override
   String appsSectionUnsynced(int count) {
@@ -585,16 +585,11 @@ class AppLocalizationsHi extends AppLocalizations {
   String get appsActionInstall => 'इंस्टॉल करें';
 
   @override
-  String get appsActionOpen => 'खोलें';
+  String get appsActionView => 'स्टोर में देखें';
 
   @override
   String get appsStoreUnavailable =>
       'इस डिवाइस पर कोई ऐप स्टोर उपलब्ध नहीं है।';
-
-  @override
-  String appsOpenUnavailable(String app) {
-    return '$app को यहाँ से नहीं खोला जा सकता।';
-  }
 
   @override
   String get appStateInstalled => 'इंस्टॉल';
@@ -873,10 +868,10 @@ class AppLocalizationsHi extends AppLocalizations {
   String get notifAppUpdates => 'ऐप अपडेट अलर्ट';
 
   @override
-  String get notifMaintenance => 'रखरखाव अवधि';
+  String get settingsSectionDataSync => 'डेटा और सिंक';
 
   @override
-  String get settingsSectionDataSync => 'डेटा और सिंक';
+  String get settingsServerUrl => 'सर्वर URL';
 
   @override
   String get settingsLastSynced => 'पिछली बार सिंक';

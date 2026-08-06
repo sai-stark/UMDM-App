@@ -85,7 +85,7 @@ void main() {
       // Calm, not alarming: an icon that means "working on it".
       final state = tester.widget<AppPageState>(find.byType(AppPageState));
       expect(state.tone, AppStatusTone.info);
-      expect(state.icon, Icons.sync_rounded);
+      expect(state.icon, AppIcons.sync);
 
       await tester.pumpWidget(const SizedBox.shrink());
     });

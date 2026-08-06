@@ -30,7 +30,14 @@ class AppAvatar extends StatelessWidget {
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
     final double diameter = size.diameter;
-    final Color bg = backgroundColor ?? AppColors.brandPrimary;
+    // Fill and initials travel as a pair so a caller-supplied fill still gets
+    // legible initials, and the default inverts with the theme.
+    final Color bg = backgroundColor ?? theme.colorScheme.primary;
+    final Color ink = backgroundColor == null
+        ? theme.colorScheme.onPrimary
+        : ThemeData.estimateBrightnessForColor(bg) == Brightness.dark
+            ? AppColors.textPrimaryDark
+            : AppColors.textPrimaryLight;
     return Semantics(
       label: 'Avatar for $initials',
       child: Container(
@@ -52,7 +59,7 @@ class AppAvatar extends StatelessWidget {
             : Text(
                 initials,
                 style: theme.textTheme.labelLarge?.copyWith(
-                  color: AppColors.brandOnPrimary,
+                  color: ink,
                   fontSize: diameter * 0.4,
                 ),
               ),

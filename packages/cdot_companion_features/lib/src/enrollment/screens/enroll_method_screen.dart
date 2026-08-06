@@ -44,7 +44,7 @@ class EnrollMethodScreen extends ConsumerWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   const Icon(
-                    Icons.phonelink_setup_outlined,
+                    AppIcons.deviceSetup,
                     size: 48,
                     color: AppColors.brandPrimary,
                   ),
@@ -71,7 +71,7 @@ class EnrollMethodScreen extends ConsumerWidget {
                 padding: const EdgeInsets.all(AppSpacing.lg),
                 children: [
                   _MethodCard(
-                    icon: Icons.qr_code_scanner_rounded,
+                    icon: AppIcons.scanQr,
                     title: l10n.enrollQrTitle,
                     body: l10n.enrollQrBody,
                     badge: l10n.enrollQrBadge,
@@ -84,7 +84,7 @@ class EnrollMethodScreen extends ConsumerWidget {
                   ),
                   const SizedBox(height: AppSpacing.md),
                   _MethodCard(
-                    icon: Icons.link_rounded,
+                    icon: AppIcons.link,
                     title: l10n.enrollUrlOptionTitle,
                     body: l10n.enrollUrlOptionBody,
                     onTap: () {
@@ -196,7 +196,7 @@ class _MethodCard extends StatelessWidget {
           ),
           const SizedBox(width: AppSpacing.xs),
           Icon(
-            Icons.arrow_forward_ios_rounded,
+            AppIcons.forward,
             size: 14,
             color: theme.colorScheme.onSurfaceVariant,
           ),
@@ -240,7 +240,7 @@ class _SkipEnrollmentButton extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               const Icon(
-                Icons.bolt_rounded,
+                AppIcons.power,
                 size: 18,
                 color: AppColors.warning,
               ),

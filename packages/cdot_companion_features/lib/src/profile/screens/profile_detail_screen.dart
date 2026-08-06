@@ -213,7 +213,7 @@ class _Report extends StatelessWidget {
 
     return PostureBanner(
       tone: DossierTone.brand,
-      icon: Icons.verified_rounded,
+      icon: AppIcons.verified,
       title: profile.managementMode != null
           ? l10n.profileManagedByOrgWithMode(profile.managementMode!)
           : l10n.profileManagedByOrg,
@@ -382,7 +382,7 @@ class _RestrictionGrid extends StatelessWidget {
           DossierTag(
             label: e.label,
             tone: e.blocked ? DossierTone.danger : DossierTone.success,
-            icon: e.blocked ? Icons.block_rounded : Icons.check_circle_rounded,
+            icon: e.blocked ? AppIcons.blocked : AppIcons.success,
           ),
       ],
     );

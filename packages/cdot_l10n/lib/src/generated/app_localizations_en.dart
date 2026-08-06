@@ -32,18 +32,18 @@ class AppLocalizationsEn extends AppLocalizations {
       'The management server didn\'t respond in time. Check your connection and try again.';
 
   @override
-  String get syncPendingTitle => 'Sync in progress';
+  String get syncPendingTitle => 'Syncing';
 
   @override
   String get syncPendingMessage =>
-      'This device is still finishing its first sync with the management console. It usually takes about a minute. The app keeps checking on its own, so there is nothing you need to do.';
+      'Device is syncing with the server. No action needed.';
 
   @override
   String get syncPendingSlowTitle => 'Still syncing';
 
   @override
   String get syncPendingSlowMessage =>
-      'The first sync is taking longer than usual. The app is still checking. If it hasn\'t finished in a few minutes, contact your IT administrator.';
+      'This is taking longer than usual. If it doesn\'t finish in a few minutes, contact your IT administrator.';
 
   @override
   String get actionCheckNow => 'Check now';
@@ -540,7 +540,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get appsWorkCaption =>
-      'Pushed by your organisation\'s profile. Tap an app to install or open it.';
+      'Pushed by your organisation\'s profile. Tap an app to see it in the store.';
 
   @override
   String appsSectionUnsynced(int count) {
@@ -586,16 +586,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get appsActionInstall => 'Install';
 
   @override
-  String get appsActionOpen => 'Open';
+  String get appsActionView => 'View in store';
 
   @override
   String get appsStoreUnavailable =>
       'No app store is available on this device.';
-
-  @override
-  String appsOpenUnavailable(String app) {
-    return '$app cannot be opened from here.';
-  }
 
   @override
   String get appStateInstalled => 'Installed';
@@ -872,10 +867,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get notifAppUpdates => 'App update alerts';
 
   @override
-  String get notifMaintenance => 'Maintenance windows';
+  String get settingsSectionDataSync => 'Data & Sync';
 
   @override
-  String get settingsSectionDataSync => 'Data & Sync';
+  String get settingsServerUrl => 'Server URL';
 
   @override
   String get settingsLastSynced => 'Last synced';

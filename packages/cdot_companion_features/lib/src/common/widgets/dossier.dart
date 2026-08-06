@@ -655,7 +655,10 @@ class DossierNavRow extends StatelessWidget {
     final theme = Theme.of(context);
     final p = _palette(context, tone);
     return Semantics(
-      button: true,
+      // Several rows in this family state a value and go nowhere (Server URL,
+      // Last synced). Announcing those as buttons promises a destination that
+      // isn't there.
+      button: onTap != null,
       label: title,
       child: SpringScaleTap(
         onTap: onTap,
@@ -704,7 +707,7 @@ class DossierNavRow extends StatelessWidget {
                 const SizedBox(width: AppSpacing.sm),
                 trailing ??
                     Icon(
-                      Icons.chevron_right_rounded,
+                      AppIcons.chevronRight,
                       size: 20,
                       color: theme.colorScheme.onSurfaceVariant,
                     ),

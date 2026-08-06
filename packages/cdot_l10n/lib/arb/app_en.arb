@@ -27,19 +27,19 @@
     "description": "Error body for a request that timed out while the device had a network connection."
   },
 
-  "syncPendingTitle": "Sync in progress",
+  "syncPendingTitle": "Syncing",
   "@syncPendingTitle": {
     "description": "Headline shown instead of an error while the management console is still registering this device, which it does on its own shortly after enrollment."
   },
-  "syncPendingMessage": "This device is still finishing its first sync with the management console. It usually takes about a minute. The app keeps checking on its own, so there is nothing you need to do.",
+  "syncPendingMessage": "Device is syncing with the server. No action needed.",
   "@syncPendingMessage": {
-    "description": "Body for the first-sync waiting state. Must reassure rather than instruct: the app retries automatically."
+    "description": "Body for the first-sync waiting state. Must reassure rather than instruct: the app retries automatically. Kept to one short line."
   },
   "syncPendingSlowTitle": "Still syncing",
   "@syncPendingSlowTitle": {
     "description": "Headline once the first sync has run past its usual minute and is still not complete."
   },
-  "syncPendingSlowMessage": "The first sync is taking longer than usual. The app is still checking. If it hasn't finished in a few minutes, contact your IT administrator.",
+  "syncPendingSlowMessage": "This is taking longer than usual. If it doesn't finish in a few minutes, contact your IT administrator.",
   "@syncPendingSlowMessage": {
     "description": "Body once the first sync is overdue. Names the escalation path without declaring a failure."
   },
@@ -234,7 +234,7 @@
   "@appsSectionWork": {
     "placeholders": { "count": { "type": "int" } }
   },
-  "appsWorkCaption": "Pushed by your organisation's profile. Tap an app to install or open it.",
+  "appsWorkCaption": "Pushed by your organisation's profile. Tap an app to see it in the store.",
   "appsSectionUnsynced": "Not synced · {count}",
   "@appsSectionUnsynced": {
     "placeholders": { "count": { "type": "int" } }
@@ -254,12 +254,8 @@
   "appsTagSystem": "System",
   "appsTagDisabled": "Disabled",
   "appsActionInstall": "Install",
-  "appsActionOpen": "Open",
+  "appsActionView": "View in store",
   "appsStoreUnavailable": "No app store is available on this device.",
-  "appsOpenUnavailable": "{app} cannot be opened from here.",
-  "@appsOpenUnavailable": {
-    "placeholders": { "app": { "type": "String" } }
-  },
   "appStateInstalled": "Installed",
   "appStateRemoved": "Removed",
   "appStateInstalling": "Installing",
@@ -377,8 +373,11 @@
   "notifAnnouncements": "Announcements",
   "notifCompliance": "Compliance reminders",
   "notifAppUpdates": "App update alerts",
-  "notifMaintenance": "Maintenance windows",
   "settingsSectionDataSync": "Data & Sync",
+  "settingsServerUrl": "Server URL",
+  "@settingsServerUrl": {
+    "description": "Read-only Settings row naming the management server this device syncs with. Comes from managed configuration; the user cannot change it."
+  },
   "settingsLastSynced": "Last synced",
   "settingsSyncInterval": "Sync interval",
   "settingsSyncIntervalValue": "Cached data refreshes every {seconds}s",

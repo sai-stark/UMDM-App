@@ -37,7 +37,7 @@ class _MessageDetailScreenState extends ConsumerState<MessageDetailScreen> {
         body: AppEmptyState(
           title: l10n.messageNotFoundTitle,
           message: l10n.messageNotFoundBody,
-          icon: Icons.mail_outline,
+          icon: AppIcons.mail,
         ),
       );
     }

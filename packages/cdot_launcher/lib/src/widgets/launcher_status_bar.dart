@@ -136,8 +136,8 @@ class _LauncherStatusBarState extends ConsumerState<LauncherStatusBar> {
   }
 
   IconData _wifiIcon(bool? wifi) {
-    if (wifi == null) return Icons.wifi;
-    return wifi ? Icons.wifi : Icons.wifi_off;
+    if (wifi == null) return AppIcons.wifi;
+    return wifi ? AppIcons.wifi : AppIcons.wifiOff;
   }
 
   String _wifiLabel(AppLocalizations l10n, bool? wifi) {
@@ -146,12 +146,11 @@ class _LauncherStatusBarState extends ConsumerState<LauncherStatusBar> {
   }
 
   IconData _batteryIcon(int? pct) {
-    if (pct == null) return Icons.battery_unknown;
-    if (pct >= 90) return Icons.battery_full;
-    if (pct >= 70) return Icons.battery_5_bar;
-    if (pct >= 50) return Icons.battery_4_bar;
-    if (pct >= 30) return Icons.battery_3_bar;
-    if (pct >= 15) return Icons.battery_2_bar;
-    return Icons.battery_alert;
+    if (pct == null) return AppIcons.batteryUnknown;
+    if (pct >= 90) return AppIcons.batteryFull;
+    if (pct >= 70) return AppIcons.batteryHigh;
+    if (pct >= 30) return AppIcons.batteryMedium;
+    if (pct >= 15) return AppIcons.batteryEmpty;
+    return AppIcons.batteryLow;
   }
 }

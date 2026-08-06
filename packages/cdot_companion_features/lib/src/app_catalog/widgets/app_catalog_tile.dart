@@ -88,49 +88,49 @@ class _StatusChipFor extends StatelessWidget {
         return AppStatusChip(
           label: l10n.appStateInstalled,
           tone: AppStatusTone.success,
-          icon: Icons.check_circle,
+          icon: AppIcons.success,
           compact: true,
         );
       case ManagedAppState.installing:
         return AppStatusChip(
           label: l10n.appStateInstalling,
           tone: AppStatusTone.info,
-          icon: Icons.download,
+          icon: AppIcons.download,
           compact: true,
         );
       case ManagedAppState.available:
         return AppStatusChip(
           label: l10n.appStateAvailable,
           tone: AppStatusTone.neutral,
-          icon: Icons.inventory_2_outlined,
+          icon: AppIcons.package,
           compact: true,
         );
       case ManagedAppState.updateAvailable:
         return AppStatusChip(
           label: l10n.appStateUpdateAvailable,
           tone: AppStatusTone.warning,
-          icon: Icons.system_update_alt,
+          icon: AppIcons.update,
           compact: true,
         );
       case ManagedAppState.required:
         return AppStatusChip(
           label: l10n.appStateRequired,
           tone: AppStatusTone.warning,
-          icon: Icons.push_pin_outlined,
+          icon: AppIcons.pin,
           compact: true,
         );
       case ManagedAppState.blocked:
         return AppStatusChip(
           label: l10n.appStateBlocked,
           tone: AppStatusTone.danger,
-          icon: Icons.block,
+          icon: AppIcons.blocked,
           compact: true,
         );
       case ManagedAppState.failed:
         return AppStatusChip(
           label: l10n.appStateFailed,
           tone: AppStatusTone.danger,
-          icon: Icons.error_outline,
+          icon: AppIcons.error,
           compact: true,
         );
     }
@@ -206,10 +206,10 @@ class _AppIconPlaceholder extends StatelessWidget {
     };
 
     final IconData icon = switch (name.toLowerCase()) {
-      final s when s.contains('time') => Icons.today_outlined,
-      final s when s.contains('safe') => Icons.shield_outlined,
-      final s when s.contains('fleet') => Icons.local_shipping_outlined,
-      _ => Icons.widgets_outlined,
+      final s when s.contains('time') => AppIcons.date,
+      final s when s.contains('safe') => AppIcons.shield,
+      final s when s.contains('fleet') => AppIcons.shipping,
+      _ => AppIcons.widgets,
     };
 
     return Container(

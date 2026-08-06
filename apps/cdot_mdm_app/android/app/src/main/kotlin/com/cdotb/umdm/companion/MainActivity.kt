@@ -58,6 +58,15 @@ class MainActivity : FlutterActivity() {
     }
 
     /**
+     * Work profile provisioning is started for a result, so its outcome lands
+     * here rather than in a plugin. Everything else keeps going to Flutter.
+     */
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (WorkProfileProvisioningChannel.handleActivityResult(requestCode, resultCode)) return
+        super.onActivityResult(requestCode, resultCode, data)
+    }
+
+    /**
      * IMPORTANCE_LOW: the notification must be visible for as long as tracking
      * runs, but it is a standing disclosure, not an alert — it should never
      * make a sound or peek over what the user is doing.

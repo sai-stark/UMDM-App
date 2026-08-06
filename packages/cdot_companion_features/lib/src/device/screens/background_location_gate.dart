@@ -183,7 +183,7 @@ class _GateScreen extends StatelessWidget {
               // vocabulary — not dead-centered in the middle of the screen.
               const SizedBox(height: AppSpacing.lg),
               Icon(
-                Icons.my_location_outlined,
+                AppIcons.locate,
                 size: 48,
                 color: theme.colorScheme.primary,
               ),

@@ -31,7 +31,7 @@ class KioskSingleAppScreen extends ConsumerWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.lock_outline, size: 48),
+              const Icon(AppIcons.lock, size: 48),
               const SizedBox(height: AppSpacing.md),
               Text(
                 l10n.launcherSingleAppMode,
@@ -50,7 +50,7 @@ class KioskSingleAppScreen extends ConsumerWidget {
                 AppButton(
                   label: l10n.launcherAdminExit,
                   variant: AppButtonVariant.secondary,
-                  leading: Icons.lock_open,
+                  leading: AppIcons.unlocked,
                   onPressed: onExit,
                 ),
             ],

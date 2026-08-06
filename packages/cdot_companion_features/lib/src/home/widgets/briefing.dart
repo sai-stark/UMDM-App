@@ -25,6 +25,95 @@ const List<FontFeature> _tabular = [FontFeature.tabularFigures()];
 
 // ── Masthead ─────────────────────────────────────────────────────────────────
 
+/// The compact bar that takes over once [BriefingMasthead] has scrolled away.
+///
+/// Home's masthead lives *inside* the scroll view, which is right — the
+/// greeting is content, not chrome, and pinning it would waste a fifth of a
+/// phone screen on every scroll. But the screen had nothing above it either,
+/// so scrolling ran the hero straight under the system clock with no surface
+/// between them and no reminder of which tab you were on.
+///
+/// This is the answer: nothing at all at rest, then a hairline-ruled bar
+/// carrying the screen name and its freshness, faded in over the last stretch
+/// of the masthead's travel. It repeats the masthead rather than inventing new
+/// facts, which is allowed precisely because the two are never on screen at
+/// once.
+class BriefingStickyBar extends StatelessWidget {
+  const BriefingStickyBar({
+    required this.title,
+    required this.progress,
+    super.key,
+    this.freshness,
+    this.stale = false,
+  });
+
+  /// Screen name, shown once the masthead's greeting is gone.
+  final String title;
+
+  /// 0 while the masthead is fully visible, 1 once it has cleared. Values in
+  /// between drive the fade so the bar arrives with the scroll rather than
+  /// snapping in.
+  final double progress;
+
+  final String? freshness;
+  final bool stale;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final double t = progress.clamp(0.0, 1.0);
+    final double top = MediaQuery.of(context).padding.top;
+
+    return IgnorePointer(
+      ignoring: t < 0.5,
+      child: Opacity(
+        opacity: t,
+        child: Container(
+          padding: EdgeInsets.fromLTRB(
+            AppBreakpoints.gutter(AppBreakpoints.of(context)),
+            top + AppSpacing.xs,
+            AppBreakpoints.gutter(AppBreakpoints.of(context)),
+            AppSpacing.xs,
+          ),
+          decoration: BoxDecoration(
+            color: theme.colorScheme.surface,
+            border: Border(
+              bottom: BorderSide(color: theme.colorScheme.outlineVariant),
+            ),
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.titleLarge,
+                ),
+              ),
+              if (freshness != null) ...[
+                const SizedBox(width: AppSpacing.sm),
+                Text(
+                  freshness!,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.labelMedium?.copyWith(
+                    color: stale
+                        ? AppColors.warningInk(
+                            isDark: theme.brightness == Brightness.dark,
+                          )
+                        : theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// Dated greeting + the one thing the dossier never says: how fresh this data
 /// actually is. On a short window (phone landscape) the greeting drops a step
 /// in size so the hero below still lands above the fold.
@@ -280,7 +369,7 @@ class _ClearHead extends StatelessWidget {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Icon(Icons.verified_rounded, size: 30, color: p.fg),
+        Icon(AppIcons.verified, size: 30, color: p.fg),
         const SizedBox(width: AppSpacing.md),
         Expanded(
           child: Column(
@@ -307,7 +396,7 @@ class _ClearHead extends StatelessWidget {
         ),
         if (onTap != null)
           Icon(
-            Icons.chevron_right_rounded,
+            AppIcons.chevronRight,
             color: theme.colorScheme.onSurfaceVariant,
           ),
       ],
@@ -380,7 +469,7 @@ class _AttentionHead extends StatelessWidget {
           ),
           if (onTap != null)
             Icon(
-              Icons.chevron_right_rounded,
+              AppIcons.chevronRight,
               color: theme.colorScheme.onSurfaceVariant,
             ),
         ],
@@ -513,7 +602,7 @@ class _ActionRow extends StatelessWidget {
                 if (action.onTap != null) ...[
                   const SizedBox(width: AppSpacing.sm),
                   Icon(
-                    Icons.chevron_right_rounded,
+                    AppIcons.chevronRight,
                     size: 20,
                     color: theme.colorScheme.onSurfaceVariant,
                   ),
@@ -533,13 +622,11 @@ class BriefingShortcut {
   const BriefingShortcut({
     required this.icon,
     required this.label,
-    this.tone = DossierTone.brand,
     this.onTap,
   });
 
   final IconData icon;
   final String label;
-  final DossierTone tone;
   final VoidCallback? onTap;
 }
 
@@ -583,7 +670,6 @@ class _ShortcutTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final p = dossierPalette(context, shortcut.tone);
 
     return Semantics(
       button: true,
@@ -591,35 +677,42 @@ class _ShortcutTile extends StatelessWidget {
       child: SpringScaleTap(
         onTap: shortcut.onTap,
         scaleBound: 0.97,
-        child: Container(
+        child: Padding(
           // Unboxed — sits directly on the page rather than as its own card.
-          // Home already stacks the hero, Needs You group, and Work Apps as
+          // Home already stacks the hero, Needs You group and Work Apps as
           // bordered blocks; a fourth repeats "identical card grid" and
-          // dilutes all of them equally instead of letting one lead. The
-          // tinted icon tile below still carries the tap affordance.
-          constraints: const BoxConstraints(minHeight: 92),
-          padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm + 2),
+          // dilutes all of them equally instead of letting one lead.
+          //
+          // A rule across the top of each tile gives the grid its structure
+          // instead, the way a printed index divides its columns. What used to
+          // be here was a 32dp tinted chip holding a 17dp glyph — an icon too
+          // small to read inside a box too small to matter, with the label
+          // pushed to the far edge of a 92dp `spaceBetween` column so the two
+          // never looked related.
+          padding: const EdgeInsets.only(bottom: AppSpacing.xs),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            mainAxisSize: MainAxisSize.min,
             children: [
-              Container(
-                width: 32,
-                height: 32,
-                decoration: BoxDecoration(
-                  color: p.tint,
-                  borderRadius: AppRadii.mediumAll,
-                ),
-                child: Icon(shortcut.icon, size: 17, color: p.fg),
+              Container(height: 1, color: theme.colorScheme.outlineVariant),
+              const SizedBox(height: AppSpacing.sm + 2),
+              // No tint. A shortcut is navigation, not a state, so it carries
+              // no semantic tone — the old brand/info/neutral mix put three
+              // different colours on four tiles for no reason a reader could
+              // name.
+              Icon(
+                shortcut.icon,
+                size: 22,
+                color: theme.colorScheme.onSurfaceVariant,
               ),
               const SizedBox(height: AppSpacing.sm),
               Text(
                 shortcut.label,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.bodyMedium?.copyWith(
+                style: theme.textTheme.titleMedium?.copyWith(
                   fontWeight: FontWeight.w600,
-                  height: 1.2,
+                  height: 1.25,
                 ),
               ),
             ],
