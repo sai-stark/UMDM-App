@@ -25,90 +25,88 @@ const List<FontFeature> _tabular = [FontFeature.tabularFigures()];
 
 // ── Masthead ─────────────────────────────────────────────────────────────────
 
-/// The compact bar that takes over once [BriefingMasthead] has scrolled away.
+/// Home's persistent header.
 ///
-/// Home's masthead lives *inside* the scroll view, which is right — the
-/// greeting is content, not chrome, and pinning it would waste a fifth of a
-/// phone screen on every scroll. But the screen had nothing above it either,
-/// so scrolling ran the hero straight under the system clock with no surface
-/// between them and no reminder of which tab you were on.
+/// Home had no header at all: the masthead lived inside the scroll view, so
+/// scrolling ran the hero straight under the system clock with no surface
+/// between them and nothing naming the screen you were on.
 ///
-/// This is the answer: nothing at all at rest, then a hairline-ruled bar
-/// carrying the screen name and its freshness, faded in over the last stretch
-/// of the masthead's travel. It repeats the masthead rather than inventing new
-/// facts, which is allowed precisely because the two are never on screen at
-/// once.
-class BriefingStickyBar extends StatelessWidget {
-  const BriefingStickyBar({
+/// This is chrome, not content. It paints its own background up behind the
+/// status bar — [AppScaffold.header] hands over the top inset for exactly this
+/// — and stays put while everything below it moves.
+///
+/// It carries the two things worth having permanently: which screen this is,
+/// and **how fresh the data is**, which `.impeccable.md` calls a first-class
+/// fact rather than a detail. Freshness moved up here wholesale rather than
+/// being mirrored, because the masthead saying it too would be the same thing
+/// twice on one screen.
+class BriefingHeader extends StatelessWidget {
+  const BriefingHeader({
     required this.title,
-    required this.progress,
     super.key,
     this.freshness,
     this.stale = false,
   });
 
-  /// Screen name, shown once the masthead's greeting is gone.
   final String title;
 
-  /// 0 while the masthead is fully visible, 1 once it has cleared. Values in
-  /// between drive the fade so the bar arrives with the scroll rather than
-  /// snapping in.
-  final double progress;
-
+  /// Relative last-sync label, e.g. `synced 4 min ago`.
   final String? freshness;
+
+  /// Whether [freshness] is old enough that the reader should not trust it.
   final bool stale;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final double t = progress.clamp(0.0, 1.0);
-    final double top = MediaQuery.of(context).padding.top;
+    final double gutter = AppBreakpoints.gutter(AppBreakpoints.of(context));
+    final bool isDark = theme.brightness == Brightness.dark;
 
-    return IgnorePointer(
-      ignoring: t < 0.5,
-      child: Opacity(
-        opacity: t,
-        child: Container(
-          padding: EdgeInsets.fromLTRB(
-            AppBreakpoints.gutter(AppBreakpoints.of(context)),
-            top + AppSpacing.xs,
-            AppBreakpoints.gutter(AppBreakpoints.of(context)),
-            AppSpacing.xs,
-          ),
-          decoration: BoxDecoration(
-            color: theme.colorScheme.surface,
-            border: Border(
-              bottom: BorderSide(color: theme.colorScheme.outlineVariant),
+    return Container(
+      padding: EdgeInsets.fromLTRB(
+        gutter,
+        MediaQuery.of(context).padding.top + AppSpacing.xs,
+        gutter,
+        AppSpacing.sm,
+      ),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surface,
+        border: Border(
+          bottom: BorderSide(color: theme.colorScheme.outlineVariant),
+        ),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.baseline,
+        textBaseline: TextBaseline.alphabetic,
+        children: [
+          Expanded(
+            child: Text(
+              title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.titleLarge,
             ),
           ),
-          child: Row(
-            children: [
-              Expanded(
-                child: Text(
-                  title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.titleLarge,
+          if (freshness != null) ...[
+            const SizedBox(width: AppSpacing.sm),
+            // Stale reads amber and is never carried by colour alone — the
+            // word "synced" is already in the string.
+            Flexible(
+              child: Text(
+                freshness!,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.end,
+                style: theme.textTheme.labelMedium?.copyWith(
+                  color: stale
+                      ? AppColors.warningInk(isDark: isDark)
+                      : theme.colorScheme.onSurfaceVariant,
+                  fontWeight: stale ? FontWeight.w700 : null,
                 ),
               ),
-              if (freshness != null) ...[
-                const SizedBox(width: AppSpacing.sm),
-                Text(
-                  freshness!,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.labelMedium?.copyWith(
-                    color: stale
-                        ? AppColors.warningInk(
-                            isDark: theme.brightness == Brightness.dark,
-                          )
-                        : theme.colorScheme.onSurfaceVariant,
-                  ),
-                ),
-              ],
-            ],
-          ),
-        ),
+            ),
+          ],
+        ],
       ),
     );
   }

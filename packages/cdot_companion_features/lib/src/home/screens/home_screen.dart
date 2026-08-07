@@ -61,39 +61,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   /// compliance report.
   static const int _maxVisibleActions = 4;
 
-  /// Scroll distance over which [BriefingStickyBar] fades in. Roughly the
-  /// height of the masthead, so the bar has fully arrived by the time the
-  /// greeting has fully left.
-  static const double _stickyTravel = 96;
-
-  final ScrollController _scroll = ScrollController();
-  double _stickyProgress = 0;
-
   @override
   void initState() {
     super.initState();
-    _scroll.addListener(_onScroll);
     if (kDebugMode) {
       _logAppCheckToken();
     }
-  }
-
-  @override
-  void dispose() {
-    _scroll
-      ..removeListener(_onScroll)
-      ..dispose();
-    super.dispose();
-  }
-
-  void _onScroll() {
-    if (!_scroll.hasClients) return;
-    final double next =
-        (_scroll.offset / _stickyTravel).clamp(0.0, 1.0).toDouble();
-    // Only rebuild on a visible step. A setState per scroll frame rebuilds the
-    // whole briefing, and the bar cannot show a change finer than this anyway.
-    if ((next - _stickyProgress).abs() < 0.02) return;
-    setState(() => _stickyProgress = next);
   }
 
   Future<void> _logAppCheckToken() async {
@@ -117,38 +90,26 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         DateTime.now().difference(lastSynced) > syncInterval * 2;
 
     return AppScaffold(
-      body: Stack(
-        children: [
-          RefreshIndicator(
-            onRefresh: () => retryDeviceData(ref),
-            // Framed by `AppPageState`, exactly as on every record screen.
-            // Home used to push this down by a fifth of the screen height, so
-            // the same "no internet" landed in a different place depending on
-            // the tab.
-            child: AsyncBody<DeviceSummary>(
-              value: summaryAsync,
-              shape: LoadingShape.briefing,
-              fallbackTitle: l10n.homeErrorTitle,
-              onRetry: () => retryDeviceData(ref),
-              builder: (summary) => _body(context, summary),
-            ),
-          ),
-          // Sits above the scroll rather than in it, so the greeting stays
-          // content and the chrome only appears once the greeting is gone.
-          Positioned(
-            top: 0,
-            left: 0,
-            right: 0,
-            child: BriefingStickyBar(
-              title: l10n.navHome,
-              progress: _stickyProgress,
-              freshness: lastSynced == null
-                  ? l10n.homeNotSyncedYet
-                  : l10n.homeSyncedAgo(_relative(l10n, lastSynced)),
-              stale: stale,
-            ),
-          ),
-        ],
+      // Chrome, above the scroll and owning the status-bar inset.
+      header: BriefingHeader(
+        title: l10n.navHome,
+        freshness: lastSynced == null
+            ? l10n.homeNotSyncedYet
+            : l10n.homeSyncedAgo(_relative(l10n, lastSynced)),
+        stale: stale,
+      ),
+      body: RefreshIndicator(
+        onRefresh: () => retryDeviceData(ref),
+        // Framed by `AppPageState`, exactly as on every record screen. Home
+        // used to push this down by a fifth of the screen height, so the same
+        // "no internet" landed in a different place depending on the tab.
+        child: AsyncBody<DeviceSummary>(
+          value: summaryAsync,
+          shape: LoadingShape.briefing,
+          fallbackTitle: l10n.homeErrorTitle,
+          onRetry: () => retryDeviceData(ref),
+          builder: (summary) => _body(context, summary),
+        ),
       ),
     );
   }
@@ -157,7 +118,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final l10n = context.l10n;
     final window = AppBreakpoints.of(context);
     final gutter = AppBreakpoints.gutter(window);
-    final top = MediaQuery.of(context).padding.top;
 
     // Data freshness: the one fact the dossier screens never surface.
     final lastSynced = ref.watch(lastSyncedProvider);
@@ -190,10 +150,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             .format(DateTime.now()),
         greeting: _greeting(l10n),
         deviceLine: deviceTitle(l10n, summary),
-        freshness: lastSynced == null
-            ? l10n.homeNotSyncedYet
-            : l10n.homeSyncedAgo(ago),
-        stale: stale,
+        // Freshness lives in the persistent header now; repeating it three
+        // lines below would be the same fact twice on one screen.
       ),
     );
 
@@ -282,7 +240,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
     final padding = EdgeInsets.fromLTRB(
       gutter,
-      top + AppSpacing.md,
+      // The header owns the status-bar inset, so this is plain padding.
+      AppSpacing.md,
       gutter,
       AppSpacing.xxl,
     );
@@ -292,7 +251,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     // one portrait column stretched across the window.
     if (window == AppWindowClass.expanded) {
       return SingleChildScrollView(
-        controller: _scroll,
         physics: const AlwaysScrollableScrollPhysics(),
         padding: padding,
         child: Center(
@@ -331,7 +289,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     }
 
     return ListView(
-      controller: _scroll,
       physics: const AlwaysScrollableScrollPhysics(),
       padding: padding,
       children: [
